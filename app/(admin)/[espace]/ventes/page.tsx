@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { PlusIcon } from "lucide-react";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
@@ -16,6 +15,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { JournalMarque } from "@/components/vente/journal-marque";
 
 export const metadata: Metadata = { title: "Journal des ventes" };
 
@@ -23,10 +23,10 @@ type SP = FiltresVentes & { periode?: string; du?: string; au?: string };
 
 export default async function JournalVentes({ params, searchParams }: { params: Promise<{ espace: string }>; searchParams: Promise<SP> }) {
   const { espace } = await params;
-  if (espace !== "pm") notFound();
-  await exigerEspaceAdmin(espace);
+  const u = await exigerEspaceAdmin(espace);
   const sp = await searchParams;
   const periode = resoudrePeriode(sp);
+  if (u.espace !== "pm") return <JournalMarque espace={u.espace} periode={periode} />;
   const where = filtreVentes(periode, sp);
   const [ventes, tous, refs, vendeurs, zones, reglages] = await Promise.all([
     ventesDetaillees(where, 500),

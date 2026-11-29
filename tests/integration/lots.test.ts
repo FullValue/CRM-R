@@ -1,0 +1,110 @@
+/**
+ * Lots FIFO, testeurs, transferts et commandes Shopify sur base réelle.
+ * Données isolées : codes et SKU propres à ce fichier.
+ */
+import { beforeAll, describe, expect, it } from "vitest";
+import { prisma } from "@/lib/db";
+import { annulerVente, corrigerVente, enregistrerVente, type SaisieVente } from "@/lib/services/ventes";
+import { annulerLot, creerLot, mettreEnPlaceTesteur, transfererVersPm } from "@/lib/services/lots";
+import { importerCommande } from "@/lib/shopify/commandes";
+import { couvertureEspace } from "@/lib/requetes/couverture";
+import { ajouterJours, aujourdhui } from "@/lib/dates";
+import type { UtilisateurCourant } from "@/lib/auth/acces";
+
+let admin: UtilisateurCourant;
+let formatPm: string;
+let formatMaya: string;
+const auj = aujourdhui();
+
+function vente(p: Partial<SaisieVente> & { lignes: SaisieVente["lignes"] }): SaisieVente {
+  return { cleIdempotence: `lot-${Math.random().toString(36).slice(2)}-${Date.now()}`, client: "Client lot", dateVente: auj, canal: "TERRAIN", zoneId: null, zoneProvenance: "NON_RENSEIGNEE", regleeLe: auj, ...p };
+}
+const restants = async (formatId: string) =>
+  (await prisma.ligneLot.findMany({ where: { formatId }, include: { lot: true }, orderBy: { lot: { dateLot: "asc" } } })).map((l) => l.restant);
+
+beforeAll(async () => {
+  for (const [id, nom] of [["pm", "Parfumerie Mobile"], ["maya", "Maison Maya"], ["amari", "Atelier Amari"]]) {
+    await prisma.activite.upsert({ where: { id }, create: { id, nom }, update: {} });
+  }
+  const a = await prisma.utilisateur.upsert({
+    where: { email: "lots@test" },
+    create: { email: "lots@test", nom: "Admin lots", role: "ADMIN", gestionnaire: true, motDePasseHash: "x", habilitations: { create: [{ activiteId: "pm" }, { activiteId: "maya" }] } },
+    update: {},
+  });
+  admin = { id: a.id, nom: a.nom, email: a.email, role: "ADMIN", gestionnaire: true, prixModifiable: true, espaces: ["pm", "maya"] };
+  const ref = await prisma.reference.create({ data: { activiteId: "pm", code: "LOT-P1", libelle: "Oud test" } });
+  formatPm = (await prisma.format.create({ data: { activiteId: "pm", referenceId: ref.id, sku: "LOT-P1-100", libelle: "100 ml", prixVenteCents: 18900, quantite: 0 } })).id;
+  const refM = await prisma.reference.create({ data: { activiteId: "maya", code: "LOT-M1", libelle: "Jasmin test" } });
+  formatMaya = (await prisma.format.create({ data: { activiteId: "maya", referenceId: refM.id, sku: "LOT-M1-50", libelle: "50 ml", prixVenteCents: 5200, quantite: 0 } })).id;
+});
+
+describe("Lots de produits finis (FIFO)", () => {
+  it("la vente puise dans le lot le plus ancien puis dans le suivant, au coût de chacun", async () => {
+    await creerLot("pm", { type: "ACHAT", dateLot: ajouterJours(auj, -20), fournisseur: "F1", fraisCents: 0, note: null, lignes: [{ formatId: formatPm, quantite: 2, coutAchatCents: 7000 }] }, admin);
+    await creerLot("pm", { type: "ACHAT", dateLot: ajouterJours(auj, -5), fournisseur: "F1", fraisCents: 1000, note: null, lignes: [{ formatId: formatPm, quantite: 10, coutAchatCents: 7400 }] }, admin);
+    expect((await prisma.format.findUniqueOrThrow({ where: { id: formatPm } })).quantite).toBe(12);
+    expect(await restants(formatPm)).toEqual([2, 10]);
+
+    const r = await enregistrerVente(vente({ lignes: [{ formatId: formatPm, quantite: 3, prixUnitaireCents: null }] }), admin);
+    const ligne = await prisma.ligneVente.findFirstOrThrow({ where: { venteId: r.venteId }, include: { consommations: true } });
+    // 2 × 70 € + 1 × (74 € + 1 € de frais) = 215 € → 71,67 € l'unité.
+    expect(ligne.coutSource).toBe("LOT");
+    expect(ligne.coutUnitaireCents).toBe(7167);
+    expect(ligne.consommations.map((c) => c.quantite).sort()).toEqual([1, 2]);
+    expect(await restants(formatPm)).toEqual([0, 9]);
+  });
+
+  it("une correction à la baisse rend les unités au lot le plus récent prélevé", async () => {
+    const r = await enregistrerVente(vente({ lignes: [{ formatId: formatPm, quantite: 2, prixUnitaireCents: null }] }), admin);
+    const l = await prisma.ligneVente.findFirstOrThrow({ where: { venteId: r.venteId } });
+    expect(await restants(formatPm)).toEqual([0, 7]);
+    await corrigerVente(r.venteId, { motif: "Une seule unité", client: "Client lot", commentaire: null, dateVente: auj, zoneId: null, coutCommandeCents: null, repercuterStock: true, lignes: [{ id: l.id, quantite: 1, prixUnitaireCents: l.prixUnitaireCents, coutUnitaireCents: l.coutUnitaireCents }] }, admin);
+    expect(await restants(formatPm)).toEqual([0, 8]);
+  });
+
+  it("une annulation avec retour en stock rend les unités aux lots", async () => {
+    const r = await enregistrerVente(vente({ lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null }] }), admin);
+    expect(await restants(formatPm)).toEqual([0, 7]);
+    await annulerVente(r.venteId, { motif: "Restitué", retourStock: true, rembourse: false }, admin);
+    expect(await restants(formatPm)).toEqual([0, 8]);
+  });
+
+  it("un lot entamé ne peut plus être annulé", async () => {
+    const lot = await prisma.lot.findFirstOrThrow({ where: { lignes: { some: { formatId: formatPm } } }, orderBy: { dateLot: "asc" } });
+    await expect(annulerLot("pm", lot.id, "Erreur", admin)).rejects.toThrow(/déjà été vendues/);
+  });
+});
+
+describe("Testeurs et marques maison", () => {
+  it("un testeur sort une unité à son coût de lot et se rembourse par les ventes de la référence", async () => {
+    const t = await mettreEnPlaceTesteur("pm", { formatId: formatPm, date: auj, emplacement: "Camion", note: null, coutManuelCents: null }, admin);
+    const testeur = await prisma.testeur.findUniqueOrThrow({ where: { id: t.id } });
+    expect(testeur.coutCents).toBe(7500);
+    await enregistrerVente(vente({ lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null }] }), admin);
+    const c = await couvertureEspace("pm");
+    // Marge de la vente : 189 € − 75 € = 114 € ≥ 75 € → testeur amorti.
+    expect(c.testeurs.find((x) => x.id === t.id)?.couverture.amortiLe).toBe(auj);
+  });
+
+  it("une série Maya transférée à la Parfumerie Mobile garde son coût de revient", async () => {
+    await creerLot("maya", { type: "PRODUCTION", dateLot: ajouterJours(auj, -30), fournisseur: "Grasse", fraisCents: 4200, note: null, lignes: [{ formatId: formatMaya, quantite: 100, coutJusCents: 550, coutFlaconnageCents: 106, coutAutresCents: 250 }] }, admin);
+    const r = await transfererVersPm({ formatSourceId: formatMaya, quantite: 6, dateLot: auj, note: null }, admin);
+    const ligne = await prisma.ligneLot.findFirstOrThrow({ where: { lotId: r.lot.id } });
+    expect(ligne.coutUnitaireCents).toBe(948); // 5,50 + 1,06 + 2,50 + 42 € / 100
+    expect((await prisma.format.findUniqueOrThrow({ where: { id: formatMaya } })).quantite).toBe(94);
+    expect((await prisma.format.findUniqueOrThrow({ where: { id: ligne.formatId } })).quantite).toBe(6);
+  });
+});
+
+describe("Commandes Shopify", () => {
+  it("une commande payée devient une vente Shopify de la marque, sans doublon", async () => {
+    const commande = { id: 900001, name: "#1001", created_at: new Date().toISOString(), customer: { first_name: "Inès", last_name: "B." }, line_items: [{ sku: "LOT-M1-50", quantity: 2, price: "52.00", total_discount: "4.00" }] };
+    expect(await importerCommande("maya", commande)).toMatch(/créée/);
+    expect(await importerCommande("maya", commande)).toMatch(/déjà importée/);
+    const v = await prisma.vente.findUniqueOrThrow({ where: { cleIdempotence: "shopify:900001" }, include: { lignes: true } });
+    expect(v.activiteId).toBe("maya");
+    expect(v.canal).toBe("SHOPIFY");
+    expect(v.montantCents).toBe(10000);
+    expect(v.lignes[0].coutSource).toBe("LOT");
+  });
+});

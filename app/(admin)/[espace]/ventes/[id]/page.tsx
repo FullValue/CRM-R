@@ -33,7 +33,7 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
   await exigerEspaceAdmin(espace);
   const v = await prisma.vente.findFirst({
     where: { id, activiteId: "pm" },
-    include: { lignes: true, vendeur: true, auteur: true, corrections: { orderBy: { createdAt: "desc" } } },
+    include: { lignes: { include: { consommations: { include: { ligneLot: { include: { lot: true } } } } } }, vendeur: true, auteur: true, corrections: { orderBy: { createdAt: "desc" } } },
   });
   if (!v) notFound();
   const [zones, flux, ops] = await Promise.all([
@@ -150,7 +150,14 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
                   <TableCell className="text-right tabular-nums">{euros(l.prixUnitaireCents)}</TableCell>
                   <TableCell className="text-right tabular-nums">{euros(l.quantite * l.prixUnitaireCents)}</TableCell>
                   <TableCell className="text-right tabular-nums">{euros(l.coutUnitaireCents)}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{{ FORMAT: "Format", REFERENCE: "Référence", MANUEL: "Correction manuelle", ABSENT: "Absent" }[l.coutSource] ?? l.coutSource}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {{ LOT: "Lot", FORMAT: "Prix de touche du format", REFERENCE: "Prix de touche de la référence", MANUEL: "Correction manuelle", ABSENT: "Absent" }[l.coutSource] ?? l.coutSource}
+                    {l.consommations.map((c) => (
+                      <div key={c.id} className="text-xs">
+                        <Link href="/pm/lots" className="hover:underline">{c.ligneLot.lot.numero}</Link> du {dateCourte(c.ligneLot.lot.dateLot)} · {c.quantite} × {euros(c.coutUnitaireCents)}
+                      </div>
+                    ))}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -1,0 +1,225 @@
+"use client";
+
+import { useState } from "react";
+import { ArrowRightLeftIcon, BanIcon, FlaskConicalIcon, PackagePlusIcon, PlusIcon, TrashIcon, UndoIcon, WrenchIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { DialogueFormulaire } from "@/components/dialogue-formulaire";
+import { ChampSelect, ChampTexte, ChampZoneTexte } from "@/components/champs";
+import { ErreurChamp, useFormulaire } from "@/components/formulaire";
+import { ChoixFormat, type OptionFormat } from "@/components/lots/choix-format";
+import {
+  amortissementAction,
+  annulerAmortissementAction,
+  annulerLotAction,
+  creerLotAction,
+  retirerTesteurAction,
+  testeurAction,
+  transfererAction,
+} from "@/app/actions/lots";
+
+type Ligne = { cle: number; formatId: string };
+
+function LignesLot({ options, production }: { options: OptionFormat[]; production: boolean }) {
+  const [lignes, setLignes] = useState<Ligne[]>([{ cle: 0, formatId: "" }]);
+  const { champs } = useFormulaire();
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <Label>Lignes du lot</Label>
+        <ErreurChamp nom="lignes" />
+      </div>
+      {lignes.map((l, i) => (
+        <div key={l.cle} className="space-y-2 rounded-xl border p-3">
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <ChoixFormat
+                nom="ligneFormat"
+                options={options}
+                valeur={l.formatId}
+                onChange={(id) => setLignes((ls) => ls.map((x) => (x.cle === l.cle ? { ...x, formatId: id } : x)))}
+                invalide={!!champs[`ligne-${i}-format`]}
+              />
+            </div>
+            {lignes.length > 1 && (
+              <Button type="button" variant="ghost" size="icon" aria-label="Retirer la ligne" onClick={() => setLignes((ls) => ls.filter((x) => x.cle !== l.cle))}>
+                <TrashIcon />
+              </Button>
+            )}
+          </div>
+          <div className={production ? "grid grid-cols-2 gap-2 sm:grid-cols-4" : "grid grid-cols-2 gap-2"}>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Quantité
+              <Input name="ligneQuantite" inputMode="numeric" placeholder="20" aria-invalid={!!champs[`ligne-${i}-quantite`] || undefined} />
+            </label>
+            {production ? (
+              <>
+                <label className="space-y-1 text-xs text-muted-foreground">
+                  Jus / unité
+                  <Input name="ligneJus" inputMode="decimal" placeholder="6,10" aria-invalid={!!champs[`ligne-${i}-cout`] || undefined} />
+                </label>
+                <label className="space-y-1 text-xs text-muted-foreground">
+                  Flaconnage / unité
+                  <Input name="ligneFlaconnage" inputMode="decimal" placeholder="1,06" />
+                </label>
+                <label className="space-y-1 text-xs text-muted-foreground">
+                  Étiquette, boîte… / unité
+                  <Input name="ligneAutres" inputMode="decimal" placeholder="1,68" />
+                </label>
+              </>
+            ) : (
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Prix d&apos;achat unitaire
+                <Input name="ligneAchat" inputMode="decimal" placeholder="74,00" aria-invalid={!!champs[`ligne-${i}-cout`] || undefined} />
+              </label>
+            )}
+          </div>
+          <ErreurChamp nom={`ligne-${i}-format`} />
+          <ErreurChamp nom={`ligne-${i}-quantite`} />
+          <ErreurChamp nom={`ligne-${i}-cout`} />
+        </div>
+      ))}
+      <Button type="button" variant="outline" size="sm" onClick={() => setLignes((ls) => [...ls, { cle: Date.now(), formatId: "" }])}>
+        <PlusIcon /> Ajouter une ligne
+      </Button>
+    </div>
+  );
+}
+
+export function NouveauLot({ espace, options, aujourdhui }: { espace: string; options: OptionFormat[]; aujourdhui: string }) {
+  const production = espace !== "pm";
+  return (
+    <DialogueFormulaire
+      large
+      declencheur={<Button><PackagePlusIcon /> {production ? "Nouvelle série" : "Nouvelle commande"}</Button>}
+      titre={production ? "Nouvelle série de production" : "Nouvelle commande de produits finis"}
+      description={
+        production
+          ? "Coûts unitaires de la série : jus, flaconnage, étiquettes et boîtes. Les frais communs (façonnage de série, transport) sont répartis sur les lignes au prorata de leur valeur."
+          : "Produits finis achetés : prix d'achat unitaire par format. Les frais communs (transport, douane) sont répartis sur les lignes au prorata de leur valeur."
+      }
+      action={(fd) => creerLotAction(espace, fd)}
+      libelleEnvoi="Réceptionner le lot"
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <ChampTexte nom="dateLot" libelle="Date de réception" type="date" defaultValue={aujourdhui} max={aujourdhui} required aide="Fixe l'ordre d'écoulement (le plus ancien d'abord)." />
+        <ChampTexte nom="fournisseur" libelle={production ? "Atelier / fournisseur du jus" : "Fournisseur"} placeholder={production ? "Ex. Atelier de Grasse" : "Ex. Distributeur Oman Luxury"} />
+        <ChampTexte nom="frais" libelle="Frais communs du lot" inputMode="decimal" placeholder="0,00" aide={production ? "Façonnage de série, transport…" : "Transport, douane…"} />
+      </div>
+      <LignesLot options={options} production={production} />
+      <ChampZoneTexte nom="note" libelle="Note" rows={2} placeholder="Référence de commande, remarque…" />
+    </DialogueFormulaire>
+  );
+}
+
+export function AnnulerLot({ espace, lotId, numero }: { espace: string; lotId: string; numero: string }) {
+  return (
+    <DialogueFormulaire
+      declencheur={<Button variant="ghost" size="icon" aria-label={`Annuler le lot ${numero}`}><BanIcon /></Button>}
+      titre={`Annuler le lot ${numero}`}
+      description="Possible seulement si aucune unité n'a été vendue ou utilisée. Les unités du lot sortent du stock."
+      action={(fd) => annulerLotAction(espace, lotId, fd)}
+      libelleEnvoi="Confirmer l'annulation"
+      varianteEnvoi="destructive"
+    >
+      <ChampTexte nom="motif" libelle="Motif" required placeholder="Ex. saisie en double" />
+    </DialogueFormulaire>
+  );
+}
+
+export function TransfertMarque({ options, aujourdhui }: { options: OptionFormat[]; aujourdhui: string }) {
+  return (
+    <DialogueFormulaire
+      declencheur={<Button variant="outline"><ArrowRightLeftIcon /> Transfert Maya / Amari</Button>}
+      titre="Transfert depuis une marque maison"
+      description="Les unités sortent du stock de Maison Maya ou d'Atelier Amari et entrent dans celui de la Parfumerie Mobile au coût de revient de leur série (le plus ancien d'abord). Le parfum est ajouté au catalogue au premier transfert."
+      action={transfererAction}
+      libelleEnvoi="Transférer"
+    >
+      <div className="space-y-2">
+        <Label>Parfum</Label>
+        <ChoixFormat nom="formatSourceId" options={options} />
+        <ErreurChamp nom="formatSourceId" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <ChampTexte nom="quantite" libelle="Quantité" inputMode="numeric" required placeholder="12" />
+        <ChampTexte nom="dateLot" libelle="Date du transfert" type="date" defaultValue={aujourdhui} max={aujourdhui} required />
+      </div>
+      <ChampZoneTexte nom="note" libelle="Note" rows={2} />
+    </DialogueFormulaire>
+  );
+}
+
+export function NouveauTesteur({ espace, options, aujourdhui }: { espace: string; options: OptionFormat[]; aujourdhui: string }) {
+  return (
+    <DialogueFormulaire
+      declencheur={<Button><FlaskConicalIcon /> Mettre un testeur</Button>}
+      titre="Mettre en place un testeur"
+      description="Une unité sort du stock à son coût de lot (le plus ancien d'abord). Le testeur est amorti par la marge des ventes de la même référence."
+      action={(fd) => testeurAction(espace, fd)}
+    >
+      <div className="space-y-2">
+        <Label>Parfum et format</Label>
+        <ChoixFormat nom="formatId" options={options} />
+        <ErreurChamp nom="formatId" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <ChampTexte nom="date" libelle="Mise en place le" type="date" defaultValue={aujourdhui} max={aujourdhui} required />
+        <ChampTexte nom="emplacement" libelle="Emplacement" placeholder="Ex. Camion, présentoir boutique" />
+      </div>
+      <ChampTexte nom="cout" libelle="Coût du testeur (si aucun lot)" inputMode="decimal" placeholder="Laisser vide : coût du lot" aide="Utilisé seulement si le format n'a aucun lot disponible (stock antérieur aux lots, flacon testeur offert…)." />
+      <ChampZoneTexte nom="note" libelle="Note" rows={2} />
+    </DialogueFormulaire>
+  );
+}
+
+export function RetirerTesteur({ espace, id, aujourdhui, depuis }: { espace: string; id: string; aujourdhui: string; depuis: string }) {
+  return (
+    <DialogueFormulaire
+      declencheur={<Button variant="ghost" size="icon" aria-label="Retirer le testeur"><UndoIcon /></Button>}
+      titre="Retirer le testeur"
+      description="Le testeur vide ou abîmé est retiré. Son coût reste à couvrir par les ventes de la référence s'il n'est pas encore amorti."
+      action={(fd) => retirerTesteurAction(espace, id, fd)}
+      libelleEnvoi="Retirer"
+    >
+      <ChampTexte nom="date" libelle="Retiré le" type="date" defaultValue={aujourdhui} min={depuis} max={aujourdhui} required />
+    </DialogueFormulaire>
+  );
+}
+
+export function NouvelAmortissement({ espace, postes, aujourdhui }: { espace: string; postes: { id: string; libelle: string }[]; aujourdhui: string }) {
+  return (
+    <DialogueFormulaire
+      declencheur={<Button><WrenchIcon /> Nouvel amortissement</Button>}
+      titre="Nouvel amortissement"
+      description="Investissement à rembourser par la marge des ventes (prix − coût des lots). Les amortissements se remplissent dans l'ordre de leur date de début, après les testeurs de la référence vendue."
+      action={(fd) => amortissementAction(espace, fd)}
+    >
+      <ChampTexte nom="libelle" libelle="Libellé" required placeholder="Ex. Rénovation du camion" />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <ChampTexte nom="montant" libelle="Montant à amortir" inputMode="decimal" required placeholder="4 800,00" />
+        <ChampTexte nom="dateDebut" libelle="Début" type="date" defaultValue={aujourdhui} required aide="Seules les ventes à partir de cette date le remboursent." />
+      </div>
+      {postes.length > 0 && (
+        <ChampSelect nom="posteId" libelle="Poste" defaut="aucun" options={[{ valeur: "aucun", libelle: "Sans poste" }, ...postes.map((p) => ({ valeur: p.id, libelle: p.libelle }))]} />
+      )}
+      <ChampZoneTexte nom="note" libelle="Note" rows={2} placeholder="Facture, garage, détail des travaux…" />
+    </DialogueFormulaire>
+  );
+}
+
+export function AnnulerAmortissement({ espace, id, libelle }: { espace: string; id: string; libelle: string }) {
+  return (
+    <DialogueFormulaire
+      declencheur={<Button variant="ghost" size="icon" aria-label={`Annuler ${libelle}`}><BanIcon /></Button>}
+      titre={`Annuler « ${libelle} »`}
+      description="L'amortissement sort du suivi ; la marge qu'il recevait passe aux suivants."
+      action={(fd) => annulerAmortissementAction(espace, id, fd)}
+      libelleEnvoi="Confirmer l'annulation"
+      varianteEnvoi="destructive"
+    >
+      <ChampTexte nom="motif" libelle="Motif" required placeholder="Ex. saisie en double" />
+    </DialogueFormulaire>
+  );
+}

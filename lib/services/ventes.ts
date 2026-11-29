@@ -4,9 +4,10 @@ import { lireReglages } from "@/lib/reglages";
 import { rentabiliteVente } from "@/lib/calcul/vente";
 import { valeurAuJour } from "@/lib/calcul/valeurAuJour";
 import { aujourdhui, estDateIso } from "@/lib/dates";
-import { estMoyenPaiement } from "@/lib/domaine";
+import { CANAUX, estMoyenPaiement, type EspaceId } from "@/lib/domaine";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
 import { appliquerMouvement, planifierAjustementShopify } from "./stock";
+import { consommerFifo, coutImpute, libererConsommations } from "./lots";
 import { ErreurMetier } from "./resultat";
 
 export const ESPACE_VENTES = "pm";
@@ -41,11 +42,29 @@ export async function coutApplicable(tx: Tx, referenceId: string, formatId: stri
   return { coutUnitaireCents: null, coutSource: "ABSENT" as const };
 }
 
-async function prochainNumero(tx: Tx, dateVente: string) {
+const PREFIXES: Record<EspaceId, string> = { pm: "V", maya: "M", amari: "A" };
+
+async function prochainNumero(tx: Tx, dateVente: string, espace: EspaceId) {
   const annee = dateVente.slice(0, 4);
-  const cle = `vente-pm-${annee}`;
+  const cle = `vente-${espace}-${annee}`;
   const c = await tx.compteur.upsert({ where: { cle }, create: { cle, valeur: 1 }, update: { valeur: { increment: 1 } } });
-  return `V${annee.slice(2)}-${String(c.valeur).padStart(5, "0")}`;
+  return `${PREFIXES[espace]}${annee.slice(2)}-${String(c.valeur).padStart(5, "0")}`;
+}
+
+/**
+ * Impute chaque ligne de la vente à ses lots (FIFO) et fige le coût issu des
+ * lots ; la part hors lot garde le prix de touche. Recalcule ensuite la
+ * rentabilité de la vente.
+ */
+async function imputerLots(tx: Tx, venteId: string, coutCommandeCents: number | null) {
+  const lignes = await tx.ligneVente.findMany({ where: { venteId } });
+  for (const l of lignes) {
+    const r = await consommerFifo(tx, l.formatId, l.quantite, { ligneVenteId: l.id }, l.coutUnitaireCents);
+    if (r.lots) await tx.ligneVente.update({ where: { id: l.id }, data: { coutUnitaireCents: r.coutUnitaireCents, coutSource: r.coutUnitaireCents === null ? "ABSENT" : "LOT" } });
+  }
+  const r = rentabiliteVente(await tx.ligneVente.findMany({ where: { venteId } }), coutCommandeCents);
+  await tx.vente.update({ where: { id: venteId }, data: { montantCents: r.montantCents, coutCents: r.coutCents, coutSource: r.coutSource } });
+  return r;
 }
 
 function valider(s: SaisieVente, reglages: Awaited<ReturnType<typeof lireReglages>>) {
@@ -83,29 +102,35 @@ export type IssueVente = { statut: "creee" | "deja"; venteId: string; numero: st
  * Enregistre une vente (PM-02, VEN-01). Idempotente : une relance avec la même
  * clé renvoie la vente déjà enregistrée, sans second mouvement (VEN-02, R12).
  */
-export async function enregistrerVente(s: SaisieVente, auteur: UtilisateurCourant): Promise<IssueVente> {
+export async function enregistrerVente(
+  s: SaisieVente,
+  auteur: UtilisateurCourant,
+  options: { espace?: EspaceId; depuisShopify?: boolean } = {},
+): Promise<IssueVente> {
+  const espace = options.espace ?? ESPACE_VENTES;
   const existante = await prisma.vente.findUnique({ where: { cleIdempotence: s.cleIdempotence } });
   if (existante) return { statut: "deja", venteId: existante.id, numero: existante.numero, montantCents: existante.montantCents };
 
   const reglages = await lireReglages();
   valider(s, reglages);
-  const politique = reglages["stock.politique"] === "AUTORISER" ? "AUTORISER" : "BLOQUER";
+  // Une commande Shopify est déjà conclue : elle ne peut pas être refusée faute de stock.
+  const politique = options.depuisShopify || reglages["stock.politique"] === "AUTORISER" ? "AUTORISER" : "BLOQUER";
   const vendeurId = auteur.role === "ADMIN" && s.vendeurId ? s.vendeurId : auteur.id;
 
   try {
     return await prisma.$transaction(async (tx) => {
       const formats = await tx.format.findMany({
-        where: { id: { in: s.lignes.map((l) => l.formatId) }, activiteId: ESPACE_VENTES },
+        where: { id: { in: s.lignes.map((l) => l.formatId) }, activiteId: espace },
         include: { reference: true },
       });
       const parId = new Map(formats.map((f) => [f.id, f]));
       const lignes = [];
       for (const [i, l] of s.lignes.entries()) {
         const f = parId.get(l.formatId);
-        if (!f) throw new ErreurMetier("Article introuvable dans le catalogue de la Parfumerie Mobile.", { [`ligne-${i}-format`]: "Article introuvable." });
+        if (!f) throw new ErreurMetier("Article introuvable dans le catalogue de cette activité.", { [`ligne-${i}-format`]: "Article introuvable." });
         if (f.etat !== "ACTIF" || f.reference.etat !== "ACTIF")
           throw new ErreurMetier(`${f.reference.libelle} ${f.libelle} est archivé : il ne peut plus être vendu.`, { [`ligne-${i}-format`]: "Article archivé." });
-        const prix = auteur.role === "ADMIN" || auteur.prixModifiable ? (l.prixUnitaireCents ?? f.prixVenteCents) : f.prixVenteCents;
+        const prix = options.depuisShopify || auteur.role === "ADMIN" || auteur.prixModifiable ? (l.prixUnitaireCents ?? f.prixVenteCents) : f.prixVenteCents;
         const cout = await coutApplicable(tx, f.referenceId, f.id);
         lignes.push({
           formatId: f.id,
@@ -120,13 +145,13 @@ export async function enregistrerVente(s: SaisieVente, auteur: UtilisateurCouran
         });
       }
       const r = rentabiliteVente(lignes, s.coutCommandeCents ?? null);
-      const zone = s.zoneId ? await tx.zone.findFirst({ where: { id: s.zoneId, activiteId: ESPACE_VENTES, active: true } }) : null;
+      const zone = s.zoneId ? await tx.zone.findFirst({ where: { id: s.zoneId, activiteId: espace, active: true } }) : null;
       if (s.zoneId && !zone) throw new ErreurMetier("Zone inconnue ou désactivée.", { zone: "Zone inconnue." });
 
-      const numero = await prochainNumero(tx, s.dateVente);
+      const numero = await prochainNumero(tx, s.dateVente, espace);
       const vente = await tx.vente.create({
         data: {
-          activiteId: ESPACE_VENTES,
+          activiteId: espace,
           numero,
           cleIdempotence: s.cleIdempotence,
           client: s.client,
@@ -134,7 +159,7 @@ export async function enregistrerVente(s: SaisieVente, auteur: UtilisateurCouran
           dateVente: s.dateVente,
           vendeurId,
           auteurId: auteur.id,
-          canal: s.canal in { TERRAIN: 1, WHATSAPP: 1, BOUTIQUE: 1, AUTRE: 1 } ? s.canal : "TERRAIN",
+          canal: options.depuisShopify ? "SHOPIFY" : Object.hasOwn(CANAUX, s.canal) && s.canal !== "SHOPIFY" ? s.canal : "TERRAIN",
           zoneId: zone?.id ?? null,
           zoneLibelle: zone?.libelle ?? null,
           zoneProvenance: zone ? s.zoneProvenance : "NON_RENSEIGNEE",
@@ -157,29 +182,34 @@ export async function enregistrerVente(s: SaisieVente, auteur: UtilisateurCouran
 
       let aSynchroniser = false;
       for (const l of vente.lignes) {
+        // Commande Shopify sur un article lié : le stock local suit déjà
+        // l'inventaire Shopify (notification inventory_levels), pas de second débit.
+        if (options.depuisShopify && parId.get(l.formatId)?.lienStatut === "LIE") continue;
         await appliquerMouvement(tx, {
           formatId: l.formatId,
           quantite: -l.quantite,
           type: "SORTIE_VENTE",
-          origine: auteur.role === "VENDEUR" ? "VENDEUR" : "CRM",
+          origine: options.depuisShopify ? "SHOPIFY" : auteur.role === "VENDEUR" ? "VENDEUR" : "CRM",
           auteur,
           venteId: vente.id,
           motif: `Vente ${numero}`,
           cleUnique: `vente:${l.id}:sortie`,
           politique,
         });
-        if (await planifierAjustementShopify(tx, { formatId: l.formatId, delta: -l.quantite, cle: `vente:${l.id}`, venteId: vente.id }))
+        // Shopify a déjà décompté sa propre commande : aucun ajustement à lui renvoyer.
+        if (!options.depuisShopify && (await planifierAjustementShopify(tx, { formatId: l.formatId, delta: -l.quantite, cle: `vente:${l.id}`, venteId: vente.id })))
           aSynchroniser = true;
       }
       if (aSynchroniser) await tx.vente.update({ where: { id: vente.id }, data: { stockSync: "A_SYNCHRONISER" } });
+      const rLots = await imputerLots(tx, vente.id, s.coutCommandeCents ?? null);
 
       if (s.regleeLe) {
         await tx.mouvementTresorerie.create({
           data: {
-            activiteId: ESPACE_VENTES,
+            activiteId: espace,
             dateReglement: s.regleeLe,
             type: "ENCAISSEMENT",
-            montantCents: r.montantCents,
+            montantCents: rLots.montantCents,
             libelle: `Vente ${numero}`,
             origine: "VENTE",
             venteId: vente.id,
@@ -189,7 +219,7 @@ export async function enregistrerVente(s: SaisieVente, auteur: UtilisateurCouran
       }
       await journaliser(
         {
-          activiteId: ESPACE_VENTES,
+          activiteId: espace,
           auteur,
           action: "vente.creation",
           entite: "Vente",
@@ -235,7 +265,7 @@ export type SaisieCorrection = {
 };
 
 /** Correction administrateur avec motif (PM-03, R09). */
-export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur: UtilisateurCourant) {
+export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur: UtilisateurCourant, espace: EspaceId = ESPACE_VENTES) {
   if (c.motif.length < 3) throw new ErreurMetier("Le motif de correction est obligatoire.", { motif: "Motif obligatoire." });
   if (!c.client) throw new ErreurMetier("Le client est obligatoire.", { client: "Obligatoire." });
   if (!estDateIso(c.dateVente) || c.dateVente > aujourdhui()) throw new ErreurMetier("Date de vente invalide.", { dateVente: "Date invalide." });
@@ -246,11 +276,11 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
   const { politique } = { politique: (await lireReglages())["stock.politique"] === "AUTORISER" ? ("AUTORISER" as const) : ("BLOQUER" as const) };
 
   await prisma.$transaction(async (tx) => {
-    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: ESPACE_VENTES }, include: { lignes: true } });
+    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: espace }, include: { lignes: true } });
     if (!v) throw new ErreurMetier("Vente introuvable.");
     if (v.statut === "ANNULEE") throw new ErreurMetier("Une vente annulée ne peut plus être corrigée.");
     const avant = photo(v, v.lignes);
-    const zone = c.zoneId ? await tx.zone.findFirst({ where: { id: c.zoneId, activiteId: ESPACE_VENTES } }) : null;
+    const zone = c.zoneId ? await tx.zone.findFirst({ where: { id: c.zoneId, activiteId: espace } }) : null;
 
     const correction = await tx.correctionVente.create({
       data: { venteId, type: "CORRECTION", motif: c.motif, avant: "{}", apres: "{}", effetStock: c.repercuterStock, auteurNom: auteur.nom },
@@ -274,11 +304,19 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
         });
         if (await planifierAjustementShopify(tx, { formatId: l.formatId, delta: ecart, cle: `correction:${correction.id}:${l.id}`, venteId }))
           stockModifie = true;
+        // Les unités rendues retournent aux lots ; les unités en plus y sont puisées.
+        if (ecart > 0) await libererConsommations(tx, { ligneVenteId: l.id }, ecart);
+        else await consommerFifo(tx, l.formatId, -ecart, { ligneVenteId: l.id }, l.coutUnitaireCents);
       }
+      let coutUnitaire = n.coutUnitaireCents;
       const coutSource = n.coutUnitaireCents === l.coutUnitaireCents ? l.coutSource : n.coutUnitaireCents === null ? "ABSENT" : "MANUEL";
+      if (coutSource === "LOT" && ecart !== 0 && c.repercuterStock) {
+        const impute = await coutImpute(tx, { ligneVenteId: l.id });
+        if (impute && impute.quantite === n.quantite) coutUnitaire = impute.coutUnitaireCents;
+      }
       await tx.ligneVente.update({
         where: { id: l.id },
-        data: { quantite: n.quantite, prixUnitaireCents: n.prixUnitaireCents, coutUnitaireCents: n.coutUnitaireCents, coutSource },
+        data: { quantite: n.quantite, prixUnitaireCents: n.prixUnitaireCents, coutUnitaireCents: coutUnitaire, coutSource },
       });
     }
     const lignes = await tx.ligneVente.findMany({ where: { venteId } });
@@ -305,7 +343,7 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
     const apres = photo(maj, lignes);
     await tx.correctionVente.update({ where: { id: correction.id }, data: { avant: JSON.stringify(avant), apres: JSON.stringify(apres) } });
     await journaliser(
-      { activiteId: ESPACE_VENTES, auteur, action: "vente.correction", entite: "Vente", entiteId: venteId, resume: `Vente ${v.numero} corrigée`, details: { avant, apres }, motif: c.motif },
+      { activiteId: espace, auteur, action: "vente.correction", entite: "Vente", entiteId: venteId, resume: `Vente ${v.numero} corrigée`, details: { avant, apres }, motif: c.motif },
       tx,
     );
   });
@@ -320,10 +358,11 @@ export async function annulerVente(
   venteId: string,
   p: { motif: string; retourStock: boolean; rembourse: boolean },
   auteur: UtilisateurCourant,
+  espace: EspaceId = ESPACE_VENTES,
 ) {
   if (p.motif.length < 3) throw new ErreurMetier("Le motif d'annulation est obligatoire.", { motif: "Motif obligatoire." });
   await prisma.$transaction(async (tx) => {
-    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: ESPACE_VENTES }, include: { lignes: true } });
+    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: espace }, include: { lignes: true } });
     if (!v) throw new ErreurMetier("Vente introuvable.");
     if (v.statut === "ANNULEE") throw new ErreurMetier("Cette vente est déjà annulée.");
     let sync = false;
@@ -340,13 +379,14 @@ export async function annulerVente(
           cleUnique: `annulation:${l.id}`,
         });
         if (await planifierAjustementShopify(tx, { formatId: l.formatId, delta: l.quantite, cle: `annulation:${l.id}`, venteId })) sync = true;
+        await libererConsommations(tx, { ligneVenteId: l.id });
       }
     }
     const encaissement = await tx.mouvementTresorerie.findUnique({ where: { venteId } });
     if (encaissement && !encaissement.annule && p.rembourse) {
       await tx.mouvementTresorerie.create({
         data: {
-          activiteId: ESPACE_VENTES,
+          activiteId: espace,
           dateReglement: aujourdhui(),
           type: "DECAISSEMENT",
           montantCents: encaissement.montantCents,
@@ -373,27 +413,27 @@ export async function annulerVente(
       },
     });
     await journaliser(
-      { activiteId: ESPACE_VENTES, auteur, action: "vente.annulation", entite: "Vente", entiteId: venteId, resume: `Vente ${v.numero} annulée${p.retourStock ? " avec remise en stock" : " sans remise en stock"}`, motif: p.motif },
+      { activiteId: espace, auteur, action: "vente.annulation", entite: "Vente", entiteId: venteId, resume: `Vente ${v.numero} annulée${p.retourStock ? " avec remise en stock" : " sans remise en stock"}`, motif: p.motif },
       tx,
     );
   });
 }
 
 /** Enregistre le règlement d'une vente : crée l'encaissement à sa date (FIN-03). */
-export async function reglerVente(venteId: string, date: string, auteur: UtilisateurCourant) {
+export async function reglerVente(venteId: string, date: string, auteur: UtilisateurCourant, espace: EspaceId = ESPACE_VENTES) {
   if (!estDateIso(date)) throw new ErreurMetier("Date de règlement invalide.");
   await prisma.$transaction(async (tx) => {
-    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: ESPACE_VENTES } });
+    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: espace } });
     if (!v) throw new ErreurMetier("Vente introuvable.");
     if (v.statut === "ANNULEE") throw new ErreurMetier("Vente annulée.");
     if (v.regleeLe) throw new ErreurMetier("Cette vente est déjà réglée.");
     await tx.vente.update({ where: { id: venteId }, data: { regleeLe: date } });
     await tx.mouvementTresorerie.upsert({
       where: { venteId },
-      create: { activiteId: ESPACE_VENTES, dateReglement: date, type: "ENCAISSEMENT", montantCents: v.montantCents, libelle: `Vente ${v.numero}`, origine: "VENTE", venteId, auteurNom: auteur.nom },
+      create: { activiteId: espace, dateReglement: date, type: "ENCAISSEMENT", montantCents: v.montantCents, libelle: `Vente ${v.numero}`, origine: "VENTE", venteId, auteurNom: auteur.nom },
       update: { dateReglement: date, montantCents: v.montantCents, annule: false },
     });
-    await journaliser({ activiteId: ESPACE_VENTES, auteur, action: "vente.reglement", entite: "Vente", entiteId: venteId, resume: `Règlement de ${v.numero} au ${date}` }, tx);
+    await journaliser({ activiteId: espace, auteur, action: "vente.reglement", entite: "Vente", entiteId: venteId, resume: `Règlement de ${v.numero} au ${date}` }, tx);
   });
 }
 

@@ -1,0 +1,121 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { verifierEspaceAdmin } from "@/lib/auth/acces";
+import { saisieVersCents } from "@/lib/argent";
+import { typeLotParDefaut } from "@/lib/domaine";
+import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
+import {
+  annulerAmortissement,
+  annulerLot,
+  creerAmortissement,
+  creerLot,
+  mettreEnPlaceTesteur,
+  retirerTesteur,
+  transfererVersPm,
+} from "@/lib/services/lots";
+
+function centsOptionnels(fd: FormData, nom: string, i: number): number | null {
+  const v = String(fd.getAll(nom)[i] ?? "").trim();
+  if (v === "") return null;
+  const c = saisieVersCents(v);
+  if (c === null) throw new ErreurMetier("Montant invalide.", { [`ligne-${i}-cout`]: "Montant invalide." });
+  return c;
+}
+
+function rafraichir(espace: string) {
+  revalidatePath(`/${espace}`, "layout");
+  revalidatePath("/tableau-de-bord");
+}
+
+export async function creerLotAction(espace: string, fd: FormData): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    const type = typeLotParDefaut(u.espace);
+    const formats = fd.getAll("ligneFormat").map(String);
+    const lignes = formats
+      .map((formatId, i) => ({
+        formatId,
+        quantite: Number(String(fd.getAll("ligneQuantite")[i] ?? "").trim() || NaN),
+        coutAchatCents: type === "ACHAT" ? centsOptionnels(fd, "ligneAchat", i) : null,
+        coutJusCents: type === "PRODUCTION" ? centsOptionnels(fd, "ligneJus", i) : null,
+        coutFlaconnageCents: type === "PRODUCTION" ? centsOptionnels(fd, "ligneFlaconnage", i) : null,
+        coutAutresCents: type === "PRODUCTION" ? centsOptionnels(fd, "ligneAutres", i) : null,
+      }))
+      .filter((l) => l.formatId);
+    const fraisTxt = champ(fd, "frais");
+    const frais = fraisTxt === "" ? 0 : saisieVersCents(fraisTxt);
+    if (frais === null) throw new ErreurMetier("Frais invalides.", { frais: "Montant invalide." });
+    const lot = await creerLot(u.espace, { type, dateLot: champ(fd, "dateLot"), fournisseur: champ(fd, "fournisseur") || null, fraisCents: frais, note: champ(fd, "note") || null, lignes }, u);
+    rafraichir(u.espace);
+    return { ok: true, message: `Lot ${lot.numero} réceptionné : ${lot.lignes.reduce((a, l) => a + l.quantite, 0)} unité(s) entrées en stock.` };
+  });
+}
+
+export async function annulerLotAction(espace: string, lotId: string, fd: FormData): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    await annulerLot(u.espace, lotId, champ(fd, "motif"), u);
+    rafraichir(u.espace);
+    return { ok: true, message: "Lot annulé : ses unités sont sorties du stock." };
+  });
+}
+
+export async function transfererAction(fd: FormData): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin("pm");
+    const formatSourceId = champ(fd, "formatSourceId");
+    const source = formatSourceId.split(":");
+    // L'identifiant porte l'espace source : il faut aussi y être habilité.
+    if (source.length !== 2) throw new ErreurMetier("Choisissez le parfum à transférer.", { formatSourceId: "Obligatoire." });
+    await verifierEspaceAdmin(source[0]);
+    const r = await transfererVersPm({ formatSourceId: source[1], quantite: Number(champ(fd, "quantite")), dateLot: champ(fd, "dateLot"), note: champ(fd, "note") || null }, u);
+    rafraichir("pm");
+    rafraichir(source[0]);
+    return { ok: true, message: `Transfert ${r.lot.numero} enregistré${r.coutInconnu ? " : coût de revient inconnu (aucun lot de production), à compléter" : ""}.` };
+  });
+}
+
+export async function testeurAction(espace: string, fd: FormData): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    const coutTxt = champ(fd, "cout");
+    const cout = coutTxt === "" ? null : saisieVersCents(coutTxt);
+    if (coutTxt !== "" && cout === null) throw new ErreurMetier("Coût invalide.", { cout: "Montant invalide." });
+    await mettreEnPlaceTesteur(u.espace, { formatId: champ(fd, "formatId"), date: champ(fd, "date"), emplacement: champ(fd, "emplacement") || null, note: champ(fd, "note") || null, coutManuelCents: cout }, u);
+    rafraichir(u.espace);
+    return { ok: true, message: "Testeur mis en place : une unité est sortie du stock." };
+  });
+}
+
+export async function retirerTesteurAction(espace: string, id: string, fd: FormData): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    await retirerTesteur(u.espace, id, champ(fd, "date"), u);
+    rafraichir(u.espace);
+    return { ok: true, message: "Testeur retiré. Son coût reste à couvrir s'il n'est pas encore amorti." };
+  });
+}
+
+export async function amortissementAction(espace: string, fd: FormData): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    const poste = champ(fd, "posteId");
+    await creerAmortissement(
+      u.espace,
+      { libelle: champ(fd, "libelle"), montantCents: saisieVersCents(champ(fd, "montant")), dateDebut: champ(fd, "dateDebut"), posteId: poste && poste !== "aucun" ? poste : null, note: champ(fd, "note") || null },
+      u,
+    );
+    rafraichir(u.espace);
+    return { ok: true, message: "Amortissement ouvert : la marge des ventes le remboursera." };
+  });
+}
+
+export async function annulerAmortissementAction(espace: string, id: string, fd: FormData): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    await annulerAmortissement(u.espace, id, champ(fd, "motif"), u);
+    rafraichir(u.espace);
+    return { ok: true, message: "Amortissement annulé." };
+  });
+}

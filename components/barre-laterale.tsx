@@ -7,7 +7,7 @@ import {
   ArrowUpRightIcon, BarChart3Icon, BookOpenIcon, BoxesIcon, CalculatorIcon, CalendarClockIcon, ChevronDownIcon,
   CoinsIcon, FileClockIcon, FileUpIcon, LayoutDashboardIcon, LogOutIcon, MapIcon, MenuIcon,
   PaletteIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, ReceiptIcon, RefreshCwIcon,
-  Settings2Icon, ShoppingBagIcon, TruckIcon, UsersIcon, WalletIcon, type LucideIcon,
+  Settings2Icon, ShoppingBagIcon, TruckIcon, UsersIcon, WalletIcon, PackageIcon, FlaskConicalIcon, WrenchIcon, type LucideIcon,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
@@ -27,16 +27,27 @@ const VUE_ENSEMBLE: Lien = { titre: "Vue d’ensemble", href: "/tableau-de-bord"
 
 const MENUS: Record<EspaceId, Groupe[]> = {
   maya: [
+    { titre: "Ventes", liens: [
+      { titre: "Nouvelle vente", href: "/maya/ventes/nouvelle", icone: PlusIcon },
+      { titre: "Journal des ventes", href: "/maya/ventes", icone: ShoppingBagIcon },
+    ] },
     { titre: "Produits", liens: [
       { titre: "Catalogue", href: "/maya/catalogue", icone: BookOpenIcon },
       { titre: "Stock et mouvements", href: "/maya/stock", icone: BoxesIcon },
+      { titre: "Séries de production", href: "/maya/lots", icone: PackageIcon },
+      { titre: "Testeurs", href: "/maya/testeurs", icone: FlaskConicalIcon },
       { titre: "Coûts de revient", href: "/maya/couts", icone: CalculatorIcon },
       { titre: "Reprise et import", href: "/maya/import", icone: FileUpIcon },
     ] },
   ],
   amari: [
+    { titre: "Pilotage", liens: [
+      { titre: "Tableau de bord", href: "/amari/finances", icone: LayoutDashboardIcon },
+      { titre: "Nouvelle vente", href: "/amari/ventes/nouvelle", icone: PlusIcon },
+      { titre: "Journal des ventes", href: "/amari/ventes", icone: ShoppingBagIcon },
+    ] },
     { titre: "Finances", liens: [
-      { titre: "Vue financière", href: "/amari/finances", icone: BarChart3Icon },
+      { titre: "Amortissements", href: "/amari/amortissements", icone: WrenchIcon },
       { titre: "Dépenses", href: "/amari/depenses", icone: ReceiptIcon },
       { titre: "Coûts fixes", href: "/amari/couts-fixes", icone: CoinsIcon },
       { titre: "Postes et participants", href: "/amari/parametres", icone: UsersIcon },
@@ -44,6 +55,8 @@ const MENUS: Record<EspaceId, Groupe[]> = {
     { titre: "Produits", liens: [
       { titre: "Catalogue", href: "/amari/catalogue", icone: BookOpenIcon },
       { titre: "Stock et mouvements", href: "/amari/stock", icone: BoxesIcon },
+      { titre: "Séries de production", href: "/amari/lots", icone: PackageIcon },
+      { titre: "Testeurs", href: "/amari/testeurs", icone: FlaskConicalIcon },
     ] },
   ],
   pm: [
@@ -61,6 +74,8 @@ const MENUS: Record<EspaceId, Groupe[]> = {
     { titre: "Produits", liens: [
       { titre: "Catalogue", href: "/pm/catalogue", icone: BookOpenIcon },
       { titre: "Stock et mouvements", href: "/pm/stock", icone: BoxesIcon },
+      { titre: "Commandes et lots", href: "/pm/lots", icone: PackageIcon },
+      { titre: "Testeurs", href: "/pm/testeurs", icone: FlaskConicalIcon },
     ] },
   ],
 };
@@ -85,15 +100,17 @@ const ONGLETS: Record<EspaceId, Onglet[]> = {
   ],
   maya: [
     { titre: "Accueil", href: "/tableau-de-bord", icone: LayoutDashboardIcon },
-    { titre: "Catalogue", href: "/maya/catalogue", icone: BookOpenIcon },
+    { titre: "Ventes", href: "/maya/ventes", icone: ShoppingBagIcon },
+    { titre: "Vendre", href: "/maya/ventes/nouvelle", icone: PlusIcon, principal: true },
+    { titre: "Séries", href: "/maya/lots", icone: PackageIcon },
     { titre: "Stock", href: "/maya/stock", icone: BoxesIcon },
-    { titre: "Coûts", href: "/maya/couts", icone: CalculatorIcon },
   ],
   amari: [
-    { titre: "Accueil", href: "/tableau-de-bord", icone: LayoutDashboardIcon },
-    { titre: "Finances", href: "/amari/finances", icone: BarChart3Icon },
+    { titre: "Accueil", href: "/amari/finances", icone: LayoutDashboardIcon },
+    { titre: "Ventes", href: "/amari/ventes", icone: ShoppingBagIcon },
+    { titre: "Vendre", href: "/amari/ventes/nouvelle", icone: PlusIcon, principal: true },
+    { titre: "Amortis.", href: "/amari/amortissements", icone: WrenchIcon },
     { titre: "Dépenses", href: "/amari/depenses", icone: ReceiptIcon },
-    { titre: "Stock", href: "/amari/stock", icone: BoxesIcon },
   ],
 };
 /** Mode livraison : la barre d'onglets ne garde que les gestes de la tournée. */

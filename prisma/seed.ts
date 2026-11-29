@@ -24,6 +24,7 @@ import { enregistrerVente, annulerVente, corrigerVente } from "../lib/services/v
 import { creerDepense, annulerDepense } from "../lib/services/depenses";
 import type { UtilisateurCourant } from "../lib/auth/acces";
 import { enrichirDemo } from "./demo";
+import { enrichirLots } from "./demo-lots";
 
 import { prisma } from "../lib/db";
 
@@ -334,6 +335,7 @@ export async function remplirDemo({ production = false }: { production?: boolean
   }
   console.log(`Seed terminé : ${ventes.length} ventes Parfumerie Mobile.`);
   await enrichirDemo();
+  await enrichirLots();
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

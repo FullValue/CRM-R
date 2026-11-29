@@ -70,6 +70,28 @@ npm run lint && npm run typecheck
 | LIV-01..03 créneaux, message WhatsApp, livraison | `/pm/livraisons`, `/livraison`, `/api/public/creneaux` |
 | DAT-01, SEC-01 centimes, dates distinctes, journal, secrets | `prisma/schema.prisma`, `lib/audit.ts`, `lib/chiffrement.ts`, `/admin/journal` |
 
+## Lots, testeurs, amortissements et chiffre d'affaires
+
+- **Lots (FIFO)** : `/[espace]/lots`. La Parfumerie Mobile enregistre des
+  commandes de produits finis (prix d'achat unitaire) ; Maison Maya et Atelier
+  Amari des séries de production (jus, flaconnage, autres par unité). Les frais
+  communs du lot sont répartis au prorata de la valeur des lignes. Chaque sortie
+  (vente, testeur, transfert) puise dans le lot le plus ancien et est tracée
+  (`ConsommationLot`) ; la part hors lot garde le prix de touche.
+- **Transfert** : un parfum Maya ou Amari passe dans le stock de la Parfumerie
+  Mobile au coût de revient de sa série (`lib/services/lots.ts`).
+- **Testeurs** : `/[espace]/testeurs`. Une unité sort du stock à son coût de lot ;
+  elle est amortie par la marge des ventes de la même référence.
+- **Amortissements** : `/amari/amortissements` et widget du tableau de bord
+  Amari. La marge des ventes rembourse d'abord les testeurs de la référence
+  vendue, puis les amortissements par date de début (`lib/calcul/amortissements.ts`).
+  Un amortissement couvert passe dans « Amortis ».
+- **Ventes des marques maison** : `/maya/ventes`, `/amari/ventes` (boutique,
+  salons, revendeurs) et import automatique des commandes Shopify payées
+  (`orders/paid`, `orders/cancelled` à abonner dans l'admin Shopify vers
+  `/api/shopify/webhook`). La vue d'ensemble affiche le CA total et par marque,
+  tous canaux.
+
 Les décisions D01 à D12 sont prises avec les modalités proposées par le cahier
 des charges, réglables dans `/admin/reglages` quand elles sont paramétrables.
 
@@ -77,8 +99,8 @@ des charges, réglables dans `/admin/reglages` quand elles sont paramétrables.
 
 - Synchronisation Shopify testée sans boutique réelle : le code (lecture, rapprochement
   par SKU, ajustements, notifications HMAC) attend un domaine et un jeton.
-- Import des commandes Shopify et sources de CA Maison Maya / Atelier Amari (D08) :
-  la vue d'ensemble signale un total partiel.
+- Import des commandes Shopify : à tester sur une boutique réelle (abonnement des
+  notifications `orders/paid` et `orders/cancelled`).
 - Commandes B2B, clients et grilles tarifaires Maya OS : à arbitrer (D01).
 - Authentification renforcée administrateur, hors-ligne complet, sauvegardes (D11, D12).
 ## Base de production
@@ -99,6 +121,9 @@ et des données fictives (stocks, coûts, ventes, tournée, zones, trésorerie,
 Maya, Amari). Aucun compte administrateur de démonstration n'est créé ; les
 deux vendeurs fictifs ont un mot de passe aléatoire. `CRM_DEMO_PROD=0` désactive
 cette étape ; le repère `demo.prod` dans les réglages empêche toute réinstallation.
+Les compléments ajoutés depuis (lots, séries, testeurs, amortissements, ventes
+Maya et Amari : `prisma/demo-lots.ts`) s'installent une seule fois sous le
+repère `demo.lots`.
 
 La commande `npm run db:migrate:prod` applique les migrations versionnées de
 `prisma/postgresql/migrations` à la connexion PostgreSQL fournie dans

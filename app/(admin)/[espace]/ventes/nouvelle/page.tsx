@@ -1,17 +1,35 @@
-import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
+import { prisma } from "@/lib/db";
 import { donneesFormulaireVente } from "@/lib/requetes/pm";
 import { aujourdhui } from "@/lib/dates";
+import { ESPACES } from "@/lib/domaine";
 import { EntetePage } from "@/components/entete-page";
 import { FormulaireVente } from "@/components/vente/formulaire-vente";
+import { FormulaireVenteMarque } from "@/components/vente/formulaire-vente-marque";
 
 export const metadata: Metadata = { title: "Nouvelle vente" };
 
 export default async function NouvelleVente({ params }: { params: Promise<{ espace: string }> }) {
   const { espace } = await params;
-  if (espace !== "pm") notFound();
   const u = await exigerEspaceAdmin(espace);
+  if (u.espace !== "pm") {
+    const formats = await prisma.format.findMany({
+      where: { activiteId: u.espace, etat: "ACTIF", reference: { etat: "ACTIF" } },
+      include: { reference: true },
+      orderBy: [{ reference: { libelle: "asc" } }, { contenanceMl: "asc" }],
+    });
+    return (
+      <div className="space-y-6">
+        <EntetePage titre={`Nouvelle vente ${ESPACES[u.espace].nom}`} description="Vente en boutique, sur un salon, à un revendeur ou par message. Les commandes Shopify payées n'ont pas à être saisies : elles sont importées automatiquement." />
+        <FormulaireVenteMarque
+          espace={u.espace}
+          aujourdhui={aujourdhui()}
+          options={formats.map((f) => ({ id: f.id, reference: f.reference.libelle, code: f.reference.code, format: f.libelle, detail: `stock ${f.quantite}`, prixCents: f.prixVenteCents }))}
+        />
+      </div>
+    );
+  }
   const donnees = await donneesFormulaireVente();
   return (
     <div className="space-y-6">

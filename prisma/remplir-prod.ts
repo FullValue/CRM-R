@@ -5,18 +5,22 @@
  *
  * Appelé par le build de production (prisma/generer-client.mjs) quand
  * CRM_DEMO_PROD n'est pas « 0 ». Ne fait rien si le repère « demo.prod » est
- * présent ou si le catalogue Parfumerie Mobile contient déjà des références
+ * présent (seuls les compléments, chacun sous son propre repère, sont alors
+ * installés) ou si le catalogue Parfumerie Mobile contient déjà des références
  * (données réelles saisies). Aucun compte administrateur de démonstration :
  * voir le mode production de prisma/seed.ts.
  */
 import { prisma } from "../lib/db";
 import { remplirDemo } from "./seed";
+import { enrichirLots } from "./demo-lots";
 
 const REPERE = "demo.prod";
 
 async function principal() {
   if (await prisma.reglage.findUnique({ where: { cle: REPERE } })) {
-    console.log("Démonstration déjà installée en production : rien à faire.");
+    // Démonstration de base déjà là : seuls les compléments ajoutés depuis
+    // (lots, testeurs, amortissements) s'installent, une seule fois chacun.
+    await enrichirLots();
     return;
   }
   const references = await prisma.reference.count({ where: { activiteId: "pm" } });

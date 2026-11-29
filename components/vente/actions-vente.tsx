@@ -73,17 +73,23 @@ export function CorrigerVente({
   );
 }
 
-export function AnnulerVente({ venteId, reglee, montantCents }: { venteId: string; reglee: boolean; montantCents: number }) {
+export function AnnulerVente({ venteId, reglee, montantCents, espace = "pm", compact }: { venteId: string; reglee: boolean; montantCents: number; espace?: string; compact?: boolean }) {
   return (
     <DialogueFormulaire
       declencheur={
-        <Button variant="destructive">
-          <BanIcon /> Annuler la vente
-        </Button>
+        compact ? (
+          <Button variant="ghost" size="icon" aria-label="Annuler la vente">
+            <BanIcon />
+          </Button>
+        ) : (
+          <Button variant="destructive">
+            <BanIcon /> Annuler la vente
+          </Button>
+        )
       }
       titre="Annuler la vente"
       description="La vente reste identifiable dans le journal et sort des totaux. Le stock n'est remis à jour que si l'article est restitué ou n'est jamais sorti."
-      action={(fd) => annulerVenteAction(venteId, fd)}
+      action={(fd) => annulerVenteAction(venteId, fd, espace)}
       libelleEnvoi="Confirmer l'annulation"
       varianteEnvoi="destructive"
     >
@@ -101,17 +107,23 @@ export function AnnulerVente({ venteId, reglee, montantCents }: { venteId: strin
   );
 }
 
-export function ReglerVente({ venteId, dateVente, aujourdhui }: { venteId: string; dateVente: string; aujourdhui: string }) {
+export function ReglerVente({ venteId, dateVente, aujourdhui, espace = "pm", compact }: { venteId: string; dateVente: string; aujourdhui: string; espace?: string; compact?: boolean }) {
   return (
     <DialogueFormulaire
       declencheur={
-        <Button variant="outline">
-          <WalletIcon /> Enregistrer le règlement
-        </Button>
+        compact ? (
+          <Button variant="ghost" size="icon" aria-label="Enregistrer le règlement">
+            <WalletIcon />
+          </Button>
+        ) : (
+          <Button variant="outline">
+            <WalletIcon /> Enregistrer le règlement
+          </Button>
+        )
       }
       titre="Règlement de la vente"
       description="L'encaissement entre dans le fonds de roulement à sa date de règlement."
-      action={(fd) => reglerVenteAction(venteId, fd)}
+      action={(fd) => reglerVenteAction(venteId, fd, espace)}
     >
       <ChampTexte nom="date" libelle="Date de règlement" type="date" defaultValue={aujourdhui} min={dateVente} max={aujourdhui} required />
     </DialogueFormulaire>

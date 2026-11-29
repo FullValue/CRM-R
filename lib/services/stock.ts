@@ -4,7 +4,7 @@ import { ErreurMetier } from "./resultat";
 export type Mouvement = {
   formatId: string;
   quantite: number; // signée
-  type: "ENTREE" | "SORTIE_VENTE" | "AJUSTEMENT" | "RETOUR" | "CORRECTION" | "IMPORT" | "SHOPIFY";
+  type: "ENTREE" | "SORTIE_VENTE" | "AJUSTEMENT" | "RETOUR" | "CORRECTION" | "IMPORT" | "SHOPIFY" | "TESTEUR" | "TRANSFERT";
   origine: "CRM" | "VENDEUR" | "IMPORT" | "SHOPIFY";
   auteur?: { id: string; nom: string } | null;
   motif?: string | null;

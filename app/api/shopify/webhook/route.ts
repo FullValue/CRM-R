@@ -3,6 +3,7 @@ import { prisma, estDoublon } from "@/lib/db";
 import { signatureValide } from "@/lib/shopify/client";
 import { appliquerMouvement } from "@/lib/services/stock";
 import { journaliser } from "@/lib/audit";
+import { annulerCommande, importerCommande } from "@/lib/shopify/commandes";
 
 /**
  * Notifications Shopify (SHP-02, SHP-03, SHP-04) :
@@ -11,7 +12,8 @@ import { journaliser } from "@/lib/audit";
  * - inventory_levels/update : le stock lié est aligné sur l'emplacement validé,
  *   par un mouvement différentiel tracé (aucun second débit d'une vente) ;
  * - products/update : libellé et prix publiés des variantes liées ;
- * - orders/* : journalisé seulement, l'import des commandes relève de D08.
+ * - orders/paid : la commande devient une vente de l'activité (canal Shopify) ;
+ * - orders/cancelled : la vente importée est annulée.
  */
 export async function POST(req: NextRequest) {
   const corps = await req.text();
@@ -75,8 +77,12 @@ export async function POST(req: NextRequest) {
         }
       }
       await fin("TRAITE", `${n} prix aligné(s)`);
+    } else if (topic === "orders/paid") {
+      await fin("TRAITE", await importerCommande(boutique.activiteId, p as Parameters<typeof importerCommande>[1]));
+    } else if (topic === "orders/cancelled") {
+      await fin("TRAITE", await annulerCommande(boutique.activiteId, p as Parameters<typeof annulerCommande>[1]));
     } else {
-      await fin("IGNORE", "Sujet non traité (import des commandes : décision D08)");
+      await fin("IGNORE", "Sujet non traité");
     }
     return NextResponse.json({ ok: true });
   } catch (e) {

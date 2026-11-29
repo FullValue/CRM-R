@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import { exigerEspaceAdmin } from "@/lib/auth/acces";
+import { prisma } from "@/lib/db";
+import { euros, nombre } from "@/lib/argent";
+import { aujourdhui, dateCourte } from "@/lib/dates";
+import { couvertureEspace } from "@/lib/requetes/couverture";
+import { EntetePage, Section } from "@/components/entete-page";
+import { Indicateur } from "@/components/indicateur";
+import { Card } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Jauge } from "@/components/jauge";
+import { NouveauTesteur, RetirerTesteur } from "@/components/lots/formulaires";
+import type { OptionFormat } from "@/components/lots/choix-format";
+
+export const metadata: Metadata = { title: "Testeurs" };
+
+export default async function Testeurs({ params }: { params: Promise<{ espace: string }> }) {
+  const { espace: brut } = await params;
+  const u = await exigerEspaceAdmin(brut);
+  const espace = u.espace;
+  const auj = aujourdhui();
+  const [c, formats] = await Promise.all([
+    couvertureEspace(espace),
+    prisma.format.findMany({ where: { activiteId: espace, etat: "ACTIF", quantite: { gt: 0 }, reference: { etat: "ACTIF" } }, include: { reference: true }, orderBy: [{ reference: { libelle: "asc" } }, { contenanceMl: "asc" }] }),
+  ]);
+  const options: OptionFormat[] = formats.map((f) => ({ id: f.id, reference: f.reference.libelle, code: f.reference.code, format: f.libelle, groupe: f.reference.famille ?? undefined, detail: `stock ${f.quantite}` }));
+  const t = c.testeurs;
+  const cout = t.reduce((a, x) => a + x.coutCents, 0);
+  const couvert = t.reduce((a, x) => a + Math.min(x.couverture.couvertCents, x.coutCents), 0);
+  const aAmortir = t.filter((x) => x.couverture.amortiLe === null);
+  const amortis = t.filter((x) => x.couverture.amortiLe !== null);
+
+  const tableau = (liste: typeof t, vide: string) => (
+    <Card className="p-0 overflow-hidden">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Parfum</TableHead>
+            <TableHead>Mise en place</TableHead>
+            <TableHead className="text-right">Coût</TableHead>
+            <TableHead className="min-w-48">Amortissement</TableHead>
+            <TableHead className="w-10" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {liste.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={5} className="text-muted-foreground">{vide}</TableCell>
+            </TableRow>
+          )}
+          {liste.map((x) => (
+            <TableRow key={x.id}>
+              <TableCell>
+                <span className="font-medium">{x.reference.libelle}</span> <span className="text-muted-foreground">· {x.format.libelle}</span>
+                <div className="text-xs text-muted-foreground">
+                  {x.emplacement ?? "Emplacement non précisé"}
+                  {x.statut === "RETIRE" && <> · retiré le {dateCourte(x.dateRetrait)}</>}
+                </div>
+              </TableCell>
+              <TableCell className="text-sm">{dateCourte(x.dateMiseEnPlace)}</TableCell>
+              <TableCell className="text-right tabular-nums">{euros(x.coutCents)}</TableCell>
+              <TableCell>
+                <Jauge couvertCents={x.couverture.couvertCents} totalCents={x.coutCents} libelle={`Amortissement du testeur ${x.reference.libelle}`} />
+                {x.couverture.amortiLe && <p className="mt-1 text-xs text-muted-foreground">Amorti le {dateCourte(x.couverture.amortiLe)}</p>}
+              </TableCell>
+              <TableCell>{x.statut === "ACTIF" && <RetirerTesteur espace={espace} id={x.id} aujourdhui={auj} depuis={x.dateMiseEnPlace} />}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
+  );
+
+  return (
+    <div className="space-y-6">
+      <EntetePage
+        titre="Testeurs"
+        description="Un testeur est une unité sortie du stock à son coût de lot. Il est amorti par la marge des ventes de la même référence à partir de sa mise en place ; une fois couvert, il passe dans « Testeurs amortis »."
+        actions={<NouveauTesteur espace={espace} options={options} aujourdhui={auj} />}
+      />
+      <div className="crm-kpi-grid">
+        <Indicateur titre="Testeurs en place" vedette valeur={nombre(t.filter((x) => x.statut === "ACTIF").length)} detail={`${nombre(t.length)} au total, retirés compris`} />
+        <Indicateur titre="Coût des testeurs" valeur={euros(cout)} detail={`${euros(couvert)} déjà couverts par les ventes`} />
+        <Indicateur titre="Reste à amortir" valeur={euros(cout - couvert)} detail={`${aAmortir.length} testeur(s) en cours · ${amortis.length} amorti(s)`} />
+      </div>
+      <Section titre="À amortir">{tableau(aAmortir, "Aucun testeur en cours d’amortissement.")}</Section>
+      <Section titre="Testeurs amortis">{tableau(amortis, "Aucun testeur encore totalement amorti.")}</Section>
+    </div>
+  );
+}

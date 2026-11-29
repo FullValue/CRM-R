@@ -1,0 +1,64 @@
+import Link from "next/link";
+import { ArrowUpRightIcon, CheckCircle2Icon, WrenchIcon } from "lucide-react";
+import { euros } from "@/lib/argent";
+import { dateCourte } from "@/lib/dates";
+import type { CouvertureEspace } from "@/lib/requetes/couverture";
+import { Jauge } from "@/components/jauge";
+import { AnnulerAmortissement } from "@/components/lots/formulaires";
+
+type Amort = CouvertureEspace["amortissements"][number];
+
+export function CarteAmortissement({ a, espace, gestion }: { a: Amort; espace: string; gestion?: boolean }) {
+  return (
+    <article className="crm-amortissement">
+      <header>
+        <div className="min-w-0">
+          <h3>{a.libelle}</h3>
+          <p>
+            Depuis le {dateCourte(a.dateDebut)}
+            {a.poste && <> · {a.poste.libelle}</>}
+            {a.couverture.amortiLe && <> · amorti le {dateCourte(a.couverture.amortiLe)}</>}
+          </p>
+        </div>
+        {a.couverture.amortiLe ? <CheckCircle2Icon className="size-5 shrink-0 text-[oklch(0.62_0.15_150)]" aria-label="Amorti" /> : gestion && <AnnulerAmortissement espace={espace} id={a.id} libelle={a.libelle} />}
+      </header>
+      <Jauge couvertCents={a.couverture.couvertCents} totalCents={a.montantCents} libelle={`Amortissement ${a.libelle}`} />
+      {a.note && gestion && <p className="text-xs text-muted-foreground">{a.note}</p>}
+    </article>
+  );
+}
+
+/** Widget du tableau de bord : jauge globale et amortissements en cours / amortis. */
+export function WidgetAmortissements({ c, espace }: { c: CouvertureEspace; espace: string }) {
+  return (
+    <section className="crm-widget space-y-4" aria-labelledby="titre-amortissements">
+      <header className="crm-widget-tete">
+        <span className="crm-widget-icone"><WrenchIcon aria-hidden="true" /></span>
+        <div>
+          <h2 id="titre-amortissements">Amortissements</h2>
+          <p>{c.amortissements.length === 0 ? "Aucun investissement à amortir" : `${euros(c.couvertCents)} couverts sur ${euros(c.totalCents)} par la marge des ventes`}</p>
+        </div>
+        <Link href={`/${espace}/amortissements`} className="crm-widget-lien" aria-label="Ouvrir les amortissements">
+          <ArrowUpRightIcon />
+        </Link>
+      </header>
+      {c.amortissements.length > 0 && (
+        <>
+          <Jauge couvertCents={c.couvertCents} totalCents={c.totalCents} libelle="Amortissements, tous confondus" />
+          <div className="space-y-3">
+            <h3 className="text-sm font-semibold">En cours · {c.enCours.length}</h3>
+            {c.enCours.length === 0 ? <p className="text-sm text-muted-foreground">Tout est amorti.</p> : (
+              <div className="crm-amortissements">{c.enCours.map((a) => <CarteAmortissement key={a.id} a={a} espace={espace} />)}</div>
+            )}
+          </div>
+          {c.amortis.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold">Amortissements amortis · {c.amortis.length}</h3>
+              <div className="crm-amortissements">{c.amortis.map((a) => <CarteAmortissement key={a.id} a={a} espace={espace} />)}</div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

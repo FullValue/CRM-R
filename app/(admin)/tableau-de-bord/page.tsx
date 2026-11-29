@@ -5,7 +5,7 @@ import { exigerAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { euros, pourcent } from "@/lib/argent";
 import { ajouterJours, aujourdhui, horodatage, jourMois, resoudrePeriode } from "@/lib/dates";
-import { ESPACES, estEspace, type EspaceId } from "@/lib/domaine";
+import { CANAUX, ESPACES, estEspace, type EspaceId } from "@/lib/domaine";
 import { agregerVentes } from "@/lib/calcul/vente";
 import { filtreVentes } from "@/lib/requetes/pm";
 import { filtreDepenses } from "@/lib/requetes/amari";
@@ -31,18 +31,22 @@ const ESPACES_NAV = {
 
 const RACCOURCIS: Record<EspaceId, { titre: string; href: string }[]> = {
   maya: [
-    { titre: "Stock", href: "/maya/stock" },
+    { titre: "Ventes", href: "/maya/ventes" },
+    { titre: "Séries de production", href: "/maya/lots" },
+    { titre: "Testeurs", href: "/maya/testeurs" },
     { titre: "Coûts de revient", href: "/maya/couts" },
-    { titre: "Reprise et import", href: "/maya/import" },
   ],
   amari: [
+    { titre: "Ventes", href: "/amari/ventes" },
+    { titre: "Amortissements", href: "/amari/amortissements" },
+    { titre: "Séries de production", href: "/amari/lots" },
     { titre: "Dépenses", href: "/amari/depenses" },
-    { titre: "Coûts fixes", href: "/amari/couts-fixes" },
   ],
   pm: [
     { titre: "Nouvelle vente", href: "/pm/ventes/nouvelle" },
     { titre: "Journal des ventes", href: "/pm/ventes" },
-    { titre: "Fonds de roulement", href: "/pm/tresorerie" },
+    { titre: "Commandes et lots", href: "/pm/lots" },
+    { titre: "Testeurs", href: "/pm/testeurs" },
   ],
 };
 
@@ -58,6 +62,32 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
   const reglages = await lireReglages();
 
   const pm = filtre.includes("pm") ? agregerVentes(await prisma.vente.findMany({ where: filtreVentes(periode), select: { statut: true, montantCents: true, coutCents: true } })) : null;
+  // Chiffre d'affaires de chaque marque, tous canaux (terrain, WhatsApp, Shopify, salons, revendeurs…).
+  const ventesPeriode = await prisma.vente.findMany({
+    where: { activiteId: { in: filtre }, statut: "CONFIRMEE", dateVente: { gte: periode.debut, lte: periode.fin } },
+    select: { activiteId: true, canal: true, montantCents: true, coutCents: true },
+  });
+  const caParEspace = new Map<string, { ca: number; marge: number; nb: number; canaux: Map<string, number> }>();
+  for (const v of ventesPeriode) {
+    const e = caParEspace.get(v.activiteId) ?? { ca: 0, marge: 0, nb: 0, canaux: new Map<string, number>() };
+    e.ca += v.montantCents;
+    e.marge += v.coutCents === null ? 0 : v.montantCents - v.coutCents;
+    e.nb += 1;
+    e.canaux.set(v.canal, (e.canaux.get(v.canal) ?? 0) + v.montantCents);
+    caParEspace.set(v.activiteId, e);
+  }
+  const caTotal = ventesPeriode.reduce((a, v) => a + v.montantCents, 0);
+  const margeTotale = [...caParEspace.values()].reduce((a, e) => a + e.marge, 0);
+  // Produits Maison Maya / Atelier Amari revendus par la Parfumerie Mobile (lots de transfert).
+  const maisonParPm = filtre.includes("pm")
+    ? await prisma.consommationLot.findMany({
+        where: { ligneLot: { lot: { type: "TRANSFERT" } }, ligneVente: { vente: { activiteId: "pm", statut: "CONFIRMEE", dateVente: { gte: periode.debut, lte: periode.fin } } } },
+        select: { quantite: true, ligneLot: { select: { lot: { select: { fournisseur: true } } } }, ligneVente: { select: { prixUnitaireCents: true } } },
+      })
+    : [];
+  const maisonCents = maisonParPm.reduce((a, c) => a + c.quantite * (c.ligneVente?.prixUnitaireCents ?? 0), 0);
+  const detailCanaux = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([c, v]) => `${CANAUX[c as keyof typeof CANAUX] ?? c} ${euros(v)}`).join(" · ");
+  const lienVentes: Record<EspaceId, string> = { pm: "/pm/ventes", maya: "/maya/ventes", amari: "/amari/ventes" };
   const depensesAmari = filtre.includes("amari") ? await prisma.depense.aggregate({ where: filtreDepenses(periode), _sum: { montantCents: true }, _count: true }) : null;
   const refsActives = await prisma.reference.groupBy({ by: ["activiteId"], where: { activiteId: { in: filtre }, etat: "ACTIF" }, _count: true });
   const nbRefs = refsActives.reduce((a, r) => a + r._count, 0);
@@ -68,7 +98,6 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
     take: 10,
   });
   const syncKO = await prisma.operationSync.count({ where: { statut: { in: ["ERREUR", "INCERTAIN"] }, format: { activiteId: { in: filtre } } } });
-  const sansSource = filtre.filter((e) => e !== "pm");
   // Widget de stock : tous les projets autorisés, indépendamment du filtre d'activité.
   const references = await prisma.reference.findMany({
     where: { activiteId: { in: u.espaces }, etat: "ACTIF" },
@@ -152,17 +181,17 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
       />
       <div className="crm-kpi-grid">
         <Indicateur
-          titre="Chiffre d'affaires suivi"
+          titre="Chiffre d'affaires total"
           vedette
-          valeur={pm ? euros(pm.caCents) : null}
-          detail={pm ? `${pm.nbVentes} vente(s) Parfumerie Mobile${sansSource.length ? " · total partiel" : ""}` : "Aucune activité avec source de ventes dans ce filtre"}
-          lien={pm ? "/pm/tableau-de-bord" : undefined}
+          valeur={euros(caTotal)}
+          detail={`${ventesPeriode.length} vente(s) · ${filtre.map((e) => `${ESPACES[e].court} ${euros(caParEspace.get(e)?.ca ?? 0)}`).join(" · ")}`}
+          definition="Somme des ventes confirmées de chaque marque sur la période, tous canaux confondus : terrain, WhatsApp, boutique, salons, revendeurs et commandes Shopify importées."
         />
         <Indicateur
           titre="Marge estimée"
-          valeur={pm && pm.nbCoutConnu > 0 ? euros(pm.margeCents) : null}
-          detail={pm ? `Couverture des coûts ${pourcent(pm.couverture, 0)} · taux ${pourcent(pm.tauxMarge)}` : undefined}
-          definition="Somme des marges des ventes à coût connu. Les charges de structure ne sont pas déduites (formule distincte à valider)."
+          valeur={ventesPeriode.length ? euros(margeTotale) : null}
+          detail={`Taux ${pourcent(caTotal ? margeTotale / caTotal : null)}${pm ? ` · coûts connus Parfumerie ${pourcent(pm.couverture, 0)}` : ""}`}
+          definition="Prix de vente moins coût des lots (ou prix de touche) des ventes à coût connu, toutes marques. Les charges de structure et amortissements ne sont pas déduits."
           lien={pm ? "/pm/rentabilite" : undefined}
         />
         <Indicateur
@@ -178,6 +207,27 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
           definition="Références actives distinctes ; les formats d'une même référence ne gonflent pas le total."
         />
       </div>
+      {filtre.length > 1 || filtre[0] !== "pm" ? (
+        <div className="crm-kpi-grid">
+          {filtre.map((e) => {
+            const x = caParEspace.get(e);
+            return (
+              <CouleurEspace key={e} espace={e} className="contents">
+                <Indicateur
+                  titre={`CA ${ESPACES[e].nom}`}
+                  valeur={euros(x?.ca ?? 0)}
+                  detail={[
+                    x ? `${x.nb} vente(s) · marge ${euros(x.marge)}` : "Aucune vente sur la période",
+                    x ? detailCanaux(x.canaux) : "",
+                    e === "pm" && maisonCents > 0 ? `dont ${euros(maisonCents)} de produits Maya / Amari` : "",
+                  ].filter(Boolean).join(" · ")}
+                  lien={lienVentes[e]}
+                />
+              </CouleurEspace>
+            );
+          })}
+        </div>
+      ) : null}
       <div className="crm-widgets">
         {u.espaces.length > 0 && <WidgetStock espaces={u.espaces} produits={produits} />}
         {livraisons && (
@@ -210,12 +260,9 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
         )}
       </div>
 
-      {sansSource.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {pm ? `Total partiel : le chiffre d’affaires couvre la Parfumerie Mobile (terrain, WhatsApp et boutique saisis dans le CRM), montants ${reglages["vente.base_montants"]}.` : "Chiffre d’affaires indisponible pour cette sélection."}{" "}
-          Aucune source de ventes validée pour {sansSource.map((e) => ESPACES[e].nom).join(" et ")} (décision D08 : import ou rapprochement des commandes Shopify).
-        </p>
-      )}
+      <p className="text-xs text-muted-foreground">
+        Chiffres d’affaires {reglages["vente.base_montants"]} à la date de vente, tous canaux : ventes saisies dans le CRM et commandes Shopify payées importées automatiquement. Une vente de produit Maya ou Amari par la Parfumerie Mobile compte dans le CA de la Parfumerie Mobile.
+      </p>
       {syncKO > 0 && (
         <Alert variant="destructive">
           <AlertTitle>{syncKO} ajustement(s) Shopify en échec ou incertain(s)</AlertTitle>

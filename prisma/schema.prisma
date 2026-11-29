@@ -24,22 +24,25 @@ datasource db {
 // ---------------------------------------------------------------------------
 
 model Activite {
-  id            String         @id // "maya" | "amari" | "pm"
-  nom           String
-  description   String?
-  ordre         Int            @default(0)
-  habilitations Habilitation[]
-  references    Reference[]
-  formats       Format[]
-  ventes        Vente[]
-  zones         Zone[]
-  depenses      Depense[]
-  postes        Poste[]
-  participants  Participant[]
-  coutsFixes    CoutFixe[]
-  tresorerie    MouvementTresorerie[]
-  boutiques     Boutique[]
-  imports       ImportLot[]
+  id             String                @id // "maya" | "amari" | "pm"
+  nom            String
+  description    String?
+  ordre          Int                   @default(0)
+  habilitations  Habilitation[]
+  references     Reference[]
+  formats        Format[]
+  ventes         Vente[]
+  zones          Zone[]
+  depenses       Depense[]
+  lots           Lot[]
+  testeurs       Testeur[]
+  amortissements Amortissement[]
+  postes         Poste[]
+  participants   Participant[]
+  coutsFixes     CoutFixe[]
+  tresorerie     MouvementTresorerie[]
+  boutiques      Boutique[]
+  imports        ImportLot[]
 }
 
 model Utilisateur {
@@ -139,35 +142,38 @@ model Reference {
   activite     Activite      @relation(fields: [activiteId], references: [id])
   formats      Format[]
   prixTouche   PrixTouche[]
+  testeurs     Testeur[]
   prixLiquides PrixLiquide[]
 
   @@unique([activiteId, code])
 }
 
 model Format {
-  id                     String          @id @default(cuid())
+  id                     String           @id @default(cuid())
   activiteId             String
   referenceId            String
   sku                    String
   libelle                String // "50 ml"
   contenanceMl           Int?
   prixVenteCents         Int
-  quantite               Int             @default(0)
-  etat                   String          @default("ACTIF") // "ACTIF" | "ARCHIVE"
-  stockMajLe             DateTime        @default(now())
+  quantite               Int              @default(0)
+  etat                   String           @default("ACTIF") // "ACTIF" | "ARCHIVE"
+  stockMajLe             DateTime         @default(now())
   // Liaison Shopify (SHP-01)
   shopifyVariantId       String?
   shopifyInventoryItemId String?
-  lienStatut             String          @default("NON_LIE") // NON_LIE | LIE | AMBIGU | ERREUR
+  lienStatut             String           @default("NON_LIE") // NON_LIE | LIE | AMBIGU | ERREUR
   lienMessage            String?
   dernierEchangeLe       DateTime?
-  createdAt              DateTime        @default(now())
-  updatedAt              DateTime        @updatedAt
-  activite               Activite        @relation(fields: [activiteId], references: [id])
-  reference              Reference       @relation(fields: [referenceId], references: [id])
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+  activite               Activite         @relation(fields: [activiteId], references: [id])
+  reference              Reference        @relation(fields: [referenceId], references: [id])
   mouvements             MouvementStock[]
   lignes                 LigneVente[]
   prixTouche             PrixTouche[]
+  lignesLot              LigneLot[]
+  testeurs               Testeur[]
   operations             OperationSync[]
 
   @@unique([activiteId, sku])
@@ -175,22 +181,22 @@ model Format {
 }
 
 model MouvementStock {
-  id          String   @id @default(cuid())
-  formatId    String
+  id         String   @id @default(cuid())
+  formatId   String
   // ENTREE | SORTIE_VENTE | AJUSTEMENT | RETOUR | CORRECTION | IMPORT | SHOPIFY
-  type        String
-  quantite    Int // signée
-  stockApres  Int
-  origine     String // CRM | VENDEUR | IMPORT | SHOPIFY
-  auteurId    String?
-  auteurNom   String?
-  motif       String?
-  venteId     String?
+  type       String
+  quantite   Int // signée
+  stockApres Int
+  origine    String // CRM | VENDEUR | IMPORT | SHOPIFY
+  auteurId   String?
+  auteurNom  String?
+  motif      String?
+  venteId    String?
   // Clé d'unicité métier : une seule sortie par ligne de vente (STK-03),
   // une seule application par notification Shopify.
-  cleUnique   String?  @unique
-  createdAt   DateTime @default(now())
-  format      Format   @relation(fields: [formatId], references: [id])
+  cleUnique  String?  @unique
+  createdAt  DateTime @default(now())
+  format     Format   @relation(fields: [formatId], references: [id])
 
   @@index([formatId, createdAt])
   @@index([venteId])
@@ -219,26 +225,26 @@ model PrixTouche {
 // ---------------------------------------------------------------------------
 
 model Vente {
-  id                 String       @id @default(cuid())
+  id                 String            @id @default(cuid())
   activiteId         String
-  numero             String       @unique
+  numero             String            @unique
   // Identifiant de la tentative fourni par le client (VEN-02) : une relance
   // réutilise la même clé et retrouve la vente déjà enregistrée.
-  cleIdempotence     String       @unique
+  cleIdempotence     String            @unique
   client             String
   commentaire        String?
   dateVente          String // AAAA-MM-JJ, Europe/Paris
-  saisieLe           DateTime     @default(now())
+  saisieLe           DateTime          @default(now())
   vendeurId          String
   auteurId           String
   canal              String // TERRAIN | WHATSAPP | BOUTIQUE | AUTRE
-  statut             String       @default("CONFIRMEE") // CONFIRMEE | ANNULEE
-  corrigee           Boolean      @default(false)
+  statut             String            @default("CONFIRMEE") // CONFIRMEE | ANNULEE
+  corrigee           Boolean           @default(false)
   zoneId             String?
   zoneLibelle        String? // libellé historique
-  zoneProvenance     String       @default("NON_RENSEIGNEE") // PROPOSEE | SAISIE | NON_RENSEIGNEE
+  zoneProvenance     String            @default("NON_RENSEIGNEE") // PROPOSEE | SAISIE | NON_RENSEIGNEE
   // Livraison : distincte de la zone de vente observée
-  livraisonEtat      String       @default("AUCUNE") // AUCUNE | PREFERENCE | CONFIRMEE | LIVREE
+  livraisonEtat      String            @default("AUCUNE") // AUCUNE | PREFERENCE | CONFIRMEE | LIVREE
   livraisonDate      String?
   livraisonCreneau   String?
   livraisonVille     String?
@@ -256,15 +262,15 @@ model Vente {
   lieuDepart         String?
   lieuArrivee        String?
   // Statut du stock lié, distinct du statut de la vente (PM-03)
-  stockSync          String       @default("NON_LIE") // NON_LIE | A_SYNCHRONISER | SYNCHRONISE | ERREUR
+  stockSync          String            @default("NON_LIE") // NON_LIE | A_SYNCHRONISER | SYNCHRONISE | ERREUR
   annuleeLe          DateTime?
   motifAnnulation    String?
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
-  activite           Activite     @relation(fields: [activiteId], references: [id])
-  vendeur            Utilisateur  @relation("VenteVendeur", fields: [vendeurId], references: [id])
-  auteur             Utilisateur  @relation("VenteAuteur", fields: [auteurId], references: [id])
-  zone               Zone?        @relation(fields: [zoneId], references: [id])
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  activite           Activite          @relation(fields: [activiteId], references: [id])
+  vendeur            Utilisateur       @relation("VenteVendeur", fields: [vendeurId], references: [id])
+  auteur             Utilisateur       @relation("VenteAuteur", fields: [auteurId], references: [id])
+  zone               Zone?             @relation(fields: [zoneId], references: [id])
   lignes             LigneVente[]
   corrections        CorrectionVente[]
 
@@ -273,7 +279,7 @@ model Vente {
 }
 
 model LigneVente {
-  id                String  @id @default(cuid())
+  id                String            @id @default(cuid())
   venteId           String
   formatId          String
   // Libellés historiques : une référence renommée ou archivée garde ses ventes
@@ -285,24 +291,25 @@ model LigneVente {
   prixUnitaireCents Int
   // null = coût absent (« coût à compléter »). 0 = coût connu à 0 €.
   coutUnitaireCents Int?
-  coutSource        String // FORMAT | REFERENCE | MANUEL | ABSENT
-  vente             Vente   @relation(fields: [venteId], references: [id], onDelete: Cascade)
-  format            Format  @relation(fields: [formatId], references: [id])
+  coutSource        String // LOT | FORMAT | REFERENCE | MANUEL | ABSENT
+  vente             Vente             @relation(fields: [venteId], references: [id], onDelete: Cascade)
+  consommations     ConsommationLot[]
+  format            Format            @relation(fields: [formatId], references: [id])
 
   @@index([formatId])
 }
 
 model CorrectionVente {
-  id          String   @id @default(cuid())
-  venteId     String
-  type        String // CORRECTION | ANNULATION | REGLEMENT | LIVRAISON
-  motif       String
-  avant       String // JSON
-  apres       String // JSON
-  effetStock  Boolean  @default(false)
-  auteurNom   String
-  createdAt   DateTime @default(now())
-  vente       Vente    @relation(fields: [venteId], references: [id], onDelete: Cascade)
+  id         String   @id @default(cuid())
+  venteId    String
+  type       String // CORRECTION | ANNULATION | REGLEMENT | LIVRAISON
+  motif      String
+  avant      String // JSON
+  apres      String // JSON
+  effetStock Boolean  @default(false)
+  auteurNom  String
+  createdAt  DateTime @default(now())
+  vente      Vente    @relation(fields: [venteId], references: [id], onDelete: Cascade)
 }
 
 // ---------------------------------------------------------------------------
@@ -310,17 +317,17 @@ model CorrectionVente {
 // ---------------------------------------------------------------------------
 
 model Zone {
-  id         String    @id @default(cuid())
+  id         String          @id @default(cuid())
   activiteId String
   libelle    String
   ville      String
   lat        Float
   lng        Float
-  rayonKm    Float     @default(3)
+  rayonKm    Float           @default(3)
   // Ouverte aux demandes de livraison WhatsApp
-  livraison  Boolean   @default(true)
-  active     Boolean   @default(true)
-  activite   Activite  @relation(fields: [activiteId], references: [id])
+  livraison  Boolean         @default(true)
+  active     Boolean         @default(true)
+  activite   Activite        @relation(fields: [activiteId], references: [id])
   ventes     Vente[]
   creneaux   Creneau[]
   fermetures FermetureZone[]
@@ -351,22 +358,22 @@ model FermetureZone {
 // ---------------------------------------------------------------------------
 
 model MouvementTresorerie {
-  id          String   @id @default(cuid())
-  activiteId  String
+  id            String   @id @default(cuid())
+  activiteId    String
   dateReglement String // AAAA-MM-JJ
   // OUVERTURE | ENCAISSEMENT | DECAISSEMENT | AJUSTEMENT
-  type        String
+  type          String
   // Toujours positif pour ENCAISSEMENT / DECAISSEMENT / OUVERTURE, signé pour AJUSTEMENT
-  montantCents Int
-  libelle     String
-  origine     String // VENTE | MANUEL | REMBOURSEMENT
+  montantCents  Int
+  libelle       String
+  origine       String // VENTE | MANUEL | REMBOURSEMENT
   // Un flux de vente n'est compté qu'une fois
-  venteId     String?  @unique
-  motif       String?
-  annule      Boolean  @default(false)
-  auteurNom   String?
-  createdAt   DateTime @default(now())
-  activite    Activite @relation(fields: [activiteId], references: [id])
+  venteId       String?  @unique
+  motif         String?
+  annule        Boolean  @default(false)
+  auteurNom     String?
+  createdAt     DateTime @default(now())
+  activite      Activite @relation(fields: [activiteId], references: [id])
 
   @@index([activiteId, dateReglement])
 }
@@ -376,42 +383,43 @@ model MouvementTresorerie {
 // ---------------------------------------------------------------------------
 
 model Poste {
-  id         String     @id @default(cuid())
-  activiteId String
-  libelle    String
-  actif      Boolean    @default(true)
-  activite   Activite   @relation(fields: [activiteId], references: [id])
-  depenses   Depense[]
-  coutsFixes CoutFixe[]
+  id             String          @id @default(cuid())
+  activiteId     String
+  libelle        String
+  actif          Boolean         @default(true)
+  activite       Activite        @relation(fields: [activiteId], references: [id])
+  depenses       Depense[]
+  coutsFixes     CoutFixe[]
+  amortissements Amortissement[]
 
   @@unique([activiteId, libelle])
 }
 
 model Participant {
-  id         String        @id @default(cuid())
-  activiteId String
-  nom        String
+  id           String        @id @default(cuid())
+  activiteId   String
+  nom          String
   // Clé de répartition par défaut, en points de base (6000 = 60 %)
   partDefautBp Int?
-  actif      Boolean       @default(true)
-  activite   Activite      @relation(fields: [activiteId], references: [id])
-  parts      PartDepense[]
+  actif        Boolean       @default(true)
+  activite     Activite      @relation(fields: [activiteId], references: [id])
+  parts        PartDepense[]
 
   @@unique([activiteId, nom])
 }
 
 // Coût fixe paramétré : modèle de référence, jamais compté dans les totaux.
 model CoutFixe {
-  id          String    @id @default(cuid())
-  activiteId  String
-  libelle     String
-  posteId     String
+  id           String    @id @default(cuid())
+  activiteId   String
+  libelle      String
+  posteId      String
   montantCents Int
-  periodicite String // MENSUELLE | TRIMESTRIELLE | ANNUELLE
-  actif       Boolean   @default(true)
-  activite    Activite  @relation(fields: [activiteId], references: [id])
-  poste       Poste     @relation(fields: [posteId], references: [id])
-  depenses    Depense[]
+  periodicite  String // MENSUELLE | TRIMESTRIELLE | ANNUELLE
+  actif        Boolean   @default(true)
+  activite     Activite  @relation(fields: [activiteId], references: [id])
+  poste        Poste     @relation(fields: [posteId], references: [id])
+  depenses     Depense[]
 }
 
 model Depense {
@@ -444,14 +452,14 @@ model Depense {
 }
 
 model PartDepense {
-  id              String      @id @default(cuid())
-  depenseId       String
-  participantId   String
-  participantNom  String
-  pourcentageBp   Int? // en mode POURCENTAGE
-  montantCents    Int
-  depense         Depense     @relation(fields: [depenseId], references: [id], onDelete: Cascade)
-  participant     Participant @relation(fields: [participantId], references: [id])
+  id             String      @id @default(cuid())
+  depenseId      String
+  participantId  String
+  participantNom String
+  pourcentageBp  Int? // en mode POURCENTAGE
+  montantCents   Int
+  depense        Depense     @relation(fields: [depenseId], references: [id], onDelete: Cascade)
+  participant    Participant @relation(fields: [participantId], references: [id])
 
   @@unique([depenseId, participantId])
 }
@@ -520,48 +528,156 @@ model ImportLot {
 // ---------------------------------------------------------------------------
 
 model Boutique {
-  id              String   @id @default(cuid())
-  activiteId      String
-  nom             String
-  domaine         String? // xxx.myshopify.com
-  jetonChiffre    String? // AES-256-GCM, jamais réaffiché
-  emplacementId   String? // gid://shopify/Location/…
-  droitEcriture   Boolean  @default(false)
-  statut          String   @default("NON_CONFIGUREE") // NON_CONFIGUREE | ACTIVE | ERREUR
-  derniereSyncOk  DateTime?
-  derniereErreur  String?
-  updatedAt       DateTime @updatedAt
-  activite        Activite @relation(fields: [activiteId], references: [id])
-  operations      OperationSync[]
+  id             String          @id @default(cuid())
+  activiteId     String
+  nom            String
+  domaine        String? // xxx.myshopify.com
+  jetonChiffre   String? // AES-256-GCM, jamais réaffiché
+  emplacementId  String? // gid://shopify/Location/…
+  droitEcriture  Boolean         @default(false)
+  statut         String          @default("NON_CONFIGUREE") // NON_CONFIGUREE | ACTIVE | ERREUR
+  derniereSyncOk DateTime?
+  derniereErreur String?
+  updatedAt      DateTime        @updatedAt
+  activite       Activite        @relation(fields: [activiteId], references: [id])
+  operations     OperationSync[]
 }
 
 // File des ajustements de stock à envoyer à Shopify.
 model OperationSync {
-  id          String    @id @default(cuid())
-  boutiqueId  String?
-  formatId    String
-  venteId     String?
-  delta       Int
+  id         String    @id @default(cuid())
+  boutiqueId String?
+  formatId   String
+  venteId    String?
+  delta      Int
   // Clé d'idempotence : un seul ajustement distant par sortie terrain (SHP-03)
-  cle         String    @unique
-  statut      String    @default("EN_ATTENTE") // EN_ATTENTE | OK | ERREUR | INCERTAIN
-  tentatives  Int       @default(0)
-  erreur      String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  boutique    Boutique? @relation(fields: [boutiqueId], references: [id])
-  format      Format    @relation(fields: [formatId], references: [id])
+  cle        String    @unique
+  statut     String    @default("EN_ATTENTE") // EN_ATTENTE | OK | ERREUR | INCERTAIN
+  tentatives Int       @default(0)
+  erreur     String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  boutique   Boutique? @relation(fields: [boutiqueId], references: [id])
+  format     Format    @relation(fields: [formatId], references: [id])
 
   @@index([statut])
 }
 
 // Notifications reçues, pour dédupliquer (SHP-03).
 model WebhookRecu {
-  id         String   @id @default(cuid())
-  webhookId  String   @unique
-  topic      String
-  domaine    String
-  statut     String // TRAITE | IGNORE | ERREUR
-  message    String?
-  recuLe     DateTime @default(now())
+  id        String   @id @default(cuid())
+  webhookId String   @unique
+  topic     String
+  domaine   String
+  statut    String // TRAITE | IGNORE | ERREUR
+  message   String?
+  recuLe    DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Lots : commandes de produits finis (Parfumerie Mobile), séries de production
+// (Maison Maya, Atelier Amari) et transferts d'une marque maison vers la
+// Parfumerie Mobile. Les sorties puisent dans le lot le plus ancien (FIFO).
+// ---------------------------------------------------------------------------
+
+model Lot {
+  id          String     @id @default(cuid())
+  activiteId  String
+  numero      String     @unique
+  type        String // ACHAT | PRODUCTION | TRANSFERT
+  dateLot     String // AAAA-MM-JJ : date de réception (ordre FIFO)
+  fournisseur String?
+  // Frais communs du lot (transport, douane, façonnage de série…), répartis
+  // sur les lignes au prorata de leur valeur.
+  fraisCents  Int        @default(0)
+  note        String?
+  statut      String     @default("ACTIF") // ACTIF | ANNULE
+  auteurNom   String?
+  createdAt   DateTime   @default(now())
+  activite    Activite   @relation(fields: [activiteId], references: [id])
+  lignes      LigneLot[]
+
+  @@index([activiteId, dateLot])
+}
+
+model LigneLot {
+  id                  String            @id @default(cuid())
+  lotId               String
+  formatId            String
+  quantite            Int
+  restant             Int
+  // Coût de revient unitaire tout compris (base + part des frais du lot).
+  coutUnitaireCents   Int
+  // Détail unitaire : achat (produit fini) ou jus / flaconnage / autres (production).
+  coutAchatCents      Int?
+  coutJusCents        Int?
+  coutFlaconnageCents Int?
+  coutAutresCents     Int?
+  lot                 Lot               @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  format              Format            @relation(fields: [formatId], references: [id])
+  consommations       ConsommationLot[] @relation("ConsommationSource")
+  issuesDeTransfert   ConsommationLot[] @relation("ConsommationCible")
+
+  @@index([formatId, restant])
+}
+
+// Une sortie (ligne de vente, testeur ou transfert) imputée à une ligne de lot.
+model ConsommationLot {
+  id                String      @id @default(cuid())
+  ligneLotId        String
+  quantite          Int
+  coutUnitaireCents Int
+  ligneVenteId      String?
+  testeurId         String?
+  ligneLotCibleId   String?
+  createdAt         DateTime    @default(now())
+  ligneLot          LigneLot    @relation("ConsommationSource", fields: [ligneLotId], references: [id], onDelete: Cascade)
+  ligneVente        LigneVente? @relation(fields: [ligneVenteId], references: [id], onDelete: Cascade)
+  testeur           Testeur?    @relation(fields: [testeurId], references: [id], onDelete: Cascade)
+  ligneLotCible     LigneLot?   @relation("ConsommationCible", fields: [ligneLotCibleId], references: [id], onDelete: Cascade)
+
+  @@index([ligneLotId])
+  @@index([ligneVenteId])
+}
+
+// Testeur mis en place pour une référence : une unité sortie du stock, à son
+// coût de lot, amortie par la marge des ventes de cette référence.
+model Testeur {
+  id              String            @id @default(cuid())
+  activiteId      String
+  referenceId     String
+  formatId        String
+  coutCents       Int
+  dateMiseEnPlace String // AAAA-MM-JJ
+  dateRetrait     String?
+  emplacement     String?
+  note            String?
+  statut          String            @default("ACTIF") // ACTIF | RETIRE
+  auteurNom       String?
+  createdAt       DateTime          @default(now())
+  activite        Activite          @relation(fields: [activiteId], references: [id])
+  reference       Reference         @relation(fields: [referenceId], references: [id])
+  format          Format            @relation(fields: [formatId], references: [id])
+  consommations   ConsommationLot[]
+
+  @@index([activiteId, referenceId])
+}
+
+// Investissement à amortir (rénovation du camion, matériel…) : couvert par la
+// marge des ventes de l'activité, dans l'ordre des dates de début.
+model Amortissement {
+  id           String   @id @default(cuid())
+  activiteId   String
+  libelle      String
+  montantCents Int
+  dateDebut    String // AAAA-MM-JJ
+  posteId      String?
+  note         String?
+  statut       String   @default("ACTIF") // ACTIF | ANNULE
+  auteurNom    String?
+  createdAt    DateTime @default(now())
+  activite     Activite @relation(fields: [activiteId], references: [id])
+  poste        Poste?   @relation(fields: [posteId], references: [id])
+
+  @@index([activiteId, dateDebut])
 }

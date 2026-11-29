@@ -96,20 +96,21 @@ export async function corrigerVenteAction(venteId: string, fd: FormData): Promis
   });
 }
 
-export async function annulerVenteAction(venteId: string, fd: FormData): Promise<Resultat> {
+export async function annulerVenteAction(venteId: string, fd: FormData, espace: string = "pm"): Promise<Resultat> {
   return executer(async () => {
-    const u = await verifierEspaceAdmin("pm");
-    await annulerVente(venteId, { motif: champ(fd, "motif"), retourStock: fd.get("retourStock") === "on", rembourse: fd.get("rembourse") === "on" }, u);
-    revalidatePath("/pm", "layout");
+    const u = await verifierEspaceAdmin(espace);
+    await annulerVente(venteId, { motif: champ(fd, "motif"), retourStock: fd.get("retourStock") === "on", rembourse: fd.get("rembourse") === "on" }, u, u.espace);
+    revalidatePath(`/${u.espace}`, "layout");
+    revalidatePath("/tableau-de-bord");
     return { ok: true, message: "Vente annulée." };
   });
 }
 
-export async function reglerVenteAction(venteId: string, fd: FormData): Promise<Resultat> {
+export async function reglerVenteAction(venteId: string, fd: FormData, espace: string = "pm"): Promise<Resultat> {
   return executer(async () => {
-    const u = await verifierEspaceAdmin("pm");
-    await reglerVente(venteId, champ(fd, "date"), u);
-    revalidatePath("/pm", "layout");
+    const u = await verifierEspaceAdmin(espace);
+    await reglerVente(venteId, champ(fd, "date"), u, u.espace);
+    revalidatePath(`/${u.espace}`, "layout");
     return { ok: true, message: "Règlement enregistré : l'encaissement entre dans le fonds de roulement à sa date." };
   });
 }
@@ -124,5 +125,24 @@ export async function livraisonAction(venteId: string, fd: FormData): Promise<Re
     );
     revalidatePath("/pm", "layout");
     return { ok: true, message: "Livraison mise à jour." };
+  });
+}
+
+/**
+ * Vente saisie pour Maison Maya ou Atelier Amari (salon, boutique, revendeur,
+ * Shopify hors import…). Mêmes règles que la Parfumerie Mobile, sans zone ni
+ * livraison. Idempotente.
+ */
+export async function declarerVenteMarque(espace: string, donnees: unknown): Promise<Resultat<IssueVente>> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    if (u.espace === "pm") throw new ErreurMetier("Les ventes de la Parfumerie Mobile se saisissent depuis l'écran Nouvelle vente.");
+    const parse = schemaVente.safeParse(donnees);
+    if (!parse.success) throw new ErreurMetier("Saisie incomplète ou mal formée. Vérifiez les champs.");
+    const s = parse.data;
+    const issue = await enregistrerVente({ ...s, zoneId: null, zoneProvenance: "NON_RENSEIGNEE", livraison: null, lieuDepart: null, lieuArrivee: null }, u, { espace: u.espace });
+    revalidatePath(`/${u.espace}`, "layout");
+    revalidatePath("/tableau-de-bord");
+    return { ok: true, message: issue.statut === "deja" ? `Vente ${issue.numero} déjà enregistrée : aucun doublon créé.` : `Vente ${issue.numero} enregistrée.`, donnees: issue };
   });
 }

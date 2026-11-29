@@ -19,6 +19,9 @@ export const CANAUX = {
   TERRAIN: "Terrain",
   WHATSAPP: "WhatsApp",
   BOUTIQUE: "Boutique",
+  SHOPIFY: "Shopify",
+  SALON: "Salon / marché",
+  B2B: "Revendeur (B2B)",
   AUTRE: "Autre",
 } as const;
 export type Canal = keyof typeof CANAUX;
@@ -58,6 +61,8 @@ export const TYPES_MOUVEMENT = {
   CORRECTION: "Correction",
   IMPORT: "Import",
   SHOPIFY: "Shopify",
+  TESTEUR: "Testeur",
+  TRANSFERT: "Transfert",
 } as const;
 
 export const LIENS_SHOPIFY = {
@@ -102,3 +107,15 @@ export const JOURS_SEMAINE = [
   { v: 6, l: "Samedi" },
   { v: 7, l: "Dimanche" },
 ];
+
+export const TYPES_LOT = {
+  ACHAT: "Commande de produits finis",
+  PRODUCTION: "Série de production",
+  TRANSFERT: "Transfert d'une marque maison",
+} as const;
+export type TypeLot = keyof typeof TYPES_LOT;
+
+/** La Parfumerie Mobile achète des produits finis ; Maya et Amari les fabriquent. */
+export function typeLotParDefaut(espace: EspaceId): TypeLot {
+  return espace === "pm" ? "ACHAT" : "PRODUCTION";
+}
