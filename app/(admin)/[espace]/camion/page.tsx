@@ -37,7 +37,7 @@ export default async function PageCamion({ params }: { params: Promise<{ espace:
         />
         <Indicateur titre="Stock total" valeur={nombre(e.unitesCamion + e.unitesDepot)} detail="Camion + dépôt" lien={`/${espace}/stock`} />
       </div>
-      <Section titre="Charger le camion" description="« + » fait passer une unité du dépôt au camion, « − » la rend au dépôt. Validez une fois le chargement prêt : rien n'est enregistré avant.">
+      <Section titre="Charger le camion" description="« + » fait passer une unité du dépôt au camion, « − » la rend au dépôt ; validez une fois le chargement prêt. « Stock » ajoute, retire ou corrige directement le stock du camion ou du dépôt (réception, casse, comptage).">
         <ChargementCamion articles={e.articles} />
       </Section>
     </div>

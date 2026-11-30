@@ -155,38 +155,51 @@ export function ModifierFormat({ espace, format }: { espace: string; format: { i
   );
 }
 
-export function MouvementStock({ espace, format }: { espace: string; format: { id: string; libelle: string; quantite: number; quantiteCamion?: number } }) {
+export function MouvementStock({
+  espace,
+  format,
+  emplacement = "DEPOT",
+  declencheur,
+}: {
+  espace: string;
+  format: { id: string; libelle: string; quantite: number; quantiteCamion?: number };
+  /** Parfumerie Mobile : emplacement proposé par défaut. */
+  emplacement?: "CAMION" | "DEPOT";
+  declencheur?: React.ReactNode;
+}) {
   const camion = espace === "pm" ? (format.quantiteCamion ?? 0) : null;
   return (
     <DialogueFormulaire
       declencheur={
-        <Button size="icon-sm" variant="ghost" aria-label={`Mouvement de stock ${format.libelle}`}>
-          <ArrowDownUpIcon />
-        </Button>
+        declencheur ?? (
+          <Button size="icon-sm" variant="ghost" aria-label={`Modifier le stock ${format.libelle}`}>
+            <ArrowDownUpIcon />
+          </Button>
+        )
       }
-      titre={`Mouvement de stock · ${format.libelle}`}
+      titre={`Modifier le stock · ${format.libelle}`}
       description={
         camion === null
-          ? `Stock actuel : ${format.quantite}. Chaque mouvement est tracé avec son auteur et son motif.`
-          : `Dépôt : ${format.quantite - camion} · camion : ${camion}. Chaque mouvement est tracé avec son auteur et son motif. Pour charger le camion depuis le dépôt, utilisez « Camion et dépôt ».`
+          ? `Stock actuel : ${format.quantite}. Chaque mouvement est tracé avec son auteur.`
+          : `Dépôt : ${format.quantite - camion} · camion : ${camion}. Ajoutez, retirez ou corrigez le stock de l'un ou de l'autre ; chaque mouvement est tracé.`
       }
       action={(fd) => mouvementStockManuel(espace, format.id, fd)}
     >
+      {camion !== null && (
+        <ChampSelect nom="emplacement" libelle="Où ?" defaut={emplacement} options={[{ valeur: "CAMION", libelle: `Camion (${camion} à bord)` }, { valeur: "DEPOT", libelle: `Dépôt (${format.quantite - camion} en stock)` }]} />
+      )}
       <ChampSelect
         nom="mode"
-        libelle="Type de mouvement"
+        libelle="Que faire ?"
         defaut="ENTREE"
         options={[
-          { valeur: "ENTREE", libelle: "Entrée (réception)" },
-          { valeur: "AJUSTEMENT", libelle: "Ajustement (+/−)" },
-          { valeur: "INVENTAIRE", libelle: "Inventaire (stock compté)" },
+          { valeur: "ENTREE", libelle: "Ajouter des unités (réception)" },
+          { valeur: "RETRAIT", libelle: "Retirer des unités (casse, perte…)" },
+          { valeur: "INVENTAIRE", libelle: "Corriger : indiquer le stock réel compté" },
         ]}
       />
-      {camion !== null && (
-        <ChampSelect nom="emplacement" libelle="Emplacement" defaut="DEPOT" options={[{ valeur: "DEPOT", libelle: "Dépôt (point de stockage)" }, { valeur: "CAMION", libelle: "Camion" }]} />
-      )}
-      <ChampTexte nom="quantite" libelle="Quantité" inputMode="numeric" required aide="Ajustement : valeur signée (ex. −2). Inventaire : quantité comptée, le CRM calcule l'écart." />
-      <ChampTexte nom="motif" libelle="Motif" required placeholder="Réception fournisseur, casse, inventaire…" />
+      <ChampTexte nom="quantite" libelle="Quantité" inputMode="numeric" required placeholder="0" aide="Pour une correction, indiquez le nombre d'unités réellement présentes : le CRM calcule l'écart." />
+      <ChampTexte nom="motif" libelle="Motif (facultatif)" placeholder="Réception fournisseur, casse, inventaire…" />
     </DialogueFormulaire>
   );
 }

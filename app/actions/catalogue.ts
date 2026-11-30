@@ -160,7 +160,7 @@ export async function mouvementStockManuel(espace: string, formatId: string, fd:
     if (!f) throw new ErreurMetier("Format introuvable.");
     const mode = champ(fd, "mode");
     const valeur = Number(champ(fd, "quantite"));
-    const motif = champ(fd, "motif");
+    const motif = champ(fd, "motif") || (mode === "ENTREE" ? "Ajout manuel" : mode === "RETRAIT" ? "Retrait manuel" : mode === "INVENTAIRE" ? "Correction après comptage" : "");
     // Parfumerie Mobile : le mouvement touche le dépôt ou le camion.
     const emplacement = espace === "pm" && champ(fd, "emplacement") === "CAMION" ? "CAMION" : "DEPOT";
     const stockLieu = emplacement === "CAMION" ? f.quantiteCamion : f.quantite - f.quantiteCamion;
@@ -172,6 +172,10 @@ export async function mouvementStockManuel(espace: string, formatId: string, fd:
       if (valeur <= 0) throw new ErreurMetier("Une entrée doit être positive.", { quantite: "Positif." });
       delta = valeur;
       type = "ENTREE";
+    } else if (mode === "RETRAIT") {
+      if (valeur <= 0) throw new ErreurMetier("Indiquez le nombre d'unités à retirer.", { quantite: "Positif." });
+      delta = -valeur;
+      type = "AJUSTEMENT";
     } else if (mode === "INVENTAIRE") {
       if (valeur < 0) throw new ErreurMetier("Le stock compté ne peut pas être négatif.", { quantite: "Positif ou nul." });
       delta = valeur - stockLieu; // mouvement différentiel tracé

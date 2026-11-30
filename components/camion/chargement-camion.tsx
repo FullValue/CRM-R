@@ -3,10 +3,11 @@
 import { useDeferredValue, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDownToLineIcon, ArrowUpFromLineIcon, BellRingIcon, MinusIcon, PlusIcon, SearchIcon, SparklesIcon, XIcon } from "lucide-react";
+import { PencilIcon, ArrowDownToLineIcon, ArrowUpFromLineIcon, BellRingIcon, MinusIcon, PlusIcon, SearchIcon, SparklesIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { chargerCamion, majSeuilCamion } from "@/app/actions/camion";
+import { MouvementStock } from "@/components/catalogue/actions-fiche";
 import type { ArticleCamion } from "@/lib/requetes/camion";
 
 type Filtre = "tous" | "alerte" | "bord";
@@ -177,6 +178,16 @@ export function ChargementCamion({ articles }: { articles: ArticleCamion[] }) {
                     </dd>
                   </div>
                 </dl>
+                <MouvementStock
+                  espace="pm"
+                  emplacement="CAMION"
+                  format={{ id: a.id, libelle: `${a.reference} ${a.format}`, quantite: a.camion + a.depot, quantiteCamion: a.camion }}
+                  declencheur={
+                    <button type="button" className="crm-camion-modifier" aria-label={`Ajouter ou corriger le stock de ${a.reference} ${a.format}`} title="Ajouter ou corriger le stock">
+                      <PencilIcon aria-hidden="true" /><span>Stock</span>
+                    </button>
+                  }
+                />
                 <div className="crm-camion-pas" role="group" aria-label={`Charger ou rendre ${a.reference} ${a.format}`}>
                   <button type="button" onClick={() => ajuster(a, -1)} disabled={apresCamion <= 0} aria-label="Rendre une unité au dépôt"><MinusIcon /></button>
                   <output aria-live="polite" data-sens={d > 0 ? "charge" : d < 0 ? "rend" : undefined}>{d > 0 ? `+${d}` : d}</output>
