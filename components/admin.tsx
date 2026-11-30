@@ -14,6 +14,7 @@ import { BoutonEnvoi, ErreurChamp, Formulaire } from "@/components/formulaire";
 import { ESPACES, LISTE_ESPACES } from "@/lib/domaine";
 import { actionShopify, basculerActivation, enregistrerBoutique, enregistrerReglages, enregistrerUtilisateur, lierFormat, resoudreOperation } from "@/app/actions/admin";
 import type { Resultat } from "@/lib/services/resultat";
+import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 type U = { id: string; nom: string; email: string; role: string; gestionnaire: boolean; prixModifiable: boolean; espaces: string[] };
 
@@ -132,8 +133,10 @@ export function FormulaireReglages({ valeurs }: { valeurs: Record<string, string
           ]}
         />
         <ChampTexte nom="whatsapp.numero" libelle="Numéro WhatsApp (D10)" defaultValue={valeurs["whatsapp.numero"]} placeholder="+33 6 12 34 56 78" />
+        {PLANIFICATION_LIVRAISONS && <>
         <ChampTexte nom="whatsapp.delai_jours" libelle="Délai minimal avant livraison (jours)" inputMode="numeric" defaultValue={valeurs["whatsapp.delai_jours"]} />
         <ChampTexte nom="whatsapp.horizon_jours" libelle="Horizon des créneaux proposés (jours)" inputMode="numeric" defaultValue={valeurs["whatsapp.horizon_jours"]} />
+        </>}
       </div>
       <BoutonEnvoi>Enregistrer les réglages</BoutonEnvoi>
     </Formulaire>

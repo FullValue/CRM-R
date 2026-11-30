@@ -22,6 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 export const metadata: Metadata = { title: "Tableau de bord Parfumerie Mobile" };
 
@@ -68,7 +69,7 @@ export default async function TableauPM({
     return `/pm/ventes${query.size ? `?${query}` : ""}`;
   };
   const suivi = [
-    { href: "/pm/livraisons", label: "Ventes avec livraison", detail: "Planifier et confirmer", valeur: avecLivraison, icone: TruckIcon },
+    ...(PLANIFICATION_LIVRAISONS ? [{ href: "/pm/livraisons", label: "Ventes avec livraison", detail: "Planifier et confirmer", valeur: avecLivraison, icone: TruckIcon }] : []),
     { href: journal({ etat: "NON_REGLEE" }), label: "Ventes non réglées", detail: `${euros(nonReglees.reduce((a, v) => a + v.montantCents, 0))} à encaisser`, valeur: nonReglees.length, icone: CircleDollarSignIcon },
     { href: journal({ zone: "aucune" }), label: "Ventes sans zone", detail: "Retrouver les ventes concernées", valeur: sansZone, icone: MapPinIcon },
   ];
@@ -190,7 +191,7 @@ export default async function TableauPM({
             </Table>
           </Card>
         </Section>
-        <Section titre="Meilleures journées" description="Classement par CA suivi, regroupé par date de vente. Les livraisons associées sont rappelées.">
+        <Section titre="Meilleures journées" description={`Classement par CA suivi, regroupé par date de vente.${PLANIFICATION_LIVRAISONS ? " Les livraisons associées sont rappelées." : ""}`}>
           <Card className="p-0 overflow-hidden">
             <Table>
               <TableHeader>
@@ -198,7 +199,7 @@ export default async function TableauPM({
                   <TableHead>Date de vente</TableHead>
                   <TableHead className="text-right">Ventes</TableHead>
                   <TableHead className="text-right">CA</TableHead>
-                  <TableHead>Livraisons associées</TableHead>
+                  {PLANIFICATION_LIVRAISONS && <TableHead>Livraisons associées</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -211,6 +212,7 @@ export default async function TableauPM({
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{j.nbVentes}</TableCell>
                     <TableCell className="text-right tabular-nums font-medium">{euros(j.caCents)}</TableCell>
+                    {PLANIFICATION_LIVRAISONS && (
                     <TableCell className="text-sm">
                       {(livraisonsParDate.get(j.date) ?? []).map((l) => (
                         <div key={l.numero} className="text-muted-foreground">
@@ -219,6 +221,7 @@ export default async function TableauPM({
                       ))}
                       {!livraisonsParDate.get(j.date) && <span className="text-muted-foreground">—</span>}
                     </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

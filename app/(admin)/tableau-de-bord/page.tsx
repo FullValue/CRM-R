@@ -18,6 +18,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { MarqueMaya } from "@/components/marque-maya";
 import { WidgetStock, type ProduitStock } from "@/components/widget-stock";
+import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 export const metadata: Metadata = { title: "Vue d'ensemble" };
 
@@ -106,7 +107,7 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
       variantes: r.formats.map((f) => ({ id: f.id, libelle: f.libelle, sku: f.sku, quantite: f.quantite, prixCents: f.prixVenteCents })),
     }));
   const auj = aujourdhui();
-  const livraisons = u.espaces.includes("pm")
+  const livraisons = PLANIFICATION_LIVRAISONS && u.espaces.includes("pm")
     ? await prisma.vente.findMany({
         where: { activiteId: "pm", statut: "CONFIRMEE", livraisonEtat: { in: ["PREFERENCE", "CONFIRMEE"] }, livraisonDate: { gte: ajouterJours(auj, -14) } },
         select: { id: true, client: true, livraisonDate: true, livraisonCreneau: true, livraisonVille: true, livraisonEtat: true },
@@ -145,7 +146,7 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
               </CouleurEspace>
             );
           })}
-          {u.espaces.includes("pm") && (
+          {PLANIFICATION_LIVRAISONS && u.espaces.includes("pm") && (
             <Link href="/tournee" className="crm-rond">
               <span><TruckIcon aria-hidden="true" /></span>
               <strong>Tournée</strong>

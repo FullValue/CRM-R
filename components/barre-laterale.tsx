@@ -18,7 +18,7 @@ import { PalettesContext, UtiliserPalette } from "@/components/palette-espace";
 import { Logo } from "@/components/logo";
 import { MarqueMaya } from "@/components/marque-maya";
 import { BasculeLivraison } from "@/components/mobile/bascule-livraison";
-import { ROUTE_LIVRAISON, type ModeApp } from "@/lib/mode";
+import { PLANIFICATION_LIVRAISONS, type ModeApp } from "@/lib/mode";
 import { ESPACES, estEspace, type EspaceId } from "@/lib/domaine";
 import { PALETTES, PALETTES_DEFAUT, cookiePalette, estPalette, type PalettesEspaces } from "@/lib/palettes";
 
@@ -66,7 +66,7 @@ const MENUS: Record<EspaceId, Groupe[]> = {
       { titre: "Tableau de bord", href: "/pm/tableau-de-bord", icone: LayoutDashboardIcon },
       { titre: "Nouvelle vente", href: "/pm/ventes/nouvelle", icone: PlusIcon },
       { titre: "Journal des ventes", href: "/pm/ventes", icone: ShoppingBagIcon },
-      { titre: "Livraisons", href: "/pm/livraisons", icone: TruckIcon },
+      ...(PLANIFICATION_LIVRAISONS ? [{ titre: "Livraisons", href: "/pm/livraisons", icone: TruckIcon }] : []),
       { titre: "Zones et carte", href: "/pm/zones", icone: MapIcon },
     ] },
     { titre: "Finances", liens: [
@@ -99,7 +99,7 @@ const ONGLETS: Record<EspaceId, Onglet[]> = {
     { titre: "Accueil", href: "/pm/tableau-de-bord", icone: LayoutDashboardIcon },
     { titre: "Ventes", href: "/pm/ventes", icone: ShoppingBagIcon },
     { titre: "Vendre", href: "/pm/ventes/nouvelle", icone: PlusIcon, principal: true },
-    { titre: "Livraisons", href: "/pm/livraisons", icone: TruckIcon },
+    PLANIFICATION_LIVRAISONS ? { titre: "Livraisons", href: "/pm/livraisons", icone: TruckIcon } : { titre: "Camion", href: "/pm/camion", icone: CarFrontIcon },
   ],
   maya: [
     { titre: "Accueil", href: "/tableau-de-bord", icone: LayoutDashboardIcon },
@@ -117,12 +117,20 @@ const ONGLETS: Record<EspaceId, Onglet[]> = {
   ],
 };
 /** Mode livraison : la barre d'onglets ne garde que les gestes de la tournée. */
-const ONGLETS_LIVRAISON: Onglet[] = [
-  { titre: "Tournée", href: ROUTE_LIVRAISON, icone: TruckIcon },
-  { titre: "Créneaux", href: "/pm/livraisons", icone: CalendarClockIcon },
-  { titre: "Zones", href: "/pm/zones", icone: MapIcon },
-  { titre: "Ventes", href: "/pm/ventes", icone: ShoppingBagIcon },
-];
+const ONGLETS_LIVRAISON: Onglet[] = PLANIFICATION_LIVRAISONS
+  ? [
+      { titre: "Tournée", href: "/tournee", icone: TruckIcon },
+      { titre: "Créneaux", href: "/pm/livraisons", icone: CalendarClockIcon },
+      { titre: "Zones", href: "/pm/zones", icone: MapIcon },
+      { titre: "Ventes", href: "/pm/ventes", icone: ShoppingBagIcon },
+    ]
+  : [
+      { titre: "Camion", href: "/pm/camion", icone: CarFrontIcon },
+      { titre: "Stock", href: "/pm/stock", icone: BoxesIcon },
+      { titre: "Vendre", href: "/pm/ventes/nouvelle", icone: PlusIcon, principal: true },
+      { titre: "Ventes", href: "/pm/ventes", icone: ShoppingBagIcon },
+      { titre: "Zones", href: "/pm/zones", icone: MapIcon },
+    ];
 const TITRES_ONGLETS: Record<EspaceId, string> = { maya: "Maya", amari: "Amari", pm: "Parfums" };
 const ICONES_ESPACES: Record<EspaceId, LucideIcon> = { maya: BookOpenIcon, amari: BarChart3Icon, pm: ShoppingBagIcon };
 
@@ -149,9 +157,10 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
   const [replie, setReplie] = useState(false);
   const [menuMobile, setMenuMobile] = useState(false);
   const livraisonPossible = espaces.includes("pm");
-  // Le mode livraison n'existe que pour la Parfumerie Mobile (son espace et la
-  // tournée) : ailleurs, l'interrupteur disparaît et l'interface reste en gestion.
-  const zoneLivraison = livraisonPossible && (espace === "pm" || segment === ROUTE_LIVRAISON.slice(1));
+  // L'interrupteur est visible partout ; le mode livraison, lui, est celui de la
+  // Parfumerie Mobile : il s'applique à son espace et aux pages hors espace,
+  // pas à Maison Maya ni à Atelier Amari (on y revient en gestion).
+  const zoneLivraison = livraisonPossible && (espace === "pm" || espace === null);
   const [mode, setMode] = useState<ModeApp>(livraisonPossible ? modeInitial : "gestion");
   const enLivraison = mode === "livraison" && zoneLivraison;
   const [defile, setDefile] = useState(false);
@@ -286,7 +295,7 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
             <span className="crm-topbar-titre" aria-hidden="true">{titrePage}</span>
 
             <div className="crm-topbar-actions">
-              {zoneLivraison && <BasculeLivraison mode={enLivraison ? "livraison" : "gestion"} onChange={setMode} />}
+              {livraisonPossible && <BasculeLivraison mode={enLivraison ? "livraison" : "gestion"} onChange={setMode} />}
               {espace && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>

@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { JournalMarque } from "@/components/vente/journal-marque";
+import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 export const metadata: Metadata = { title: "Journal des ventes" };
 
@@ -106,7 +107,7 @@ export default async function JournalVentes({ params, searchParams }: { params: 
               <TableHead className="text-right">Total</TableHead>
               <TableHead>Zone</TableHead>
               <TableHead>Vendeur · canal</TableHead>
-              <TableHead>Livraison</TableHead>
+              {PLANIFICATION_LIVRAISONS && <TableHead>Livraison</TableHead>}
               <TableHead>État</TableHead>
             </TableRow>
           </TableHeader>
@@ -144,6 +145,7 @@ export default async function JournalVentes({ params, searchParams }: { params: 
                   {v.vendeur.nom}
                   <div className="text-xs text-muted-foreground">{CANAUX[v.canal as keyof typeof CANAUX] ?? v.canal}</div>
                 </TableCell>
+                {PLANIFICATION_LIVRAISONS && (
                 <TableCell className="text-sm whitespace-nowrap">
                   {v.livraisonDate ? (
                     <>
@@ -154,6 +156,7 @@ export default async function JournalVentes({ params, searchParams }: { params: 
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
+                )}
                 <TableCell>
                   <div className="flex flex-col items-start gap-1">
                     {v.statut === "ANNULEE" ? <Badge variant="destructive">Annulée</Badge> : v.corrigee ? <Badge variant="outline">Corrigée</Badge> : <Badge variant="secondary">Confirmée</Badge>}

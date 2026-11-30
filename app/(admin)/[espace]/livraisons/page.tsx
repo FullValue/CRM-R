@@ -15,10 +15,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 export const metadata: Metadata = { title: "Livraisons" };
 
 export default async function Livraisons({ params }: { params: Promise<{ espace: string }> }) {
+  if (!PLANIFICATION_LIVRAISONS) notFound();
   const { espace } = await params;
   if (espace !== "pm") notFound();
   await exigerEspaceAdmin(espace);

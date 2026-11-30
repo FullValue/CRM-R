@@ -13,6 +13,7 @@ import { EditerZone } from "@/components/zones";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 export const metadata: Metadata = { title: "Zones et carte" };
 
@@ -99,7 +100,7 @@ export default async function Zones({ params, searchParams }: { params: Promise<
                   <TableCell className="text-right tabular-nums">{euros(a.caCents)}</TableCell>
                   <TableCell className="space-x-1">
                     {z.active ? <Badge variant="secondary">Active</Badge> : <Badge variant="outline">Inactive</Badge>}
-                    {z.livraison && <Badge variant="outline">Livraison</Badge>}
+                    {PLANIFICATION_LIVRAISONS && z.livraison && <Badge variant="outline">Livraison</Badge>}
                   </TableCell>
                   <TableCell>
                     <EditerZone zone={z} />

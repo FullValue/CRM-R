@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 export const metadata: Metadata = { title: "Détail de la vente" };
 
@@ -65,7 +66,7 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
             !annulee && (
               <>
                 {!v.regleeLe && <ReglerVente venteId={v.id} dateVente={v.dateVente} aujourdhui={aujourdhui()} />}
-                <LivraisonVente vente={v} />
+                {PLANIFICATION_LIVRAISONS && <LivraisonVente vente={v} />}
                 <CorrigerVente vente={v} zones={zones.map((z) => ({ id: z.id, libelle: z.libelle }))} aujourdhui={aujourdhui()} />
                 <AnnulerVente venteId={v.id} reglee={!!v.regleeLe} montantCents={v.montantCents} />
               </>
@@ -99,11 +100,11 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
               <Info label="Règlement">{v.regleeLe ? `Réglée le ${dateCourte(v.regleeLe)}` : "Non réglée"}</Info>
               <Info label="Moyen de paiement">{estMoyenPaiement(v.moyenPaiement) ? MOYENS_PAIEMENT[v.moyenPaiement] : "Non renseigné"}</Info>
               <Info label="Trajet">{v.lieuDepart || v.lieuArrivee ? `${v.lieuDepart ?? "—"} → ${v.lieuArrivee ?? "—"}` : "Non renseigné"}</Info>
-              <Info label="Livraison">
+              {(PLANIFICATION_LIVRAISONS || v.livraisonEtat !== "AUCUNE") && <Info label="Livraison">
                 {v.livraisonEtat === "AUCUNE"
                   ? "Aucune"
                   : `${ETATS_LIVRAISON[v.livraisonEtat as keyof typeof ETATS_LIVRAISON]} · ${dateCourte(v.livraisonDate)}${v.livraisonCreneau ? ` · ${v.livraisonCreneau}` : ""}${v.livraisonVille ? ` · ${v.livraisonVille}` : ""}`}
-              </Info>
+              </Info>}
               {v.livraisonEffective && <Info label="Livrée effectivement le">{dateCourte(v.livraisonEffective)}</Info>}
               {v.commentaire && <Info label="Commentaire">{v.commentaire}</Info>}
             </dl>

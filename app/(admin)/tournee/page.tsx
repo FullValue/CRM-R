@@ -7,6 +7,8 @@ import { MOYENS_PAIEMENT, estMoyenPaiement } from "@/lib/domaine";
 import { Tournee, type ArretTournee } from "@/components/mobile/tournee";
 import { etatCamion } from "@/lib/requetes/camion";
 import { AlerteCamion } from "@/components/camion/alerte-camion";
+import { redirect } from "next/navigation";
+import { PLANIFICATION_LIVRAISONS, ROUTE_LIVRAISON } from "@/lib/mode";
 
 export const metadata: Metadata = { title: "Tournée" };
 
@@ -15,6 +17,7 @@ export const metadata: Metadata = { title: "Tournée" };
  * aujourd'hui, à venir) et livraisons effectuées récemment, regroupées par jour.
  */
 export default async function PageTournee() {
+  if (!PLANIFICATION_LIVRAISONS) redirect(ROUTE_LIVRAISON);
   await exigerEspaceAdmin("pm");
   const auj = aujourdhui();
   const [ventes, camion] = await Promise.all([prisma.vente.findMany({

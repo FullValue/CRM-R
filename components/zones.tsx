@@ -9,6 +9,7 @@ import { DialogueFormulaire } from "@/components/dialogue-formulaire";
 import { ChampCase, ChampSelect, ChampTexte } from "@/components/champs";
 import { ajouterCreneau, ajouterFermeture, enregistrerZone, supprimerCreneau, supprimerFermeture } from "@/app/actions/zones";
 import { JOURS_SEMAINE } from "@/lib/domaine";
+import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 type Z = { id: string; libelle: string; ville: string; lat: number; lng: number; rayonKm: number; livraison: boolean; active: boolean };
 
@@ -37,7 +38,11 @@ export function EditerZone({ zone }: { zone?: Z }) {
         <ChampTexte nom="lng" libelle="Longitude du centre" inputMode="decimal" defaultValue={zone?.lng} placeholder="4,8357" required />
         <ChampTexte nom="rayonKm" libelle="Rayon (km)" inputMode="decimal" defaultValue={zone?.rayonKm ?? 2} />
       </div>
-      <ChampCase nom="livraison" libelle="Ouverte aux demandes de livraison WhatsApp" defaut={zone?.livraison ?? true} />
+      {PLANIFICATION_LIVRAISONS ? (
+        <ChampCase nom="livraison" libelle="Ouverte aux demandes de livraison WhatsApp" defaut={zone?.livraison ?? true} />
+      ) : (
+        (zone?.livraison ?? true) && <input type="hidden" name="livraison" value="on" />
+      )}
       {zone && <ChampCase nom="active" libelle="Zone active (proposée à la saisie)" defaut={zone.active} />}
     </DialogueFormulaire>
   );

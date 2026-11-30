@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { offreLivraison } from "@/lib/requetes/creneaux";
 import { prisma } from "@/lib/db";
 import { ParcoursWhatsApp } from "@/components/parcours-whatsapp";
+import { notFound } from "next/navigation";
+import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 export const metadata: Metadata = { title: "Demande de livraison" };
 
@@ -10,6 +12,7 @@ export const metadata: Metadata = { title: "Demande de livraison" };
  * intégré aux fiches produits Shopify. Page de démonstration et de recette.
  */
 export default async function PageLivraison({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
+  if (!PLANIFICATION_LIVRAISONS) notFound();
   const { ref } = await searchParams;
   const [offre, refs] = await Promise.all([
     offreLivraison(),

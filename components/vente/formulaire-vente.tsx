@@ -23,6 +23,7 @@ import { CANAUX, EMPLACEMENTS, MOYENS_PAIEMENT, emplacementParDefaut, type Empla
 import { ControleSegmente } from "@/components/mobile/controle-segmente";
 import type { IssueVente } from "@/lib/services/ventes";
 import { SelecteurReference } from "@/components/vente/selecteur-reference";
+import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 const ICONES_PAIEMENT: Record<MoyenPaiement, LucideIcon> = { ESPECES: BanknoteIcon, CARTE: CreditCardIcon, VIREMENT: LandmarkIcon, LYDIA: SmartphoneIcon, CHEQUE: FileTextIcon };
 const COURTS_PAIEMENT: Record<MoyenPaiement, string> = { ESPECES: "Espèces", CARTE: "Carte", VIREMENT: "Virement", LYDIA: "Lydia", CHEQUE: "Chèque" };
@@ -499,7 +500,7 @@ export function FormulaireVente({
           <Textarea id="commentaire" rows={2} maxLength={500} value={commentaire} onChange={(e) => setCommentaire(e.target.value)} placeholder="Informations utiles uniquement" />
         </Field>
 
-        <details className="rounded-2xl bg-white p-4 text-sm shadow-[var(--crm-ombre)]">
+        {PLANIFICATION_LIVRAISONS && <details className="rounded-2xl bg-white p-4 text-sm shadow-[var(--crm-ombre)]">
           <summary className="cursor-pointer font-medium">Livraison {admin ? "" : "souhaitée"} (facultatif)</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Field>
@@ -516,7 +517,7 @@ export function FormulaireVente({
             </Field>
           </div>
           <p className="mt-2 text-muted-foreground">{admin ? "Saisie par l'administration : enregistrée comme livraison confirmée." : "Enregistrée comme préférence du client ; l'équipe confirme le créneau."}</p>
-        </details>
+        </details>}
 
         {admin && (
           <div className="grid gap-4 sm:grid-cols-3 rounded-2xl bg-white p-4 shadow-[var(--crm-ombre)]">
