@@ -7,7 +7,9 @@ import { prisma } from "@/lib/db";
 import { euros, pourcent } from "@/lib/argent";
 import { ajouterJours, aujourdhui, dateCourte, horodatage } from "@/lib/dates";
 import { notes } from "@/lib/calcul/olfactif";
-import { Jauge } from "@/components/jauge";
+import { IntercalairesCommandes, type Commande } from "@/components/lots/intercalaires-commandes";
+import { NouveauLot } from "@/components/lots/formulaires";
+import type { OptionFormat } from "@/components/lots/choix-format";
 import { Indicateur } from "@/components/indicateur";
 import { LIENS_SHOPIFY, TYPES_MOUVEMENT } from "@/lib/domaine";
 import { valeurAuJour } from "@/lib/calcul/valeurAuJour";
@@ -47,8 +49,8 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
     prisma.ligneLot.findMany({
       where: { formatId: { in: formatIds }, lot: { statut: "ACTIF" } },
       include: { lot: true, format: true },
-      orderBy: [{ lot: { dateLot: "desc" } }],
-      take: 20,
+      orderBy: [{ lot: { dateLot: "desc" } }, { lot: { createdAt: "desc" } }],
+      take: 300,
     }),
     prisma.testeur.findMany({ where: { referenceId: ref.id }, include: { format: true }, orderBy: { dateMiseEnPlace: "desc" } }),
     prisma.reference.findMany({ where: { activiteId: espace, etat: ref.etat }, select: { id: true, libelle: true }, orderBy: { libelle: "asc" } }),
@@ -64,6 +66,23 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
   // Lot en cours d'écoulement par format : le plus ancien qui a encore des unités.
   const enCours = new Map<string, string>();
   for (const l of [...lignesLot].sort((a, b) => a.lot.dateLot.localeCompare(b.lot.dateLot))) if (l.restant > 0 && !enCours.has(l.formatId)) enCours.set(l.formatId, l.id);
+  // Commandes (lots) du produit, de la plus récente à la plus ancienne, pour les intercalaires.
+  const commandes: Commande[] = [];
+  for (const l of lignesLot) {
+    let c = commandes.find((x) => x.id === l.lotId);
+    if (!c) {
+      c = { id: l.lotId, numero: l.lot.numero, date: dateCourte(l.lot.dateLot), type: l.lot.type, fournisseur: l.lot.fournisseur, fraisCents: l.lot.fraisCents, note: l.lot.note, auteurNom: l.lot.auteurNom, lignes: [] };
+      commandes.push(c);
+    }
+    c.lignes.push({
+      id: l.id, format: l.format.libelle, formatId: l.formatId, quantite: l.quantite, restant: l.restant,
+      coutUnitaireCents: l.coutUnitaireCents, coutAchatCents: l.coutAchatCents, coutJusCents: l.coutJusCents,
+      coutFlaconnageCents: l.coutFlaconnageCents, coutAutresCents: l.coutAutresCents,
+      prixVenteCents: l.format.prixVenteCents, enCours: enCours.get(l.formatId) === l.id,
+    });
+  }
+  for (const c of commandes) c.lignes.sort((a, b) => b.prixVenteCents - a.prixVenteCents);
+  const optionsCommande: OptionFormat[] = ref.formats.filter((f) => f.etat === "ACTIF").map((f) => ({ id: f.id, reference: ref.libelle, code: ref.code, format: f.libelle, detail: `stock ${f.quantite}` }));
   const pyramide = [
     { titre: "Notes de tête", sous: "Les premières minutes", liste: notes(ref.notesTete) },
     { titre: "Notes de cœur", sous: "Quelques heures", liste: notes(ref.notesCoeur) },
@@ -220,42 +239,25 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
         </Card>
       </Section>
 
-      <Section titre="Stock par lot" description="Les ventes puisent dans le lot le plus ancien encore disponible." actions={<Button variant="outline" size="sm" asChild><Link href={`/${espace}/lots`}>Tous les lots</Link></Button>}>
-        <Card className="p-0 overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Lot</TableHead>
-                <TableHead>Format</TableHead>
-                <TableHead className="min-w-40">Écoulement</TableHead>
-                <TableHead className="text-right">Restant</TableHead>
-                <TableHead className="text-right">Coût unitaire</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {lignesLot.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-muted-foreground">Aucun lot pour ce produit : son stock est antérieur au suivi par lot.</TableCell>
-                </TableRow>
-              )}
-              {lignesLot.map((l) => (
-                <TableRow key={l.id}>
-                  <TableCell>
-                    <span className="font-medium tabular-nums">{l.lot.numero}</span>
-                    <div className="text-xs text-muted-foreground">{dateCourte(l.lot.dateLot)}{l.lot.fournisseur ? ` · ${l.lot.fournisseur}` : ""}</div>
-                  </TableCell>
-                  <TableCell>
-                    {l.format.libelle}
-                    {enCours.get(l.formatId) === l.id && <Badge variant="secondary" className="ml-2">En cours</Badge>}
-                  </TableCell>
-                  <TableCell><Jauge couvertCents={l.quantite - l.restant} totalCents={l.quantite} libelle={`Écoulement du lot ${l.lot.numero}`} compacte /></TableCell>
-                  <TableCell className="text-right tabular-nums">{l.restant} / {l.quantite}</TableCell>
-                  <TableCell className="text-right tabular-nums">{euros(l.coutUnitaireCents)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Card>
+      <Section
+        titre="Commandes"
+        description={espace === "pm"
+          ? "Chaque commande garde son prix d'achat : passez d'un intercalaire à l'autre pour comparer. Les ventes puisent dans la plus ancienne encore disponible."
+          : "Chaque série garde ses coûts (jus, flaconnage, habillage) : passez d'un intercalaire à l'autre pour comparer. Les ventes puisent dans la plus ancienne encore disponible."}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {ref.etat === "ACTIF" && optionsCommande.length > 0 && <NouveauLot espace={espace} options={optionsCommande} aujourdhui={aujourdhui()} />}
+            <Button variant="outline" size="sm" asChild><Link href={`/${espace}/lots`}>Toutes les commandes</Link></Button>
+          </div>
+        }
+      >
+        {commandes.length === 0 ? (
+          <Card className="p-6 text-sm text-muted-foreground">
+            Aucune commande enregistrée pour ce produit : son stock est antérieur au suivi par commande. Ajoutez la prochaine avec « {espace === "pm" ? "Nouvelle commande" : "Nouvelle série"} » pour suivre ses prix.
+          </Card>
+        ) : (
+          <IntercalairesCommandes key={commandes[0].id} commandes={commandes} />
+        )}
       </Section>
 
       {testeurs.length > 0 && (

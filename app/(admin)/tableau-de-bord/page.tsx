@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowUpRightIcon, FlaskConicalIcon, PlusIcon, ReceiptIcon, ShoppingBagIcon, TruckIcon } from "lucide-react";
+import { ArrowUpRightIcon, PlusIcon, ReceiptIcon, ShoppingBagIcon, TruckIcon } from "lucide-react";
 import { exigerAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { euros } from "@/lib/argent";
@@ -16,12 +16,13 @@ import { CouleurEspace } from "@/components/palette-espace";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { MarqueMaya } from "@/components/marque-maya";
 import { WidgetStock, type ProduitStock } from "@/components/widget-stock";
 
 export const metadata: Metadata = { title: "Vue d'ensemble" };
 
 const ESPACES_NAV = {
-  maya: { href: "/maya/catalogue", icone: FlaskConicalIcon },
+  maya: { href: "/maya/catalogue", icone: MarqueMaya },
   amari: { href: "/amari/finances", icone: ReceiptIcon },
   pm: { href: "/pm/tableau-de-bord", icone: ShoppingBagIcon },
 };

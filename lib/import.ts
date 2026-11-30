@@ -137,5 +137,5 @@ export function analyserImport(texte: string, skusExistants: ReadonlySet<string>
 }
 
 export const MODELE_CSV = `code_reference;libelle;format;sku;prix;quantite;contenance_ml
-MM-REV;Réveil en Lusitanie;50 ml;MM-REV-50;49,00;24;50
-MM-REV;Réveil en Lusitanie;10 ml;MM-REV-10;18,00;40;10`;
+MM-REV;Réveil en Lusitanie;50 ml;MM-REV-50;119,00;24;50
+MM-REV;Réveil en Lusitanie;10 ml;MM-REV-10;24,90;40;10`;

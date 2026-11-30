@@ -118,8 +118,9 @@ export async function remplirDemo({ production = false }: { production?: boolean
       data: { activiteId: "maya", code: `MM-${p.tri}`, libelle: p.nom, famille: "Eau de parfum", prixLiquides: { create: { prixLitreHT: p.prixL, dateEffet: D0 } } },
     });
     for (const [ml, prix, qte] of [
-      [50, 4900, 18 + Math.floor(alea() * 20)],
-      [10, 1800, 25 + Math.floor(alea() * 30)],
+      [50, 11900, 18 + Math.floor(alea() * 20)],
+      [10, 2490, 25 + Math.floor(alea() * 30)],
+      [2, 590, 30 + Math.floor(alea() * 40)],
     ] as const) {
       const f = await prisma.format.create({
         data: { activiteId: "maya", referenceId: ref.id, sku: `MM-${p.tri}-${ml}`, libelle: `${ml} ml`, contenanceMl: ml, prixVenteCents: prix, quantite: qte },

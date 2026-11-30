@@ -3,7 +3,8 @@
  * fond, accords), famille olfactive et description.
  *  - Parfumerie Mobile : rapprochement par nom avec le fichier fournisseur
  *    prisma/donnees/vanora-parfums.csv (notes réelles du fichier) ;
- *  - Maison Maya et Atelier Amari : notes FICTIVES de démonstration, par code
+ *  - Maison Maya : notes réelles du site (prisma/catalogue-maya.ts) ;
+ *  - Atelier Amari : notes FICTIVES de démonstration, par code
  *    (y compris leurs parfums transférés dans le catalogue de la Parfumerie).
  *
  * Ne remplit qu'une fiche sans aucune note : une fiche saisie ou corrigée à la
@@ -14,20 +15,17 @@ import { pathToFileURL } from "node:url";
 import { prisma } from "../lib/db";
 import { familleOlfactive } from "../lib/calcul/olfactif";
 import { chargerVanora } from "./catalogue-vanora";
+import { PARFUMS_MAYA } from "./catalogue-maya";
 
 type Fiche = { marque: string; tete: string; coeur: string; fond: string; accords?: string; description: string; famille?: string };
 
 const MAYA = "Maison Maya";
 const AMARI = "Atelier Amari";
 
-// Données de démonstration : pyramides inventées pour les marques maison.
+// Maison Maya : fiches réelles du site (prisma/catalogue-maya.ts). Les autres
+// pyramides des marques maison restent des données de démonstration.
 const MAISON: Record<string, Fiche> = {
-  "MM-REV": { marque: MAYA, tete: "Bergamote, Orange amère, Poivre rose", coeur: "Fleur d'oranger, Néroli, Jasmin", fond: "Cèdre de l'Atlas, Musc blanc", description: "Un matin lumineux sur la côte portugaise : agrumes vifs et fleur d'oranger posés sur un fond boisé et propre." },
-  "MM-NBL": { marque: MAYA, tete: "Amande amère, Poire", coeur: "Héliotrope, Iris", fond: "Fève tonka, Vanille, Bois de santal", description: "Un gourmand poudré autour du noyau d'amande, adouci par l'iris et la tonka." },
-  "MM-MAN": { marque: MAYA, tete: "Mandarine verte, Citron", coeur: "Feuille de violette, Thé blanc", fond: "Musc, Ambrette", description: "Mandarine croquante et thé blanc pour une fraîcheur nette, presque savonneuse." },
-  "MM-ROY": { marque: MAYA, tete: "Safran, Cardamome", coeur: "Rose de Taïf, Oud", fond: "Ambre, Cuir, Patchouli", description: "Le safran et l'oud dans une rose profonde : la signature orientale de la maison." },
-  "MM-SUA": { marque: MAYA, tete: "Poire, Lait de figue", coeur: "Pivoine, Muguet", fond: "Musc blanc, Cachemire", description: "Une peau douce et lumineuse, entre fruit laiteux et musc cachemire." },
-  "MM-PLA": { marque: MAYA, tete: "Aldéhydes, Bergamote", coeur: "Rose de mai, Jasmin, Iris", fond: "Vétiver, Santal, Ambre", description: "Un floral aldéhydé d'inspiration classique, élégant et poudré." },
+  ...Object.fromEntries(PARFUMS_MAYA.map((m) => [m.code, { marque: MAYA, tete: m.tete, coeur: m.coeur, fond: m.fond, accords: m.accords, famille: m.famille, description: m.description }])),
   "MM-JAS": { marque: MAYA, tete: "Mandarine, Poivre noir", coeur: "Jasmin sambac, Tubéreuse", fond: "Vanille, Benjoin", description: "Le jasmin à la nuit tombée : solaire, capiteux, enveloppé de vanille." },
   "AA-BOU": { marque: AMARI, famille: "Bougie", tete: "Bergamote", coeur: "Thé noir, Cuir", fond: "Bois de cèdre, Fumée", description: "La bougie de l'atelier : cire de soja, mèche coton, notes de thé fumé et de cèdre." },
   "AA-DIF": { marque: AMARI, famille: "Diffuseur", tete: "Pin, Eucalyptus", coeur: "Cyprès", fond: "Cèdre de l'Atlas, Vétiver", description: "Diffuseur à bâtonnets : une forêt de cèdre pour la pièce à vivre." },
