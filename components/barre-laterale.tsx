@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { PalettesContext, UtiliserPalette } from "@/components/palette-espace";
+import { Logo } from "@/components/logo";
 import { BasculeLivraison } from "@/components/mobile/bascule-livraison";
 import { ROUTE_LIVRAISON, type ModeApp } from "@/lib/mode";
 import { ESPACES, estEspace, type EspaceId } from "@/lib/domaine";
@@ -230,7 +231,7 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
         <a href="#contenu-crm" className="crm-skip">Aller au contenu</a>
         <aside className="crm-sidebar">
           <Link href={VUE_ENSEMBLE.href} className="crm-brand" aria-label="CRM centralisé" title="Vue d’ensemble">
-            <span className="crm-brand-long">CRM centralisé</span><span className="crm-brand-court" aria-hidden="true">CRM</span>
+            <Logo /><span className="crm-brand-long">CRM centralisé</span><span className="crm-brand-court" aria-hidden="true">CRM</span>
           </Link>
           {navigation()}
           <button type="button" className="crm-nav-link crm-collapse" aria-label={replie ? "Déplier le menu" : "Réduire le menu"} onClick={() => setReplie(!replie)} aria-expanded={!replie}>

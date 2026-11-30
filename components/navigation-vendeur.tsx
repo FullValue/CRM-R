@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowUpRightIcon, ListIcon, LogOutIcon, PlusIcon } from "lucide-react";
+import { Logo } from "@/components/logo";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export function NavigationVendeur({ nom, admin }: { nom: string; admin: boolean }) {
@@ -12,7 +13,7 @@ export function NavigationVendeur({ nom, admin }: { nom: string; admin: boolean 
   return (
     <>
     <header className="crm-vendeur-header">
-      <Link href="/vendeur" className="crm-brand"><span>Parfumerie Mobile</span></Link>
+      <Link href="/vendeur" className="crm-brand"><Logo /><span>Parfumerie Mobile</span></Link>
       <nav aria-label="Espace vendeur" className="crm-vendeur-nav">
         <Link href="/vendeur" aria-current={chemin === "/vendeur" ? "page" : undefined}><PlusIcon /> Déclarer</Link>
         <Link href="/vendeur/ventes" aria-current={chemin === "/vendeur/ventes" ? "page" : undefined}><ListIcon /> Mes ventes</Link>

@@ -1522,3 +1522,188 @@ html, body { overflow-x: clip; }
 .crm-cout-testeur small { grid-column: 1 / -1; font-size: .75rem; color: var(--muted-foreground); }
 .crm-cout-testeur[data-inconnu] { background: #fde4e2; }
 .crm-cout-testeur[data-inconnu] strong { color: #9b1c12; }
+
+/* ═════════════════════════ DA tech ═════════════════════════
+   Couche finale : trame de points, filets nets, libellés en chasse fixe,
+   tuiles d'icônes à reflet et halo d'accent. Tout passe par les variables
+   (--crm-carte, --crm-hairline…) pour que le mode livraison sombre suive. */
+:root, [data-palette] {
+  --crm-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  --crm-filet: rgb(15 23 42 / 8%);
+  --crm-filet-fort: rgb(15 23 42 / 14%);
+  --crm-halo: color-mix(in srgb, var(--crm-accent) 35%, transparent);
+  --crm-rayon: 20px;
+  --crm-rayon-petit: 12px;
+  --crm-ombre: 0 1px 0 rgb(255 255 255 / 70%) inset, 0 0 0 1px var(--crm-filet), 0 1px 2px rgb(15 23 42 / 4%), 0 12px 28px -18px rgb(15 23 42 / 18%);
+}
+html[data-mode="livraison"], html[data-mode="livraison"] [data-palette] {
+  --crm-filet: rgb(255 255 255 / 8%);
+  --crm-filet-fort: rgb(255 255 255 / 16%);
+  --crm-ombre: 0 1px 0 rgb(255 255 255 / 5%) inset, 0 0 0 1px var(--crm-filet);
+}
+
+/* Fond : trame de points qui s'estompe vers le bas. */
+body { background-color: var(--background); }
+.crm-shell, .crm-vendeur, .crm-auth { position: relative; isolation: isolate; }
+.crm-shell::before, .crm-vendeur::before, .crm-auth::before {
+  position: fixed; inset: 0; z-index: -1; content: ""; pointer-events: none;
+  background-image: radial-gradient(circle at 1px 1px, var(--crm-filet-fort) 1px, transparent 0);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(120% 70% at 60% 0%, #000 10%, transparent 75%);
+  -webkit-mask-image: radial-gradient(120% 70% at 60% 0%, #000 10%, transparent 75%);
+}
+
+/* Logo. */
+.crm-logo {
+  position: relative; display: inline-grid; flex: 0 0 34px; width: 34px; height: 34px; place-items: center;
+  border-radius: 10px; color: #fff;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--crm-accent) 85%, white) 0%, var(--crm-accent) 45%, var(--crm-ink) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), inset 0 0 0 1px rgb(255 255 255 / 12%), 0 6px 16px -6px var(--crm-halo);
+}
+.crm-logo svg { width: 20px; height: 20px; }
+.crm-brand { display: flex; align-items: center; gap: 10px; }
+.crm-shell[data-replie="true"] .crm-sidebar .crm-brand .crm-brand-court { display: none; }
+.crm-login-art .crm-logo { background: rgb(255 255 255 / 14%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%); }
+
+/* Libellés techniques : chasse fixe, capitales, approche large. */
+.crm-nav-group > p, .crm-kpi-head h2, :is(.crm-content, .crm-vendeur) [data-slot="table-head"],
+.crm-widget-chiffres small, .crm-mini-widget span, .crm-variantes th, .crm-widget-prochaine small, .crm-trajet-etape small {
+  font-family: var(--crm-mono); font-size: .66rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase;
+}
+.crm-nav-group > p::before { content: "// "; opacity: .55; }
+.crm-kpi-head h2 { color: var(--muted-foreground); }
+.crm-kpi[data-vedette="true"] .crm-kpi-head h2 { color: rgb(255 255 255 / 72%); }
+:is(.crm-kpi-value, .crm-widget-chiffres strong, .crm-mini-widget strong, .crm-produit-total b, .crm-monitor b) { font-variant-numeric: tabular-nums slashed-zero; }
+:is(.crm-content, .crm-vendeur) :is(code, kbd, [data-slot="badge"]) { font-family: var(--crm-mono); letter-spacing: .01em; }
+:is(.crm-content, .crm-vendeur) [data-slot="badge"] { font-size: .68rem; font-weight: 500; border-radius: 7px; }
+
+/* Surfaces : filet net, reflet en haut, rayons resserrés. */
+:is(.crm-content, .crm-vendeur, .crm-public) [data-slot="card"], .crm-kpi, .crm-activity, .crm-widget, .crm-liste-app,
+.crm-mini-widget, .crm-vide-app:not(.crm-vide-compact), .crm-content [data-slot="empty"], .crm-paiement, .crm-trajet:not(.crm-trajet-lecture) {
+  border: 0; border-radius: var(--crm-rayon); box-shadow: var(--crm-ombre);
+}
+.crm-kpi, .crm-widget { background: var(--crm-carte); }
+:is(.crm-content, .crm-vendeur) [data-slot="card"]:has(> [data-slot="table-container"]), .crm-content [data-slot="card"].p-0 { border-radius: var(--crm-rayon); }
+@media (hover: hover) {
+  .crm-kpi:has(.crm-kpi-arrow):hover, a.crm-widget:hover, .crm-activity:hover {
+    box-shadow: 0 1px 0 rgb(255 255 255 / 70%) inset, 0 0 0 1px color-mix(in srgb, var(--crm-accent) 45%, transparent), 0 18px 36px -20px var(--crm-halo);
+  }
+}
+
+/* Indicateurs : trait d'accent en haut, carte vedette sombre à halo. */
+.crm-kpi { gap: 12px; }
+.crm-kpi::after { position: absolute; top: 0; left: 18px; width: 28px; height: 2px; border-radius: 0 0 2px 2px; content: ""; background: var(--crm-accent); opacity: .8; }
+.crm-kpi-value { font-weight: 600 !important; letter-spacing: -.045em; }
+.crm-kpi[data-vedette="true"] {
+  color: #fff;
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--crm-accent) 70%, transparent), transparent 60%),
+    linear-gradient(180deg, #17181c, var(--crm-noir));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 0 0 1px rgb(255 255 255 / 6%), 0 20px 40px -22px var(--crm-halo);
+}
+.crm-kpi[data-vedette="true"]::before {
+  opacity: 1; mask-image: linear-gradient(200deg, #000, transparent 70%); -webkit-mask-image: linear-gradient(200deg, #000, transparent 70%);
+  background: linear-gradient(rgb(255 255 255 / 6%) 1px, transparent 1px) 0 0 / 100% 18px, linear-gradient(90deg, rgb(255 255 255 / 6%) 1px, transparent 1px) 0 0 / 18px 100%;
+}
+.crm-kpi[data-vedette="true"]::after { background: var(--crm-bright); box-shadow: 0 0 12px var(--crm-bright); animation: none; transform: none; inset: 0 auto auto 18px; }
+.crm-kpi[data-vedette="true"] .crm-kpi-detail { color: rgb(255 255 255 / 70%); }
+
+/* Tuiles d'icônes : verre clair, filet, reflet ; version accent lumineuse. */
+.crm-widget-icone, .crm-table-icon, .crm-monitor a > i, .crm-activity-title > i, .crm-vide-app > span, .crm-rond > span {
+  position: relative; border-radius: var(--crm-rayon-petit);
+  background: linear-gradient(180deg, var(--crm-carte), color-mix(in srgb, var(--crm-carte) 88%, var(--crm-accent)));
+  color: var(--crm-accent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%), 0 0 0 1px var(--crm-filet), 0 4px 10px -6px rgb(15 23 42 / 25%);
+}
+.crm-widget-icone, .crm-activity-title > i {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--crm-accent) 80%, white), var(--crm-accent) 50%, var(--crm-ink));
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%), inset 0 0 0 1px rgb(255 255 255 / 12%), 0 8px 18px -8px var(--crm-halo);
+}
+.crm-widget-icone { width: 44px; height: 44px; border-radius: 13px; }
+.crm-rond > span { border-radius: 20px; }
+.crm-rond[data-ajout] > span { background: transparent; box-shadow: none; border: 1.5px dashed var(--crm-filet-fort); }
+.crm-vide-app > span { border-radius: 16px; }
+:is(.crm-widget-icone, .crm-table-icon, .crm-monitor a > i, .crm-activity-title > i, .crm-vide-app > span, .crm-rond > span, .crm-nav-link, .crm-tabbar, .crm-kpi-head, .crm-widget-lien) svg { stroke-width: 1.75; }
+.crm-widget-lien, .crm-kpi-arrow { border: 0; border-radius: 11px; background: var(--crm-fill); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--crm-filet); }
+.crm-kpi-arrow { width: 32px; height: 32px; flex-basis: 32px; }
+.crm-kpi[data-vedette="true"] .crm-kpi-arrow { background: rgb(255 255 255 / 10%); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%); }
+html[data-mode="livraison"] :is(.crm-table-icon, .crm-monitor a > i, .crm-vide-app > span, .crm-rond > span) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%), 0 0 0 1px var(--crm-filet); }
+
+/* Pastilles d'état : petite diode qui rayonne. */
+.crm-produit-pastille, .crm-workspace-link i, .crm-space-trigger i, .crm-palette-dot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 0%, transparent), 0 0 8px -1px var(--crm-accent); }
+.crm-produit-pastille { box-shadow: 0 0 8px -1px var(--crm-ok); }
+.crm-produit-pastille[data-niveau="faible"] { box-shadow: 0 0 8px -1px #ff9f0a; }
+.crm-produit-pastille[data-niveau="rupture"] { box-shadow: 0 0 8px -1px #ff3b30; animation: crm-diode 1.8s ease-in-out infinite; }
+@keyframes crm-diode { 50% { opacity: .45; } }
+
+/* Boutons et champs : rayons techniques, reflet, halo au focus. */
+:is(.crm-content, .crm-vendeur, .crm-auth) [data-slot="button"]:not([data-size^="icon"]) { border-radius: var(--crm-rayon-petit); font-weight: 600; letter-spacing: -.01em; }
+:is(.crm-content, .crm-vendeur, .crm-auth) [data-slot="button"][data-variant="default"], :is(.crm-content, .crm-vendeur, .crm-auth) [data-slot="button"]:not([data-variant]) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--crm-accent) 88%, white), var(--crm-accent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 0 0 1px color-mix(in srgb, var(--crm-ink) 40%, transparent), 0 6px 16px -8px var(--crm-halo);
+}
+@media (hover: hover) {
+  :is(.crm-content, .crm-vendeur, .crm-auth) [data-slot="button"][data-variant="default"]:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 0 0 1px var(--crm-accent), 0 10px 24px -8px var(--crm-halo); }
+}
+:is(.crm-content, .crm-vendeur, .crm-auth) [data-slot="button"][data-variant="outline"] { box-shadow: inset 0 0 0 1px var(--crm-filet-fort); border-color: transparent; }
+:is(.crm-content, .crm-vendeur, .crm-auth) :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"], [data-slot="input-group"]) { border-radius: var(--crm-rayon-petit); }
+:is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], [data-slot="input-group"]):focus-visible,
+[data-slot="input-group"]:focus-within { border-color: var(--crm-accent) !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--crm-accent) 16%, transparent) !important; }
+:focus-visible { outline-color: var(--crm-accent); }
+.crm-recherche-app { border-radius: var(--crm-rayon-petit); }
+.crm-segmente, .crm-segmente-curseur, .crm-segmente button { border-radius: 10px; }
+.crm-segmente { border-radius: 13px; }
+.crm-filtres-stock button { border-radius: 9px; }
+.crm-filtres-stock button span { font-family: var(--crm-mono); }
+.crm-filter-details > summary { border-radius: var(--crm-rayon-petit); }
+.crm-action-app, .crm-plus-app { border-radius: 14px; }
+
+/* Tableaux : en-têtes techniques, lignes qui s'allument au survol. */
+:is(.crm-content, .crm-vendeur) [data-slot="table-head"] { color: var(--muted-foreground); background: color-mix(in srgb, var(--crm-fill) 60%, transparent); }
+@media (hover: hover) { :is(.crm-content, .crm-vendeur) [data-slot="table-row"]:hover { background: color-mix(in srgb, var(--crm-accent) 5%, transparent); } }
+
+/* Titres de page : barre d'accent en guise de repère. */
+.crm-page-heading h1 { letter-spacing: -.045em; }
+.crm-page-heading > div:first-child { position: relative; }
+.crm-section-title { display: flex; align-items: center; gap: 9px; }
+.crm-section-title::before { flex: 0 0 auto; width: 4px; height: 1em; border-radius: 2px; content: ""; background: linear-gradient(var(--crm-accent), color-mix(in srgb, var(--crm-accent) 30%, transparent)); }
+
+/* Barre latérale (bureau) : trame fine, repère lumineux sur le lien actif. */
+@media (min-width: 791px) {
+  .crm-sidebar { border-radius: 24px; background:
+    radial-gradient(90% 40% at 0% 0%, color-mix(in srgb, var(--crm-accent) 22%, transparent), transparent 70%),
+    linear-gradient(180deg, #16171b, var(--crm-noir)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%), 0 30px 60px -30px rgb(0 0 0 / 55%); }
+  .crm-sidebar .crm-brand { gap: 11px; padding-inline: 8px; }
+  .crm-sidebar .crm-nav-link { position: relative; border-radius: 11px; }
+  .crm-sidebar .crm-nav-link[aria-current="page"] { background: rgb(255 255 255 / 9%); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 9%); }
+  .crm-sidebar .crm-nav-link[aria-current="page"]::before { position: absolute; top: 10px; bottom: 10px; left: -12px; width: 3px; border-radius: 0 3px 3px 0; content: ""; background: var(--crm-bright); box-shadow: 0 0 12px var(--crm-bright); }
+  .crm-sidebar .crm-nav-link[aria-current="page"] svg { color: var(--crm-bright); }
+  .crm-shell[data-replie="true"] .crm-sidebar .crm-brand { padding-inline: 0; }
+  .crm-workspaces, .crm-topbar :is(.crm-compte, .crm-icon-button), .crm-bascule, .crm-vendeur-nav { box-shadow: 0 0 0 1px var(--crm-filet), 0 1px 2px rgb(15 23 42 / 4%); }
+  .crm-workspace-link { border-radius: 999px; }
+  html[data-mode="livraison"] .crm-sidebar .crm-nav-link[aria-current="page"] { background: rgb(126 226 168 / 12%); color: var(--crm-accent); }
+  html[data-mode="livraison"] .crm-sidebar .crm-nav-link[aria-current="page"] svg { color: var(--crm-accent); }
+}
+
+/* Téléphone : feuille de menu et barre d'onglets plus nettes. */
+@media (max-width: 790px) {
+  .crm-tabbar { box-shadow: 0 18px 40px -14px rgb(0 0 0 / 55%), inset 0 0 0 1px rgb(255 255 255 / 9%), inset 0 1px 0 rgb(255 255 255 / 10%); }
+  .crm-tabbar a[data-principal] .crm-tabbar-icone { background: linear-gradient(150deg, color-mix(in srgb, var(--crm-accent) 80%, white), var(--crm-accent)); box-shadow: 0 0 18px -4px var(--crm-halo); }
+  .crm-mobile-sheet .crm-nav-link[aria-current="page"] svg { color: var(--crm-accent); }
+  .crm-topbar :is(.crm-space-trigger, .crm-compte, .crm-bascule) { box-shadow: 0 0 0 1px var(--crm-filet), 0 1px 2px rgb(15 23 42 / 4%); }
+  .crm-kpi::after { left: 16px; }
+  .crm-kpi-head h2 { letter-spacing: .04em; font-size: .63rem; }
+  :is(.crm-content, .crm-vendeur) [data-slot="card"], .crm-kpi, .crm-widget, .crm-liste-app { border-radius: 18px; }
+}
+
+/* Connexion : panneau sombre à trame et halo. */
+.crm-login { border-radius: 24px; box-shadow: 0 0 0 1px var(--crm-filet), 0 24px 60px -24px rgb(15 23 42 / 22%); }
+.crm-login-art { border-radius: 18px; background:
+  radial-gradient(100% 70% at 100% 100%, color-mix(in srgb, var(--crm-accent) 75%, transparent), transparent 65%),
+  linear-gradient(180deg, #17181c, var(--crm-noir)); }
+.crm-login-art::before { opacity: 1; background: linear-gradient(rgb(255 255 255 / 5%) 1px, transparent 1px) 0 0 / 100% 22px, linear-gradient(90deg, rgb(255 255 255 / 5%) 1px, transparent 1px) 0 0 / 22px 100%; mask-image: linear-gradient(160deg, #000, transparent 80%); -webkit-mask-image: linear-gradient(160deg, #000, transparent 80%); }
+.crm-login-brands li { font-family: var(--crm-mono); font-size: .76rem; letter-spacing: .02em; }
+
+@media (prefers-reduced-motion: reduce) { .crm-produit-pastille { animation: none !important; } }
+html[data-mode="livraison"] .crm-logo { color: #0b0b0c; }
