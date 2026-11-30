@@ -1,3 +1,9 @@
+/** « 50 ml » reste « 50 ml » ; un format sans unité (« 50 ») prend « ml ». */
+function libelleCourt(libelle: string) {
+  const t = libelle.trim();
+  return /^\d+([.,]\d+)?$/.test(t) ? `${t} ml` : t.replace(/\s*ml$/i, " ml");
+}
+
 /**
  * Stock en un coup d'œil : une barre par format, le nombre de pièces restantes
  * au-dessus et le format en dessous. La hauteur est relative au format le
@@ -24,7 +30,7 @@ export function BarresStock({
           <span key={f.id} data-niveau={niveau} style={{ "--h": q <= 0 ? 0 : Math.max(0.12, q / max) } as React.CSSProperties}>
             <b>{q}</b>
             <i aria-hidden="true" />
-            <small>{f.libelle.replace(/\s*ml$/i, "")}</small>
+            <small title={f.libelle}>{libelleCourt(f.libelle)}</small>
           </span>
         );
       })}

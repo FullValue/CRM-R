@@ -1772,7 +1772,7 @@ html[data-mode="livraison"] .crm-logo { color: #0b0b0c; }
 .crm-barres-stock i::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--h, 0) * 100%); border-radius: inherit; background: #34c759; transition: height .5s var(--crm-ease); }
 .crm-barres-stock [data-niveau="faible"] i::after { background: #ff9f0a; }
 .crm-barres-stock [data-niveau="rupture"] b { color: #ff3b30; }
-.crm-barres-stock small { color: var(--muted-foreground); font: 500 .6rem/1 var(--crm-mono, ui-monospace, monospace); letter-spacing: .02em; }
+.crm-barres-stock small { max-width: 64px; overflow: hidden; color: var(--muted-foreground); font: 500 .6rem/1 var(--crm-mono, ui-monospace, monospace); letter-spacing: .02em; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ═════════════════════ Camion et dépôt ═════════════════════ */
 .crm-camion { display: grid; gap: 12px; padding-bottom: 8px; }
