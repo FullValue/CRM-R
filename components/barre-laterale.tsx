@@ -149,8 +149,11 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
   const [replie, setReplie] = useState(false);
   const [menuMobile, setMenuMobile] = useState(false);
   const livraisonPossible = espaces.includes("pm");
+  // Le mode livraison n'existe que pour la Parfumerie Mobile (son espace et la
+  // tournée) : ailleurs, l'interrupteur disparaît et l'interface reste en gestion.
+  const zoneLivraison = livraisonPossible && (espace === "pm" || segment === ROUTE_LIVRAISON.slice(1));
   const [mode, setMode] = useState<ModeApp>(livraisonPossible ? modeInitial : "gestion");
-  const enLivraison = mode === "livraison";
+  const enLivraison = mode === "livraison" && zoneLivraison;
   const [defile, setDefile] = useState(false);
   const [titrePage, setTitrePage] = useState("");
   const palette = espace ? palettes[espace] : PALETTES_DEFAUT.pm;
@@ -283,7 +286,7 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
             <span className="crm-topbar-titre" aria-hidden="true">{titrePage}</span>
 
             <div className="crm-topbar-actions">
-              {livraisonPossible && <BasculeLivraison mode={mode} onChange={setMode} />}
+              {zoneLivraison && <BasculeLivraison mode={enLivraison ? "livraison" : "gestion"} onChange={setMode} />}
               {espace && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>

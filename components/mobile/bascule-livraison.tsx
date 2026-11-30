@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboardIcon, TruckIcon } from "lucide-react";
-import { COOKIE_MODE, ROUTE_ACCUEIL, ROUTE_LIVRAISON, type ModeApp } from "@/lib/mode";
+import { COOKIE_MODE, ROUTE_ACCUEIL_PM, ROUTE_LIVRAISON, type ModeApp } from "@/lib/mode";
 
 /**
  * Interrupteur « Livraison » en haut à droite. La bascule déroule un voile
@@ -41,7 +41,8 @@ export function BasculeLivraison({ mode, onChange }: { mode: ModeApp; onChange: 
     const r = bouton.current?.getBoundingClientRect();
     const x = r ? r.left + r.width / 2 : window.innerWidth - 40;
     const y = r ? r.top + r.height / 2 : 30;
-    const destination = vers === "livraison" ? ROUTE_LIVRAISON : ROUTE_ACCUEIL;
+    // Le mode livraison appartient à la Parfumerie Mobile : on revient sur son tableau de bord.
+    const destination = vers === "livraison" ? ROUTE_LIVRAISON : ROUTE_ACCUEIL_PM;
     cible.current = destination;
     const reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduit) {
