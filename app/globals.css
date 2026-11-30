@@ -1516,3 +1516,9 @@ html, body { overflow-x: clip; }
   .crm-pyramide li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .crm-fiche-nav-voisins a { max-width: 110px; }
 }
+.crm-cout-testeur { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 12px; padding: 12px 14px; border-radius: 14px; background: var(--crm-wash, var(--muted)); }
+.crm-cout-testeur span { font-size: .8rem; color: var(--muted-foreground); }
+.crm-cout-testeur strong { justify-self: end; font-size: 1.15rem; font-variant-numeric: tabular-nums; color: var(--crm-ink, var(--foreground)); }
+.crm-cout-testeur small { grid-column: 1 / -1; font-size: .75rem; color: var(--muted-foreground); }
+.crm-cout-testeur[data-inconnu] { background: #fde4e2; }
+.crm-cout-testeur[data-inconnu] strong { color: #9b1c12; }

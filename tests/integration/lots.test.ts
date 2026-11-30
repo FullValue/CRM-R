@@ -77,13 +77,29 @@ describe("Lots de produits finis (FIFO)", () => {
 
 describe("Testeurs et marques maison", () => {
   it("un testeur sort une unité à son coût de lot et se rembourse par les ventes de la référence", async () => {
-    const t = await mettreEnPlaceTesteur("pm", { formatId: formatPm, date: auj, emplacement: "Camion", note: null, coutManuelCents: null }, admin);
+    const t = await mettreEnPlaceTesteur("pm", { formatId: formatPm, date: auj, emplacement: "Camion", note: null }, admin);
     const testeur = await prisma.testeur.findUniqueOrThrow({ where: { id: t.id } });
     expect(testeur.coutCents).toBe(7500);
     await enregistrerVente(vente({ lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null }] }), admin);
     const c = await couvertureEspace("pm");
     // Marge de la vente : 189 € − 75 € = 114 € ≥ 75 € → testeur amorti.
     expect(c.testeurs.find((x) => x.id === t.id)?.couverture.amortiLe).toBe(auj);
+  });
+
+  it("sans lot, le coût du testeur est le prix d'achat (prix de touche) de la référence", async () => {
+    const ref = await prisma.reference.create({ data: { activiteId: "pm", code: "LOT-P2", libelle: "Xerjoff test" } });
+    const f = await prisma.format.create({ data: { activiteId: "pm", referenceId: ref.id, sku: "LOT-P2-50", libelle: "50 ml", prixVenteCents: 32500, quantite: 3 } });
+    await prisma.prixTouche.create({ data: { referenceId: ref.id, coutCents: 14200, dateEffet: new Date(Date.now() - 1000) } });
+    const t = await mettreEnPlaceTesteur("pm", { formatId: f.id, date: auj, emplacement: null, note: null }, admin);
+    expect((await prisma.testeur.findUniqueOrThrow({ where: { id: t.id } })).coutCents).toBe(14200);
+    expect((await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).quantite).toBe(2);
+  });
+
+  it("sans lot ni prix de touche, la mise en place est refusée", async () => {
+    const ref = await prisma.reference.create({ data: { activiteId: "pm", code: "LOT-P3", libelle: "Sans coût" } });
+    const f = await prisma.format.create({ data: { activiteId: "pm", referenceId: ref.id, sku: "LOT-P3-50", libelle: "50 ml", prixVenteCents: 9000, quantite: 3 } });
+    await expect(mettreEnPlaceTesteur("pm", { formatId: f.id, date: auj, emplacement: null, note: null }, admin)).rejects.toThrow(/prix de touche/);
+    expect((await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).quantite).toBe(3);
   });
 
   it("une série Maya transférée à la Parfumerie Mobile garde son coût de revient", async () => {

@@ -5,6 +5,7 @@ import { ArrowRightLeftIcon, BanIcon, FlaskConicalIcon, PackagePlusIcon, PlusIco
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { euros } from "@/lib/argent";
 import { DialogueFormulaire } from "@/components/dialogue-formulaire";
 import { ChampSelect, ChampTexte, ChampZoneTexte } from "@/components/champs";
 import { ErreurChamp, useFormulaire } from "@/components/formulaire";
@@ -151,24 +152,42 @@ export function TransfertMarque({ options, aujourdhui }: { options: OptionFormat
   );
 }
 
-export function NouveauTesteur({ espace, options, aujourdhui }: { espace: string; options: OptionFormat[]; aujourdhui: string }) {
+export type OptionTesteur = OptionFormat & { coutCents: number | null; coutSource: string };
+
+export function NouveauTesteur({ espace, options, aujourdhui }: { espace: string; options: OptionTesteur[]; aujourdhui: string }) {
+  const [formatId, setFormatId] = useState("");
+  const choisi = options.find((o) => o.id === formatId);
   return (
     <DialogueFormulaire
       declencheur={<Button><FlaskConicalIcon /> Mettre un testeur</Button>}
       titre="Mettre en place un testeur"
-      description="Une unité sort du stock à son coût de lot (le plus ancien d'abord). Le testeur est amorti par la marge des ventes de la même référence."
+      description={
+        espace === "pm"
+          ? "Une unité sort du stock. Son coût à amortir est son prix d'achat : celui du lot dont elle sort, sinon le prix de touche de la référence."
+          : "Une unité sort du stock. Son coût à amortir est le coût de production du produit fini : celui de sa série (jus, flaconnage, façonnage…), sinon le coût de revient calculé."
+      }
       action={(fd) => testeurAction(espace, fd)}
     >
       <div className="space-y-2">
         <Label>Parfum et format</Label>
-        <ChoixFormat nom="formatId" options={options} />
+        <ChoixFormat nom="formatId" options={options} valeur={formatId} onChange={setFormatId} />
         <ErreurChamp nom="formatId" />
+      </div>
+      <div className="crm-cout-testeur" data-inconnu={(choisi && choisi.coutCents === null) || undefined} aria-live="polite">
+        <span>Coût à amortir</span>
+        {choisi ? (
+          <>
+            <strong>{choisi.coutCents === null ? "Inconnu" : euros(choisi.coutCents)}</strong>
+            <small>{choisi.coutSource}</small>
+          </>
+        ) : (
+          <small>Choisissez un parfum : le coût est calculé automatiquement.</small>
+        )}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <ChampTexte nom="date" libelle="Mise en place le" type="date" defaultValue={aujourdhui} max={aujourdhui} required />
         <ChampTexte nom="emplacement" libelle="Emplacement" placeholder="Ex. Camion, présentoir boutique" />
       </div>
-      <ChampTexte nom="cout" libelle="Coût du testeur (si aucun lot)" inputMode="decimal" placeholder="Laisser vide : coût du lot" aide="Utilisé seulement si le format n'a aucun lot disponible (stock antérieur aux lots, flacon testeur offert…)." />
       <ChampZoneTexte nom="note" libelle="Note" rows={2} />
     </DialogueFormulaire>
   );

@@ -3,12 +3,9 @@ import type { Metadata } from "next";
 import { ArrowUpRightIcon, FlaskConicalIcon, PlusIcon, ReceiptIcon, ShoppingBagIcon, TruckIcon } from "lucide-react";
 import { exigerAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
-import { euros, pourcent } from "@/lib/argent";
+import { euros } from "@/lib/argent";
 import { ajouterJours, aujourdhui, horodatage, jourMois, resoudrePeriode } from "@/lib/dates";
 import { CANAUX, ESPACES, estEspace, type EspaceId } from "@/lib/domaine";
-import { agregerVentes } from "@/lib/calcul/vente";
-import { filtreVentes } from "@/lib/requetes/pm";
-import { filtreDepenses } from "@/lib/requetes/amari";
 import { lireReglages } from "@/lib/reglages";
 import { EntetePage, Section } from "@/components/entete-page";
 import { BarreFiltres } from "@/components/filtres";
@@ -61,23 +58,20 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
   const filtre = sp.activite && estEspace(sp.activite) && u.espaces.includes(sp.activite) ? [sp.activite] : u.espaces;
   const reglages = await lireReglages();
 
-  const pm = filtre.includes("pm") ? agregerVentes(await prisma.vente.findMany({ where: filtreVentes(periode), select: { statut: true, montantCents: true, coutCents: true } })) : null;
   // Chiffre d'affaires de chaque marque, tous canaux (terrain, WhatsApp, Shopify, salons, revendeurs…).
   const ventesPeriode = await prisma.vente.findMany({
     where: { activiteId: { in: filtre }, statut: "CONFIRMEE", dateVente: { gte: periode.debut, lte: periode.fin } },
-    select: { activiteId: true, canal: true, montantCents: true, coutCents: true },
+    select: { activiteId: true, canal: true, montantCents: true },
   });
-  const caParEspace = new Map<string, { ca: number; marge: number; nb: number; canaux: Map<string, number> }>();
+  const caParEspace = new Map<string, { ca: number; nb: number; canaux: Map<string, number> }>();
   for (const v of ventesPeriode) {
-    const e = caParEspace.get(v.activiteId) ?? { ca: 0, marge: 0, nb: 0, canaux: new Map<string, number>() };
+    const e = caParEspace.get(v.activiteId) ?? { ca: 0, nb: 0, canaux: new Map<string, number>() };
     e.ca += v.montantCents;
-    e.marge += v.coutCents === null ? 0 : v.montantCents - v.coutCents;
     e.nb += 1;
     e.canaux.set(v.canal, (e.canaux.get(v.canal) ?? 0) + v.montantCents);
     caParEspace.set(v.activiteId, e);
   }
   const caTotal = ventesPeriode.reduce((a, v) => a + v.montantCents, 0);
-  const margeTotale = [...caParEspace.values()].reduce((a, e) => a + e.marge, 0);
   // Produits Maison Maya / Atelier Amari revendus par la Parfumerie Mobile (lots de transfert).
   const maisonParPm = filtre.includes("pm")
     ? await prisma.consommationLot.findMany({
@@ -88,10 +82,6 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
   const maisonCents = maisonParPm.reduce((a, c) => a + c.quantite * (c.ligneVente?.prixUnitaireCents ?? 0), 0);
   const detailCanaux = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([c, v]) => `${CANAUX[c as keyof typeof CANAUX] ?? c} ${euros(v)}`).join(" · ");
   const lienVentes: Record<EspaceId, string> = { pm: "/pm/ventes", maya: "/maya/ventes", amari: "/amari/ventes" };
-  const depensesAmari = filtre.includes("amari") ? await prisma.depense.aggregate({ where: filtreDepenses(periode), _sum: { montantCents: true }, _count: true }) : null;
-  const refsActives = await prisma.reference.groupBy({ by: ["activiteId"], where: { activiteId: { in: filtre }, etat: "ACTIF" }, _count: true });
-  const nbRefs = refsActives.reduce((a, r) => a + r._count, 0);
-  const ruptures = await prisma.format.count({ where: { activiteId: { in: filtre }, etat: "ACTIF", quantite: { lte: 0 }, reference: { etat: "ACTIF" } } });
   const changements = await prisma.journalAudit.findMany({
     where: { activiteId: { in: filtre }, NOT: { action: { startsWith: "connexion." } } },
     orderBy: { createdAt: "desc" },
@@ -184,50 +174,27 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
           titre="Chiffre d'affaires total"
           vedette
           valeur={euros(caTotal)}
-          detail={`${ventesPeriode.length} vente(s) · ${filtre.map((e) => `${ESPACES[e].court} ${euros(caParEspace.get(e)?.ca ?? 0)}`).join(" · ")}`}
+          detail={`${ventesPeriode.length} vente(s), tous canaux`}
           definition="Somme des ventes confirmées de chaque marque sur la période, tous canaux confondus : terrain, WhatsApp, boutique, salons, revendeurs et commandes Shopify importées."
         />
-        <Indicateur
-          titre="Marge estimée"
-          valeur={ventesPeriode.length ? euros(margeTotale) : null}
-          detail={`Taux ${pourcent(caTotal ? margeTotale / caTotal : null)}${pm ? ` · coûts connus Parfumerie ${pourcent(pm.couverture, 0)}` : ""}`}
-          definition="Prix de vente moins coût des lots (ou prix de touche) des ventes à coût connu, toutes marques. Les charges de structure et amortissements ne sont pas déduits."
-          lien={pm ? "/pm/rentabilite" : undefined}
-        />
-        <Indicateur
-          titre="Dépenses Atelier Amari"
-          valeur={depensesAmari ? euros(depensesAmari._sum.montantCents ?? 0) : null}
-          detail={depensesAmari ? `${depensesAmari._count} dépense(s) active(s)` : undefined}
-          lien={depensesAmari ? "/amari/finances" : undefined}
-        />
-        <Indicateur
-          titre="Références actives"
-          valeur={nbRefs}
-          detail={[...refsActives.map((r) => `${ESPACES[r.activiteId as EspaceId].court} ${r._count}`), ...(ruptures ? [`${ruptures} format(s) en rupture`] : [])].join(" · ")}
-          definition="Références actives distinctes ; les formats d'une même référence ne gonflent pas le total."
-        />
+        {filtre.map((e) => {
+          const x = caParEspace.get(e);
+          return (
+            <CouleurEspace key={e} espace={e} className="contents">
+              <Indicateur
+                titre={`CA ${ESPACES[e].nom}`}
+                valeur={euros(x?.ca ?? 0)}
+                detail={[
+                  x ? `${x.nb} vente(s)` : "Aucune vente sur la période",
+                  x ? detailCanaux(x.canaux) : "",
+                  e === "pm" && maisonCents > 0 ? `dont ${euros(maisonCents)} de produits Maya / Amari` : "",
+                ].filter(Boolean).join(" · ")}
+                lien={lienVentes[e]}
+              />
+            </CouleurEspace>
+          );
+        })}
       </div>
-      {filtre.length > 1 || filtre[0] !== "pm" ? (
-        <div className="crm-kpi-grid">
-          {filtre.map((e) => {
-            const x = caParEspace.get(e);
-            return (
-              <CouleurEspace key={e} espace={e} className="contents">
-                <Indicateur
-                  titre={`CA ${ESPACES[e].nom}`}
-                  valeur={euros(x?.ca ?? 0)}
-                  detail={[
-                    x ? `${x.nb} vente(s) · marge ${euros(x.marge)}` : "Aucune vente sur la période",
-                    x ? detailCanaux(x.canaux) : "",
-                    e === "pm" && maisonCents > 0 ? `dont ${euros(maisonCents)} de produits Maya / Amari` : "",
-                  ].filter(Boolean).join(" · ")}
-                  lien={lienVentes[e]}
-                />
-              </CouleurEspace>
-            );
-          })}
-        </div>
-      ) : null}
       <div className="crm-widgets">
         {u.espaces.length > 0 && <WidgetStock espaces={u.espaces} produits={produits} />}
         {livraisons && (

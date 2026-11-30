@@ -9,8 +9,8 @@ import { Indicateur } from "@/components/indicateur";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Jauge } from "@/components/jauge";
-import { NouveauTesteur, RetirerTesteur } from "@/components/lots/formulaires";
-import type { OptionFormat } from "@/components/lots/choix-format";
+import { NouveauTesteur, RetirerTesteur, type OptionTesteur } from "@/components/lots/formulaires";
+import { coutsTesteurs } from "@/lib/requetes/couts-testeurs";
 
 export const metadata: Metadata = { title: "Testeurs" };
 
@@ -23,7 +23,11 @@ export default async function Testeurs({ params }: { params: Promise<{ espace: s
     couvertureEspace(espace),
     prisma.format.findMany({ where: { activiteId: espace, etat: "ACTIF", quantite: { gt: 0 }, reference: { etat: "ACTIF" } }, include: { reference: true }, orderBy: [{ reference: { libelle: "asc" } }, { contenanceMl: "asc" }] }),
   ]);
-  const options: OptionFormat[] = formats.map((f) => ({ id: f.id, reference: f.reference.libelle, code: f.reference.code, format: f.libelle, groupe: f.reference.famille ?? undefined, detail: `stock ${f.quantite}` }));
+  const couts = await coutsTesteurs(espace, formats.map((f) => f.id));
+  const options: OptionTesteur[] = formats.map((f) => {
+    const c = couts.get(f.id);
+    return { id: f.id, reference: f.reference.libelle, code: f.reference.code, format: f.libelle, groupe: f.reference.marque ?? f.reference.famille ?? undefined, detail: c?.cents == null ? "coût inconnu" : euros(c.cents), coutCents: c?.cents ?? null, coutSource: c?.source ?? "" };
+  });
   const t = c.testeurs;
   const cout = t.reduce((a, x) => a + x.coutCents, 0);
   const couvert = t.reduce((a, x) => a + Math.min(x.couverture.couvertCents, x.coutCents), 0);
@@ -75,7 +79,7 @@ export default async function Testeurs({ params }: { params: Promise<{ espace: s
     <div className="space-y-6">
       <EntetePage
         titre="Testeurs"
-        description="Un testeur est une unité sortie du stock à son coût de lot. Il est amorti par la marge des ventes de la même référence à partir de sa mise en place ; une fois couvert, il passe dans « Testeurs amortis »."
+        description="Un testeur est une unité sortie du stock. Son coût est calculé automatiquement : prix d'achat pour la Parfumerie Mobile, coût de production du produit fini pour Maison Maya et Atelier Amari. Il est amorti par la marge des ventes de la même référence à partir de sa mise en place ; une fois couvert, il passe dans « Testeurs amortis »."
         actions={<NouveauTesteur espace={espace} options={options} aujourdhui={auj} />}
       />
       <div className="crm-kpi-grid">

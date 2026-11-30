@@ -227,7 +227,7 @@ export async function enrichirLots() {
       if (poses >= nb) break;
       const f = await prisma.format.findUnique({ where: { id: v.formatId } });
       if (!f || f.quantite < 2) continue;
-      await mettreEnPlaceTesteur(espace, { formatId: f.id, date: ajouterJours(auj, -40 + poses * 3), emplacement: choix(emplacements), note: null, coutManuelCents: Math.round(f.prixVenteCents * 0.4) }, admin);
+      await mettreEnPlaceTesteur(espace, { formatId: f.id, date: ajouterJours(auj, -40 + poses * 3), emplacement: choix(emplacements), note: null }, admin);
       poses++;
     }
   }

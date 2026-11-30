@@ -119,7 +119,14 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
         />
       </div>
 
-      <div className="crm-fiche-haut">
+      <div className="crm-kpi-grid">
+        <Indicateur titre="En stock" vedette valeur={stockTotal} detail={ref.formats.filter((f) => f.etat === "ACTIF").map((f) => `${f.libelle} : ${f.quantite}`).join(" · ") || "Aucun format"} />
+        <Indicateur titre="Prix" valeur={prix.length ? (Math.min(...prix) === Math.max(...prix) ? euros(prix[0]) : `${euros(Math.min(...prix))} – ${euros(Math.max(...prix))}`) : null} detail={`${ref.formats.length} format(s)`} />
+        <Indicateur titre="Pièces vendues (90 jours)" valeur={vendus} detail={vendus ? `${euros(ca90)} de CA · marge ${euros(marge90)}` : "Aucune vente récente"} />
+        <Indicateur titre="Testeurs en place" valeur={testeurs.filter((t) => t.statut === "ACTIF").length} detail={testeurs.length ? `${testeurs.length} au total` : "Aucun testeur"} lien={`/${espace}/testeurs`} />
+      </div>
+
+      <div>
         <Card className="crm-pyramide">
           <h2 className="crm-section-title">Pyramide olfactive</h2>
           {aDesNotes ? (
@@ -144,12 +151,6 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
           )}
           {ref.description && <p className="crm-fiche-description">{ref.description}</p>}
         </Card>
-        <div className="crm-fiche-chiffres">
-          <Indicateur titre="En stock" vedette valeur={stockTotal} detail={ref.formats.filter((f) => f.etat === "ACTIF").map((f) => `${f.libelle} : ${f.quantite}`).join(" · ") || "Aucun format"} />
-          <Indicateur titre="Prix" valeur={prix.length ? (Math.min(...prix) === Math.max(...prix) ? euros(prix[0]) : `${euros(Math.min(...prix))} – ${euros(Math.max(...prix))}`) : null} detail={`${ref.formats.length} format(s)`} />
-          <Indicateur titre="Vendus sur 90 jours" valeur={vendus} detail={vendus ? `${euros(ca90)} de CA · marge ${euros(marge90)}` : "Aucune vente récente"} />
-          <Indicateur titre="Testeurs en place" valeur={testeurs.filter((t) => t.statut === "ACTIF").length} detail={testeurs.length ? `${testeurs.length} au total` : "Aucun testeur"} lien={`/${espace}/testeurs`} />
-        </div>
       </div>
 
       {ref.etat === "ARCHIVE" && (

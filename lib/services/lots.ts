@@ -4,6 +4,7 @@ import { aujourdhui, estDateIso } from "@/lib/dates";
 import { affecterFifo, coutMoyen, coutsUnitaires, type LigneLotSaisie } from "@/lib/calcul/lots";
 import { estEspace, type EspaceId, type TypeLot } from "@/lib/domaine";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
+import { coutsTesteurs } from "@/lib/requetes/couts-testeurs";
 import { appliquerMouvement } from "./stock";
 import { ErreurMetier } from "./resultat";
 
@@ -207,13 +208,18 @@ export async function transfererVersPm(
 // Testeurs
 // ---------------------------------------------------------------------------
 
-/** Met en place un testeur : une unité sort du stock à son coût de lot. */
+/**
+ * Met en place un testeur : une unité sort du stock. Son coût à amortir est
+ * calculé automatiquement (voir lib/requetes/couts-testeurs.ts) : coût du lot
+ * dont elle sort, sinon prix d'achat (prix de touche) ou coût de production.
+ */
 export async function mettreEnPlaceTesteur(
   espace: EspaceId,
-  s: { formatId: string; date: string; emplacement: string | null; note: string | null; coutManuelCents: number | null },
+  s: { formatId: string; date: string; emplacement: string | null; note: string | null },
   auteur: Auteur,
 ) {
   if (!estDateIso(s.date) || s.date > aujourdhui()) throw new ErreurMetier("Date de mise en place invalide.", { date: "Date invalide." });
+  const repli = (await coutsTesteurs(espace, [s.formatId])).get(s.formatId);
   return prisma.$transaction(async (tx) => {
     const f = await tx.format.findFirst({ where: { id: s.formatId, activiteId: espace }, include: { reference: true } });
     if (!f) throw new ErreurMetier("Format introuvable.", { formatId: "Format introuvable." });
@@ -221,9 +227,15 @@ export async function mettreEnPlaceTesteur(
       data: { activiteId: espace, referenceId: f.referenceId, formatId: f.id, coutCents: 0, dateMiseEnPlace: s.date, emplacement: s.emplacement, note: s.note, auteurNom: auteur.nom },
     });
     await appliquerMouvement(tx, { formatId: f.id, quantite: -1, type: "TESTEUR", origine: "CRM", auteur, motif: `Testeur ${f.reference.libelle}${s.emplacement ? ` · ${s.emplacement}` : ""}`, cleUnique: `testeur:${testeur.id}` });
-    const conso = await consommerFifo(tx, f.id, 1, { testeurId: testeur.id }, s.coutManuelCents);
-    const cout = conso.lots ? conso.coutUnitaireCents : (s.coutManuelCents ?? conso.coutUnitaireCents);
-    if (cout === null) throw new ErreurMetier("Aucun lot disponible pour ce format : indiquez le coût du testeur.", { cout: "Coût requis." });
+    const conso = await consommerFifo(tx, f.id, 1, { testeurId: testeur.id }, repli?.cents ?? null);
+    const cout = conso.coutUnitaireCents;
+    if (cout === null)
+      throw new ErreurMetier(
+        espace === "pm"
+          ? `Coût d'achat inconnu pour ${f.reference.libelle} ${f.libelle} : renseignez son prix de touche ou réceptionnez un lot.`
+          : `Coût de production inconnu pour ${f.reference.libelle} ${f.libelle} : saisissez une série de production.`,
+        { formatId: "Coût inconnu." },
+      );
     await tx.testeur.update({ where: { id: testeur.id }, data: { coutCents: cout } });
     await journaliser({ activiteId: espace, auteur, action: "testeur.creation", entite: "Testeur", entiteId: testeur.id, resume: `Testeur mis en place : ${f.reference.libelle} ${f.libelle}` }, tx);
     return testeur;

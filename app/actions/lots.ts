@@ -79,10 +79,7 @@ export async function transfererAction(fd: FormData): Promise<Resultat> {
 export async function testeurAction(espace: string, fd: FormData): Promise<Resultat> {
   return executer(async () => {
     const u = await verifierEspaceAdmin(espace);
-    const coutTxt = champ(fd, "cout");
-    const cout = coutTxt === "" ? null : saisieVersCents(coutTxt);
-    if (coutTxt !== "" && cout === null) throw new ErreurMetier("Coût invalide.", { cout: "Montant invalide." });
-    await mettreEnPlaceTesteur(u.espace, { formatId: champ(fd, "formatId"), date: champ(fd, "date"), emplacement: champ(fd, "emplacement") || null, note: champ(fd, "note") || null, coutManuelCents: cout }, u);
+    await mettreEnPlaceTesteur(u.espace, { formatId: champ(fd, "formatId"), date: champ(fd, "date"), emplacement: champ(fd, "emplacement") || null, note: champ(fd, "note") || null }, u);
     rafraichir(u.espace);
     return { ok: true, message: "Testeur mis en place : une unité est sortie du stock." };
   });
