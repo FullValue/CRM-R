@@ -162,7 +162,12 @@ model Format {
   libelle                String // "50 ml"
   contenanceMl           Int?
   prixVenteCents         Int
+  // Stock total ; la part chargée dans le camion est quantiteCamion, le
+  // reste est au dépôt (point de stockage). 0 <= quantiteCamion <= quantite.
   quantite               Int              @default(0)
+  quantiteCamion         Int              @default(0)
+  // Alerte « bientôt en rupture dans le camion » à partir de ce niveau.
+  seuilCamion            Int              @default(2)
   etat                   String           @default("ACTIF") // "ACTIF" | "ARCHIVE"
   stockMajLe             DateTime         @default(now())
   // Liaison Shopify (SHP-01)
@@ -187,22 +192,23 @@ model Format {
 }
 
 model MouvementStock {
-  id         String   @id @default(cuid())
-  formatId   String
+  id          String   @id @default(cuid())
+  formatId    String
   // ENTREE | SORTIE_VENTE | AJUSTEMENT | RETOUR | CORRECTION | IMPORT | SHOPIFY
-  type       String
-  quantite   Int // signée
-  stockApres Int
-  origine    String // CRM | VENDEUR | IMPORT | SHOPIFY
-  auteurId   String?
-  auteurNom  String?
-  motif      String?
-  venteId    String?
+  type        String
+  quantite    Int // signée ; pour CHARGEMENT : unités passées du dépôt au camion (négatif = retour au dépôt)
+  stockApres  Int
+  emplacement String? // CAMION | DEPOT : d'où sort / où entre le stock
+  origine     String // CRM | VENDEUR | IMPORT | SHOPIFY
+  auteurId    String?
+  auteurNom   String?
+  motif       String?
+  venteId     String?
   // Clé d'unicité métier : une seule sortie par ligne de vente (STK-03),
   // une seule application par notification Shopify.
-  cleUnique  String?  @unique
-  createdAt  DateTime @default(now())
-  format     Format   @relation(fields: [formatId], references: [id])
+  cleUnique   String?  @unique
+  createdAt   DateTime @default(now())
+  format      Format   @relation(fields: [formatId], references: [id])
 
   @@index([formatId, createdAt])
   @@index([venteId])
@@ -267,6 +273,8 @@ model Vente {
   // Trajet de la vente (point de départ du vendeur, point de remise au client)
   lieuDepart         String?
   lieuArrivee        String?
+  // Origine du stock vendu : DEPOT (site, point de stockage) ou CAMION
+  sourceStock        String            @default("DEPOT")
   // Statut du stock lié, distinct du statut de la vente (PM-03)
   stockSync          String            @default("NON_LIE") // NON_LIE | A_SYNCHRONISER | SYNCHRONISE | ERREUR
   annuleeLe          DateTime?

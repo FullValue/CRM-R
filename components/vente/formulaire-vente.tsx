@@ -19,7 +19,8 @@ import { declarerVente } from "@/app/actions/ventes";
 import type { DonneesFormulaireVente } from "@/lib/requetes/pm";
 import { centsVersSaisie, euros, saisieVersCents } from "@/lib/argent";
 import { suggererZone } from "@/lib/calcul/geo";
-import { CANAUX, MOYENS_PAIEMENT, type MoyenPaiement } from "@/lib/domaine";
+import { CANAUX, EMPLACEMENTS, MOYENS_PAIEMENT, emplacementParDefaut, type Emplacement, type MoyenPaiement } from "@/lib/domaine";
+import { ControleSegmente } from "@/components/mobile/controle-segmente";
 import type { IssueVente } from "@/lib/services/ventes";
 import { SelecteurReference } from "@/components/vente/selecteur-reference";
 
@@ -89,7 +90,17 @@ export function FormulaireVente({
   const [succes, setSucces] = useState<IssueVente | null>(null);
   const [enCours, demarrer] = useTransition();
 
-  const formats = useMemo(() => new Map(donnees.catalogue.flatMap((r) => r.formats.map((f) => [f.id, { ...f, reference: r }] as const))), [donnees.catalogue]);
+  // Origine du stock : choisie par défaut selon le canal (site → dépôt,
+  // vente en direct → camion), modifiable. Les quantités affichées suivent ce choix.
+  const [sourceSaisie, setSource] = useState<Emplacement | null>(null);
+  const source = sourceSaisie ?? emplacementParDefaut(canal);
+  const totalCamion = useMemo(() => donnees.catalogue.reduce((a, r) => a + r.formats.reduce((b, f) => b + f.quantiteCamion, 0), 0), [donnees.catalogue]);
+  const totalDepot = useMemo(() => donnees.catalogue.reduce((a, r) => a + r.formats.reduce((b, f) => b + Math.max(0, f.quantite - f.quantiteCamion), 0), 0), [donnees.catalogue]);
+  const catalogue = useMemo(
+    () => donnees.catalogue.map((r) => ({ ...r, formats: r.formats.map((f) => ({ ...f, quantite: source === "CAMION" ? f.quantiteCamion : f.quantite - f.quantiteCamion })) })),
+    [donnees.catalogue, source],
+  );
+  const formats = useMemo(() => new Map(catalogue.flatMap((r) => r.formats.map((f) => [f.id, { ...f, reference: r }] as const))), [catalogue]);
   const bloquer = donnees.politiqueStock === "BLOQUER";
   const peutModifierPrix = admin || prixModifiable;
 
@@ -158,7 +169,7 @@ export function FormulaireVente({
       if (!f) e[`ligne-${i}-format`] = "Choisissez une référence et un format.";
       const q = Number(l.quantite);
       if (!Number.isInteger(q) || q < 1) e[`ligne-${i}-quantite`] = "Quantité entière positive.";
-      else if (f && bloquer && q > f.quantite) e[`ligne-${i}-quantite`] = `Stock insuffisant : ${f.quantite} disponible(s).`;
+      else if (f && bloquer && q > f.quantite) e[`ligne-${i}-quantite`] = `Stock insuffisant ${source === "CAMION" ? "dans le camion" : "au dépôt"} : ${Math.max(f.quantite, 0)} disponible(s).`;
       if (peutModifierPrix && l.prix !== "" && (saisieVersCents(l.prix) === null || (saisieVersCents(l.prix) ?? 0) < 0)) e[`ligne-${i}-prix`] = "Prix invalide.";
     });
     if (donnees.zoneObligatoire && !zoneId) e.zone = "La zone de vente est obligatoire.";
@@ -189,6 +200,7 @@ export function FormulaireVente({
       moyenPaiement,
       lieuDepart: lieuDepart.trim() || null,
       lieuArrivee: lieuArrivee.trim() || null,
+      sourceStock: source,
       livraison: livraisonDate ? { etat: admin ? "CONFIRMEE" : "PREFERENCE", date: livraisonDate, creneau: livraisonCreneau || null, ville: livraisonVille || null } : null,
     };
     demarrer(async () => {
@@ -276,9 +288,25 @@ export function FormulaireVente({
           </Alert>
         )}
 
+        <Field>
+          <FieldLabel>Stock utilisé</FieldLabel>
+          <ControleSegmente
+            libelle="Origine du stock"
+            valeur={source}
+            onChange={(v) => setSource(v as Emplacement)}
+            options={[
+              { valeur: "CAMION", libelle: `${EMPLACEMENTS.CAMION} · ${totalCamion}` },
+              { valeur: "DEPOT", libelle: `${EMPLACEMENTS.DEPOT} · ${totalDepot}` },
+            ]}
+          />
+          <FieldDescription>
+            {source === "CAMION" ? "Vente en direct : les articles sortent du camion." : "Les articles sortent du point de stockage, comme une commande du site."}
+          </FieldDescription>
+        </Field>
+
         <div className="space-y-4">
           {lignes.map((l, i) => {
-            const ref = donnees.catalogue.find((r) => r.id === l.referenceId);
+            const ref = catalogue.find((r) => r.id === l.referenceId);
             const f = formats.get(l.formatId);
             const q = Number(l.quantite) || 0;
             return (
@@ -296,12 +324,12 @@ export function FormulaireVente({
                     <FieldLabel htmlFor={`ref-${l.cle}`}>Parfum</FieldLabel>
                     <SelecteurReference
                       id={`ref-${l.cle}`}
-                      catalogue={donnees.catalogue}
+                      catalogue={catalogue}
                       valeur={l.referenceId}
                       bloquer={bloquer}
                       invalide={!!erreurs[`ligne-${i}-format`]}
                       onChoisir={(v) => {
-                        const r = donnees.catalogue.find((x) => x.id === v);
+                        const r = catalogue.find((x) => x.id === v);
                         const disponibles = r?.formats.filter((x) => !bloquer || x.quantite > 0) ?? [];
                         majLigne(l.cle, { referenceId: v, formatId: disponibles.length === 1 ? disponibles[0].id : "", prix: "" });
                       }}
@@ -320,14 +348,14 @@ export function FormulaireVente({
                               type="button"
                               role="radio"
                               aria-checked={choisi}
-                              aria-label={`${x.libelle}, ${euros(x.prixVenteCents)}, ${x.quantite > 0 ? `${x.quantite} en stock` : "rupture"}`}
+                              aria-label={`${x.libelle}, ${euros(x.prixVenteCents)}, ${x.quantite > 0 ? `${x.quantite} ${source === "CAMION" ? "dans le camion" : "au dépôt"}` : "rupture"}`}
                               disabled={indispo}
                               onClick={() => majLigne(l.cle, { formatId: x.id, prix: "" })}
                               className={`crm-choix min-h-16 rounded-2xl p-2.5 text-left text-sm disabled:opacity-40 ${choisi ? "bg-primary text-primary-foreground" : "bg-[var(--crm-fill)] hover:bg-[var(--crm-fill-fort)]"}`}
                             >
                               <div className="font-medium">{x.libelle}</div>
                               <div className="tabular-nums">{euros(x.prixVenteCents)}</div>
-                              <div className={`text-xs ${choisi ? "opacity-80" : "text-muted-foreground"}`}>{x.quantite > 0 ? `${x.quantite} en stock` : "Rupture"}</div>
+                              <div className={`text-xs ${choisi ? "opacity-80" : "text-muted-foreground"}`}>{x.quantite > 0 ? `${x.quantite} ${source === "CAMION" ? "à bord" : "au dépôt"}` : source === "CAMION" ? "Pas à bord" : "Rupture"}</div>
                             </button>
                           );
                         })}

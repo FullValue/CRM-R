@@ -5,6 +5,8 @@ import { ajouterJours, aujourdhui, dateLongue } from "@/lib/dates";
 import { EntetePage } from "@/components/entete-page";
 import { MOYENS_PAIEMENT, estMoyenPaiement } from "@/lib/domaine";
 import { Tournee, type ArretTournee } from "@/components/mobile/tournee";
+import { etatCamion } from "@/lib/requetes/camion";
+import { AlerteCamion } from "@/components/camion/alerte-camion";
 
 export const metadata: Metadata = { title: "Tournée" };
 
@@ -15,7 +17,7 @@ export const metadata: Metadata = { title: "Tournée" };
 export default async function PageTournee() {
   await exigerEspaceAdmin("pm");
   const auj = aujourdhui();
-  const ventes = await prisma.vente.findMany({
+  const [ventes, camion] = await Promise.all([prisma.vente.findMany({
     where: {
       activiteId: "pm",
       statut: "CONFIRMEE",
@@ -27,7 +29,7 @@ export default async function PageTournee() {
     include: { lignes: true },
     orderBy: [{ livraisonDate: "asc" }, { livraisonCreneau: "asc" }],
     take: 200,
-  });
+  }), etatCamion("pm")]);
 
   const arrets: ArretTournee[] = ventes.map((v) => ({
     id: v.id,
@@ -56,6 +58,7 @@ export default async function PageTournee() {
         titre="Tournée"
         description={duJour ? `${duJour} livraison${duJour > 1 ? "s" : ""} prévue${duJour > 1 ? "s" : ""} aujourd’hui, ${dateLongue(auj)}.` : `Rien de prévu aujourd’hui, ${dateLongue(auj)}.`}
       />
+      <AlerteCamion alertes={camion.alertes} max={4} />
       <Tournee arrets={arrets} aujourdhui={auj} demain={ajouterJours(auj, 1)} />
     </div>
   );

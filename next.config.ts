@@ -24,6 +24,12 @@ function racine(): string {
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@prisma/client"],
+  experimental: {
+    // Une page déjà vue reste affichée instantanément pendant 30 s (retour,
+    // allers-retours entre onglets). Toute action qui modifie les données
+    // invalide ce cache (revalidatePath), l'écran ne montre donc rien de périmé.
+    staleTimes: { dynamic: 30 },
+  },
   turbopack: {
     root: racine(),
     rules: {

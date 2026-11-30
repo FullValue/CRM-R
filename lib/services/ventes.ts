@@ -4,7 +4,7 @@ import { lireReglages } from "@/lib/reglages";
 import { rentabiliteVente } from "@/lib/calcul/vente";
 import { valeurAuJour } from "@/lib/calcul/valeurAuJour";
 import { aujourdhui, estDateIso } from "@/lib/dates";
-import { CANAUX, estMoyenPaiement, type EspaceId } from "@/lib/domaine";
+import { CANAUX, emplacementParDefaut, estEmplacement, estMoyenPaiement, type Emplacement, type EspaceId } from "@/lib/domaine";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
 import { appliquerMouvement, planifierAjustementShopify } from "./stock";
 import { consommerFifo, coutImpute, libererConsommations } from "./lots";
@@ -29,6 +29,8 @@ export type SaisieVente = {
   moyenPaiement?: string | null;
   lieuDepart?: string | null;
   lieuArrivee?: string | null;
+  /** Parfumerie Mobile : stock puisé au dépôt ou dans le camion (défaut selon le canal). */
+  sourceStock?: Emplacement | null;
   livraison?: { etat: string; date?: string | null; creneau?: string | null; ville?: string | null } | null;
 };
 
@@ -148,6 +150,10 @@ export async function enregistrerVente(
       const zone = s.zoneId ? await tx.zone.findFirst({ where: { id: s.zoneId, activiteId: espace, active: true } }) : null;
       if (s.zoneId && !zone) throw new ErreurMetier("Zone inconnue ou désactivée.", { zone: "Zone inconnue." });
 
+      const canal = options.depuisShopify ? "SHOPIFY" : Object.hasOwn(CANAUX, s.canal) && s.canal !== "SHOPIFY" ? s.canal : "TERRAIN";
+      // Seule la Parfumerie Mobile a un camion ; une commande du site sort du dépôt.
+      const sourceStock: Emplacement =
+        espace !== "pm" || options.depuisShopify ? "DEPOT" : estEmplacement(s.sourceStock) ? s.sourceStock : emplacementParDefaut(canal);
       const numero = await prochainNumero(tx, s.dateVente, espace);
       const vente = await tx.vente.create({
         data: {
@@ -159,7 +165,8 @@ export async function enregistrerVente(
           dateVente: s.dateVente,
           vendeurId,
           auteurId: auteur.id,
-          canal: options.depuisShopify ? "SHOPIFY" : Object.hasOwn(CANAUX, s.canal) && s.canal !== "SHOPIFY" ? s.canal : "TERRAIN",
+          canal,
+          sourceStock,
           zoneId: zone?.id ?? null,
           zoneLibelle: zone?.libelle ?? null,
           zoneProvenance: zone ? s.zoneProvenance : "NON_RENSEIGNEE",
@@ -195,9 +202,11 @@ export async function enregistrerVente(
           motif: `Vente ${numero}`,
           cleUnique: `vente:${l.id}:sortie`,
           politique,
+          emplacement: sourceStock,
         });
-        // Shopify a déjà décompté sa propre commande : aucun ajustement à lui renvoyer.
-        if (!options.depuisShopify && (await planifierAjustementShopify(tx, { formatId: l.formatId, delta: -l.quantite, cle: `vente:${l.id}`, venteId: vente.id })))
+        // Shopify a déjà décompté sa propre commande : aucun ajustement à lui
+        // renvoyer. Shopify suit le dépôt : une vente du camion ne le touche pas.
+        if (!options.depuisShopify && sourceStock === "DEPOT" && (await planifierAjustementShopify(tx, { formatId: l.formatId, delta: -l.quantite, cle: `vente:${l.id}`, venteId: vente.id })))
           aSynchroniser = true;
       }
       if (aSynchroniser) await tx.vente.update({ where: { id: vente.id }, data: { stockSync: "A_SYNCHRONISER" } });
@@ -225,7 +234,7 @@ export async function enregistrerVente(
           entite: "Vente",
           entiteId: vente.id,
           resume: `Vente ${numero} enregistrée (${lignes.length} ligne(s))`,
-          details: { montantCents: r.montantCents, canal: vente.canal, zone: vente.zoneLibelle, provenance: vente.zoneProvenance },
+          details: { montantCents: r.montantCents, canal: vente.canal, sourceStock, zone: vente.zoneLibelle, provenance: vente.zoneProvenance },
         },
         tx,
       );
@@ -301,8 +310,9 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
           motif: `Correction ${v.numero} : ${c.motif}`,
           cleUnique: `correction:${correction.id}:${l.id}`,
           politique,
+          emplacement: estEmplacement(v.sourceStock) ? v.sourceStock : "DEPOT",
         });
-        if (await planifierAjustementShopify(tx, { formatId: l.formatId, delta: ecart, cle: `correction:${correction.id}:${l.id}`, venteId }))
+        if (v.sourceStock !== "CAMION" && await planifierAjustementShopify(tx, { formatId: l.formatId, delta: ecart, cle: `correction:${correction.id}:${l.id}`, venteId }))
           stockModifie = true;
         // Les unités rendues retournent aux lots ; les unités en plus y sont puisées.
         if (ecart > 0) await libererConsommations(tx, { ligneVenteId: l.id }, ecart);
@@ -377,8 +387,10 @@ export async function annulerVente(
           venteId,
           motif: `Annulation ${v.numero} : ${p.motif}`,
           cleUnique: `annulation:${l.id}`,
+          // L'article revient là d'où il est sorti.
+          emplacement: estEmplacement(v.sourceStock) ? v.sourceStock : "DEPOT",
         });
-        if (await planifierAjustementShopify(tx, { formatId: l.formatId, delta: l.quantite, cle: `annulation:${l.id}`, venteId })) sync = true;
+        if (v.sourceStock !== "CAMION" && await planifierAjustementShopify(tx, { formatId: l.formatId, delta: l.quantite, cle: `annulation:${l.id}`, venteId })) sync = true;
         await libererConsommations(tx, { ligneVenteId: l.id });
       }
     }

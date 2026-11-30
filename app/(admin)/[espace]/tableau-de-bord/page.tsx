@@ -9,6 +9,8 @@ import { dateCourte, dateLongue, resoudrePeriode } from "@/lib/dates";
 import { agregerVentes } from "@/lib/calcul/vente";
 import { meilleuresJournees, meilleuresVentes } from "@/lib/calcul/classement";
 import { filtreVentes, ventesDetaillees } from "@/lib/requetes/pm";
+import { etatCamion } from "@/lib/requetes/camion";
+import { AlerteCamion } from "@/components/camion/alerte-camion";
 import { serieChiffreAffaires } from "@/lib/calcul/serie-ventes";
 import { lireReglages } from "@/lib/reglages";
 import { EntetePage, Section } from "@/components/entete-page";
@@ -35,8 +37,12 @@ export default async function TableauPM({
   await exigerEspaceAdmin(espace);
   const sp = await searchParams;
   const periode = resoudrePeriode(sp);
-  const ventes = await ventesDetaillees(filtreVentes(periode));
-  const reglages = await lireReglages();
+  const [ventes, reglages, nbRefsActives, camion] = await Promise.all([
+    ventesDetaillees(filtreVentes(periode)),
+    lireReglages(),
+    prisma.reference.count({ where: { activiteId: "pm", etat: "ACTIF" } }),
+    etatCamion("pm"),
+  ]);
   const ag = agregerVentes(ventes);
   const eligibles = ventes.filter((v) => v.statut !== "ANNULEE");
   const lignes = eligibles.flatMap((v) => v.lignes.map((l) => ({ ...l, venteStatut: v.statut, dateVente: v.dateVente })));
@@ -72,7 +78,6 @@ export default async function TableauPM({
   }
   const extrait = ventes.slice(0, 8);
   const plafond = top[0] ? (tri === "ca" ? top[0].caCents : top[0].unites) : 1;
-  const nbRefsActives = await prisma.reference.count({ where: { activiteId: "pm", etat: "ACTIF" } });
 
   return (
     <div className="space-y-8">
@@ -86,6 +91,7 @@ export default async function TableauPM({
         }
       />
       <BarreFiltres periode />
+      <AlerteCamion alertes={camion.alertes} />
 
       <div className="crm-kpi-grid">
         <Indicateur titre="Chiffre d'affaires suivi" vedette valeur={euros(ag.caCents)} detail={`${ag.nbVentes} vente(s) · ${nombre(unites)} unité(s)`} definition="Somme des montants des ventes non annulées de la période, corrections comprises." lien={journal()} />

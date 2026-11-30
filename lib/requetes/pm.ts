@@ -78,7 +78,7 @@ export async function donneesFormulaireVente() {
         id: r.id,
         code: r.code,
         libelle: r.libelle,
-        formats: r.formats.map((f) => ({ id: f.id, libelle: f.libelle, sku: f.sku, prixVenteCents: f.prixVenteCents, quantite: f.quantite })),
+        formats: r.formats.map((f) => ({ id: f.id, libelle: f.libelle, sku: f.sku, prixVenteCents: f.prixVenteCents, quantite: f.quantite, quantiteCamion: f.quantiteCamion })),
       })),
     zones: zones.map((z) => ({ id: z.id, libelle: z.libelle, ville: z.ville, lat: z.lat, lng: z.lng, rayonKm: z.rayonKm })),
     vendeurs,

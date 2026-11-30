@@ -1,6 +1,7 @@
-import Link from "next/link";
+import { LienRapide } from "@/components/lien-rapide";
 import { ChevronRightIcon } from "lucide-react";
 import { euros } from "@/lib/argent";
+import { BarresStock } from "@/components/barres-stock";
 import { notes } from "@/lib/calcul/olfactif";
 
 export type FicheCatalogue = {
@@ -29,15 +30,19 @@ export function CarteFiche({ espace, f, recherche }: { espace: string; f: FicheC
   ] as const;
   const q = recherche?.toLowerCase();
   return (
-    <Link href={`/${espace}/catalogue/${f.id}`} className="crm-fiche" data-archive={f.etat === "ARCHIVE" || undefined}>
+    <LienRapide href={`/${espace}/catalogue/${f.id}`} className="crm-fiche" data-archive={f.etat === "ARCHIVE" || undefined}>
       <div className="crm-fiche-tete">
         <div className="min-w-0">
           <p className="crm-fiche-marque">{f.marque ?? f.code}</p>
           <h3>{f.libelle}</h3>
         </div>
-        <span className="crm-fiche-stock" data-niveau={rupture ? "rupture" : faible ? "faible" : "ok"}>
-          {rupture ? "Rupture" : `${stock} en stock`}
-        </span>
+        {f.formats.length > 1 ? (
+          <BarresStock formats={f.formats} />
+        ) : (
+          <span className="crm-fiche-stock" data-niveau={rupture ? "rupture" : faible ? "faible" : "ok"}>
+            {rupture ? "Rupture" : `${stock} en stock`}
+          </span>
+        )}
       </div>
       {etages.some(([, n]) => n.length) ? (
         <dl className="crm-fiche-notes">
@@ -72,6 +77,6 @@ export function CarteFiche({ espace, f, recherche }: { espace: string; f: FicheC
           <ChevronRightIcon aria-hidden="true" />
         </span>
       </div>
-    </Link>
+    </LienRapide>
   );
 }

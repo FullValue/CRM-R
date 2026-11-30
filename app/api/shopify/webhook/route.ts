@@ -54,7 +54,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true });
       }
       const disponible = Number(p.available);
-      const delta = disponible - f.quantite;
+      // Shopify suit le dépôt : le stock chargé dans le camion n'est pas en vente sur le site.
+      const delta = disponible - (f.quantite - f.quantiteCamion);
       if (Number.isInteger(disponible) && delta !== 0) {
         await prisma.$transaction(async (tx) => {
           await appliquerMouvement(tx, { formatId: f.id, quantite: delta, type: "SHOPIFY", origine: "SHOPIFY", motif: `Alignement sur Shopify (${disponible})`, cleUnique: `webhook:${webhookId}`, politique: "AUTORISER" });

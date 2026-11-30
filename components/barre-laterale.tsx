@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { LienRapide } from "@/components/lien-rapide";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRightIcon, BarChart3Icon, BookOpenIcon, BoxesIcon, CalculatorIcon, CalendarClockIcon, ChevronDownIcon,
   CoinsIcon, FileClockIcon, FileUpIcon, LayoutDashboardIcon, LogOutIcon, MapIcon, MenuIcon,
   PaletteIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, ReceiptIcon, RefreshCwIcon,
-  Settings2Icon, ShoppingBagIcon, TruckIcon, UsersIcon, WalletIcon, PackageIcon, FlaskConicalIcon, WrenchIcon, type LucideIcon,
-} from "lucide-react";
+  Settings2Icon, ShoppingBagIcon, TruckIcon, UsersIcon, WalletIcon, PackageIcon, FlaskConicalIcon, WrenchIcon, type LucideIcon, CarFrontIcon } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -76,6 +76,7 @@ const MENUS: Record<EspaceId, Groupe[]> = {
     { titre: "Produits", liens: [
       { titre: "Catalogue", href: "/pm/catalogue", icone: BookOpenIcon },
       { titre: "Stock et mouvements", href: "/pm/stock", icone: BoxesIcon },
+      { titre: "Camion et dépôt", href: "/pm/camion", icone: CarFrontIcon },
       { titre: "Commandes et lots", href: "/pm/lots", icone: PackageIcon },
       { titre: "Testeurs", href: "/pm/testeurs", icone: FlaskConicalIcon },
     ] },
@@ -198,10 +199,10 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
 
   function lienNavigation(lien: Lien, fermer?: () => void) {
     return (
-      <Link key={lien.href} href={lien.href} className="crm-nav-link" aria-label={lien.titre} title={lien.titre} onClick={fermer} aria-current={routeActive === lien.href ? "page" : undefined}>
+      <LienRapide key={lien.href} href={lien.href} className="crm-nav-link" aria-label={lien.titre} title={lien.titre} onClick={fermer} aria-current={routeActive === lien.href ? "page" : undefined}>
         <lien.icone aria-hidden="true" />
         <span>{lien.titre}</span>
-      </Link>
+      </LienRapide>
     );
   }
 
@@ -258,9 +259,9 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
 
             <nav className="crm-workspaces" aria-label="Changer d’espace">
               {espaces.map((e) => (
-                <Link key={e} href={ACCUEILS[e]} data-palette={palettes[e]} className="crm-workspace-link" aria-current={espace === e ? "true" : undefined}>
+                <LienRapide key={e} href={ACCUEILS[e]} data-palette={palettes[e]} className="crm-workspace-link" aria-current={espace === e ? "true" : undefined}>
                   <i aria-hidden="true" /> {ESPACES[e].nom}
-                </Link>
+                </LienRapide>
               ))}
             </nav>
             <div className="crm-mobile-spaces">
@@ -338,10 +339,10 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
         >
           <span className="crm-tabbar-repere" aria-hidden="true" data-visible={indexActif >= 0 || undefined} />
           {onglets.map((o) => (
-            <Link key={o.href} href={o.href} aria-label={o.titre} data-principal={o.principal || undefined} aria-current={routeActive === o.href ? "page" : undefined}>
+            <LienRapide key={o.href} href={o.href} aria-label={o.titre} data-principal={o.principal || undefined} aria-current={routeActive === o.href ? "page" : undefined}>
               <span className="crm-tabbar-icone"><o.icone aria-hidden="true" /></span>
               <span>{o.titre}</span>
-            </Link>
+            </LienRapide>
           ))}
           <button type="button" onClick={() => setMenuMobile(true)} aria-expanded={menuMobile} aria-label="Menu">
             <span className="crm-tabbar-icone"><MenuIcon aria-hidden="true" /></span>

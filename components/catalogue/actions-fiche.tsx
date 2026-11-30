@@ -155,7 +155,8 @@ export function ModifierFormat({ espace, format }: { espace: string; format: { i
   );
 }
 
-export function MouvementStock({ espace, format }: { espace: string; format: { id: string; libelle: string; quantite: number } }) {
+export function MouvementStock({ espace, format }: { espace: string; format: { id: string; libelle: string; quantite: number; quantiteCamion?: number } }) {
+  const camion = espace === "pm" ? (format.quantiteCamion ?? 0) : null;
   return (
     <DialogueFormulaire
       declencheur={
@@ -164,7 +165,11 @@ export function MouvementStock({ espace, format }: { espace: string; format: { i
         </Button>
       }
       titre={`Mouvement de stock · ${format.libelle}`}
-      description={`Stock actuel : ${format.quantite}. Chaque mouvement est tracé avec son auteur et son motif.`}
+      description={
+        camion === null
+          ? `Stock actuel : ${format.quantite}. Chaque mouvement est tracé avec son auteur et son motif.`
+          : `Dépôt : ${format.quantite - camion} · camion : ${camion}. Chaque mouvement est tracé avec son auteur et son motif. Pour charger le camion depuis le dépôt, utilisez « Camion et dépôt ».`
+      }
       action={(fd) => mouvementStockManuel(espace, format.id, fd)}
     >
       <ChampSelect
@@ -177,6 +182,9 @@ export function MouvementStock({ espace, format }: { espace: string; format: { i
           { valeur: "INVENTAIRE", libelle: "Inventaire (stock compté)" },
         ]}
       />
+      {camion !== null && (
+        <ChampSelect nom="emplacement" libelle="Emplacement" defaut="DEPOT" options={[{ valeur: "DEPOT", libelle: "Dépôt (point de stockage)" }, { valeur: "CAMION", libelle: "Camion" }]} />
+      )}
       <ChampTexte nom="quantite" libelle="Quantité" inputMode="numeric" required aide="Ajustement : valeur signée (ex. −2). Inventaire : quantité comptée, le CRM calcule l'écart." />
       <ChampTexte nom="motif" libelle="Motif" required placeholder="Réception fournisseur, casse, inventaire…" />
     </DialogueFormulaire>

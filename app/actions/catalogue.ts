@@ -161,6 +161,9 @@ export async function mouvementStockManuel(espace: string, formatId: string, fd:
     const mode = champ(fd, "mode");
     const valeur = Number(champ(fd, "quantite"));
     const motif = champ(fd, "motif");
+    // Parfumerie Mobile : le mouvement touche le dépôt ou le camion.
+    const emplacement = espace === "pm" && champ(fd, "emplacement") === "CAMION" ? "CAMION" : "DEPOT";
+    const stockLieu = emplacement === "CAMION" ? f.quantiteCamion : f.quantite - f.quantiteCamion;
     if (!Number.isInteger(valeur)) throw new ErreurMetier("Quantité entière attendue.", { quantite: "Entier attendu." });
     if (motif.length < 3) throw new ErreurMetier("Le motif est obligatoire.", { motif: "Motif obligatoire." });
     let delta: number;
@@ -171,7 +174,7 @@ export async function mouvementStockManuel(espace: string, formatId: string, fd:
       type = "ENTREE";
     } else if (mode === "INVENTAIRE") {
       if (valeur < 0) throw new ErreurMetier("Le stock compté ne peut pas être négatif.", { quantite: "Positif ou nul." });
-      delta = valeur - f.quantite; // mouvement différentiel tracé
+      delta = valeur - stockLieu; // mouvement différentiel tracé
       type = "AJUSTEMENT";
       if (delta === 0) return { ok: true, message: "Stock déjà conforme au comptage : aucun mouvement." };
     } else {
@@ -181,11 +184,12 @@ export async function mouvementStockManuel(espace: string, formatId: string, fd:
     }
     const politique = (await lireReglages())["stock.politique"] === "AUTORISER" ? "AUTORISER" : "BLOQUER";
     await prisma.$transaction(async (tx) => {
-      const m = await appliquerMouvement(tx, { formatId, quantite: delta, type, origine: "CRM", auteur: u, motif, politique: mode === "INVENTAIRE" ? "AUTORISER" : politique });
-      await planifierAjustementShopify(tx, { formatId, delta, cle: `mouvement:${m.id}` });
-      await journaliser({ activiteId: espace, auteur: u, action: "stock.mouvement", entite: "Format", entiteId: formatId, resume: `${type === "ENTREE" ? "Entrée" : "Ajustement"} de ${delta > 0 ? "+" : ""}${delta} sur ${f.sku}`, motif }, tx);
+      const m = await appliquerMouvement(tx, { formatId, quantite: delta, type, origine: "CRM", auteur: u, motif, politique: mode === "INVENTAIRE" ? "AUTORISER" : politique, emplacement });
+      if (emplacement === "DEPOT") await planifierAjustementShopify(tx, { formatId, delta, cle: `mouvement:${m.id}` });
+      await journaliser({ activiteId: espace, auteur: u, action: "stock.mouvement", entite: "Format", entiteId: formatId, resume: `${type === "ENTREE" ? "Entrée" : "Ajustement"} de ${delta > 0 ? "+" : ""}${delta} sur ${f.sku}${espace === "pm" ? (emplacement === "CAMION" ? " (camion)" : " (dépôt)") : ""}`, motif }, tx);
     });
     revalidatePath(`/${espace}/stock`);
+    revalidatePath(`/${espace}/camion`);
     revalidatePath(`/${espace}/catalogue/${f.referenceId}`);
     return { ok: true, message: `Mouvement enregistré (${delta > 0 ? "+" : ""}${delta}).` };
   });

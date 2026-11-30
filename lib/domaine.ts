@@ -63,7 +63,19 @@ export const TYPES_MOUVEMENT = {
   SHOPIFY: "Shopify",
   TESTEUR: "Testeur",
   TRANSFERT: "Transfert",
+  CHARGEMENT: "Dépôt ↔ camion",
 } as const;
+
+/** Emplacements de stock de la Parfumerie Mobile. */
+export const EMPLACEMENTS = { CAMION: "Camion", DEPOT: "Dépôt" } as const;
+export type Emplacement = keyof typeof EMPLACEMENTS;
+export function estEmplacement(v: unknown): v is Emplacement {
+  return v === "CAMION" || v === "DEPOT";
+}
+/** Origine du stock par défaut : le site puise au dépôt, la vente en direct au camion. */
+export function emplacementParDefaut(canal: string): Emplacement {
+  return canal === "BOUTIQUE" || canal === "SHOPIFY" ? "DEPOT" : "CAMION";
+}
 
 export const LIENS_SHOPIFY = {
   NON_LIE: "Non lié",

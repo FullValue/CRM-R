@@ -19,6 +19,7 @@ export default async function PageStock({ params, searchParams }: { params: Prom
   const { espace } = await params;
   await exigerEspaceAdmin(espace);
   const sp = await searchParams;
+  const pm = espace === "pm";
   const q = (sp.q ?? "").toLowerCase();
 
   const formats = await prisma.format.findMany({
@@ -31,13 +32,12 @@ export default async function PageStock({ params, searchParams }: { params: Prom
       (!q || f.sku.toLowerCase().includes(q) || f.reference.libelle.toLowerCase().includes(q)) &&
       (sp.dispo === "rupture" ? f.quantite <= 0 : sp.dispo === "faible" ? f.quantite > 0 && f.quantite <= 5 : true),
   );
-  const mouvements = await prisma.mouvementStock.findMany({
+  const [mouvements, aSynchroniser] = await Promise.all([prisma.mouvementStock.findMany({
     where: { format: { activiteId: espace }, ...(sp.type && sp.type !== "tous" ? { type: sp.type } : {}) },
     include: { format: { include: { reference: true } } },
     orderBy: { createdAt: "desc" },
     take: 40,
-  });
-  const aSynchroniser = await prisma.operationSync.count({ where: { format: { activiteId: espace }, statut: { not: "OK" } } });
+  }), prisma.operationSync.count({ where: { format: { activiteId: espace }, statut: { not: "OK" } } })]);
   const unites = formats.reduce((a, f) => a + f.quantite, 0);
   const valeur = formats.reduce((a, f) => a + Math.max(0, f.quantite) * f.prixVenteCents, 0);
 
@@ -62,7 +62,9 @@ export default async function PageStock({ params, searchParams }: { params: Prom
                 <TableHead>Référence</TableHead>
                 <TableHead>Format</TableHead>
                 <TableHead>SKU</TableHead>
-                <TableHead className="text-right">Disponible</TableHead>
+                {pm && <TableHead className="text-right">Dépôt</TableHead>}
+                {pm && <TableHead className="text-right">Camion</TableHead>}
+                <TableHead className="text-right">{pm ? "Total" : "Disponible"}</TableHead>
                 <TableHead>Dernière mise à jour</TableHead>
                 <TableHead>Source</TableHead>
                 <TableHead className="w-12" />
@@ -78,13 +80,19 @@ export default async function PageStock({ params, searchParams }: { params: Prom
                   </TableCell>
                   <TableCell>{f.libelle}</TableCell>
                   <TableCell className="font-mono text-xs">{f.sku}</TableCell>
+                  {pm && <TableCell className="text-right tabular-nums">{f.quantite - f.quantiteCamion}</TableCell>}
+                  {pm && (
+                    <TableCell className="text-right tabular-nums">
+                      {f.quantiteCamion <= f.seuilCamion && f.quantite - f.quantiteCamion > 0 ? <Badge variant="outline" className="border-amber-400 text-amber-700" title="Bientôt en rupture dans le camion">{f.quantiteCamion}</Badge> : f.quantiteCamion}
+                    </TableCell>
+                  )}
                   <TableCell className="text-right tabular-nums">
                     {f.quantite <= 0 ? <Badge variant="destructive">{f.quantite}</Badge> : f.quantite <= 5 ? <Badge variant="outline">{f.quantite}</Badge> : f.quantite}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">{horodatage(f.stockMajLe)}</TableCell>
                   <TableCell className="text-sm">{f.lienStatut === "LIE" ? "Shopify (emplacement validé)" : "CRM local"}</TableCell>
                   <TableCell>
-                    <MouvementStock espace={espace} format={{ id: f.id, libelle: `${f.reference.libelle} ${f.libelle}`, quantite: f.quantite }} />
+                    <MouvementStock espace={espace} format={{ id: f.id, libelle: `${f.reference.libelle} ${f.libelle}`, quantite: f.quantite, quantiteCamion: f.quantiteCamion }} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -126,7 +134,10 @@ export default async function PageStock({ params, searchParams }: { params: Prom
                   <TableCell className="text-sm">
                     {m.format.reference.libelle} · {m.format.libelle}
                   </TableCell>
-                  <TableCell className="text-sm">{TYPES_MOUVEMENT[m.type as keyof typeof TYPES_MOUVEMENT] ?? m.type}</TableCell>
+                  <TableCell className="text-sm">
+                    {TYPES_MOUVEMENT[m.type as keyof typeof TYPES_MOUVEMENT] ?? m.type}
+                    {pm && m.emplacement && m.type !== "CHARGEMENT" && <span className="text-muted-foreground"> · {m.emplacement === "CAMION" ? "camion" : "dépôt"}</span>}
+                  </TableCell>
                   <TableCell className={`text-right tabular-nums ${m.quantite < 0 ? "text-destructive" : "text-emerald-700"}`}>{m.quantite > 0 ? `+${m.quantite}` : m.quantite}</TableCell>
                   <TableCell className="text-right tabular-nums">{m.stockApres}</TableCell>
                   <TableCell className="text-sm">{m.auteurNom}</TableCell>

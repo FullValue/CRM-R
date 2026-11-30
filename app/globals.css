@@ -1763,3 +1763,81 @@ html[data-mode="livraison"] .crm-logo { color: #0b0b0c; }
   .crm-intercalaire-page { padding: 14px; }
   .crm-intercalaire-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
 }
+
+/* ═════════════════════ Stock par format (barres) ═════════════════════ */
+.crm-barres-stock { display: inline-flex; flex: 0 0 auto; align-items: end; gap: 10px; padding: 6px 10px 5px; border-radius: 14px; background: var(--crm-fill); }
+.crm-barres-stock > span { display: grid; justify-items: center; gap: 3px; min-width: 22px; }
+.crm-barres-stock b { font: 700 .82rem/1 var(--crm-display); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.crm-barres-stock i { display: block; width: 6px; height: 30px; border-radius: 3px; background: color-mix(in srgb, currentColor 10%, transparent); position: relative; overflow: hidden; }
+.crm-barres-stock i::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--h, 0) * 100%); border-radius: inherit; background: #34c759; transition: height .5s var(--crm-ease); }
+.crm-barres-stock [data-niveau="faible"] i::after { background: #ff9f0a; }
+.crm-barres-stock [data-niveau="rupture"] b { color: #ff3b30; }
+.crm-barres-stock small { color: var(--muted-foreground); font: 500 .6rem/1 var(--crm-mono, ui-monospace, monospace); letter-spacing: .02em; }
+
+/* ═════════════════════ Camion et dépôt ═════════════════════ */
+.crm-camion { display: grid; gap: 12px; padding-bottom: 8px; }
+.crm-camion-outils { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.crm-camion-liste { display: grid; gap: 8px; }
+.crm-camion-liste > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 12px 14px; border-radius: 18px; background: var(--crm-carte, #fff); box-shadow: var(--crm-ombre); border-left: 3px solid transparent; transition: border-color .2s, box-shadow .2s; }
+.crm-camion-liste > li[data-niveau="bas"] { border-left-color: #ff9f0a; }
+.crm-camion-liste > li[data-niveau="vide"] { border-left-color: #ff3b30; }
+.crm-camion-liste > li[data-modifie] { box-shadow: var(--crm-ombre), 0 0 0 2px color-mix(in srgb, var(--crm-accent) 45%, transparent); }
+.crm-camion-article { display: grid; min-width: 0; gap: 2px; }
+.crm-camion-article strong { overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.crm-camion-article small { color: var(--muted-foreground); font-size: .78rem; }
+.crm-camion-alerte { display: inline-flex; align-items: center; gap: 4px; justify-self: start; margin-top: 2px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, #ff9f0a 16%, transparent); color: #b25e00; font-size: .7rem; font-weight: 650; }
+.crm-camion-alerte svg { width: 12px; height: 12px; }
+[data-niveau="vide"] .crm-camion-alerte { background: color-mix(in srgb, #ff3b30 14%, transparent); color: #c4281f; }
+.crm-camion-stocks { display: flex; gap: 14px; }
+.crm-camion-stocks > div { display: grid; justify-items: center; gap: 2px; min-width: 52px; }
+.crm-camion-stocks dt { color: var(--muted-foreground); font: 500 .62rem/1.2 var(--crm-mono, ui-monospace, monospace); letter-spacing: .06em; text-transform: uppercase; }
+.crm-camion-stocks dd { font: 700 1.05rem/1.2 var(--crm-display); font-variant-numeric: tabular-nums; }
+.crm-camion-stocks dd s { color: var(--muted-foreground); font-size: .75rem; font-weight: 500; }
+.crm-camion-stocks [data-niveau="bas"] dd { color: #c26a00; }
+.crm-camion-stocks [data-niveau="vide"] dd { color: #ff3b30; }
+.crm-camion-seuil { width: 44px; height: 28px; border-radius: 8px; background: var(--crm-fill); font: 600 .9rem/1 var(--crm-display); text-align: center; font-variant-numeric: tabular-nums; }
+.crm-camion-seuil:focus-visible { outline: 2px solid var(--crm-accent); outline-offset: 1px; }
+.crm-camion-pas { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; background: var(--crm-fill); }
+.crm-camion-pas button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--crm-carte, #fff); box-shadow: 0 1px 2px rgb(0 0 0 / 8%); transition: transform .15s var(--crm-ease), opacity .2s; }
+.crm-camion-pas button:active { transform: scale(.9); }
+.crm-camion-pas button:disabled { opacity: .35; }
+.crm-camion-pas button svg { width: 16px; height: 16px; }
+.crm-camion-pas output { min-width: 34px; font: 700 .95rem/1 var(--crm-display); text-align: center; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.crm-camion-pas output[data-sens="charge"] { color: var(--crm-accent); }
+.crm-camion-pas output[data-sens="rend"] { color: #c26a00; }
+.crm-camion-barre { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-radius: 20px; background: var(--crm-noir, #121214); color: #fff; box-shadow: 0 12px 32px rgb(0 0 0 / 22%); animation: crm-monte .35s var(--crm-ease) both; }
+.crm-camion-barre p { display: flex; flex: 1; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; font-weight: 600; }
+.crm-camion-barre p span { display: inline-flex; align-items: center; gap: 6px; }
+.crm-camion-barre p svg { width: 15px; height: 15px; opacity: .7; }
+.crm-camion-barre [data-variant="ghost"] { color: #fff; }
+@media (max-width: 640px) {
+  .crm-camion-liste > li { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; }
+  .crm-camion-stocks { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
+  .crm-camion-pas { grid-column: 2; grid-row: 1; }
+  .crm-camion-barre { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+
+/* Alerte « à recharger dans le camion » (tableau de bord, tournée). */
+.crm-alerte-camion { display: grid; gap: 12px; padding: 14px 16px; border-radius: var(--crm-rayon, 20px); background: color-mix(in srgb, #ff9f0a 9%, var(--crm-carte, #fff)); border: 1px solid color-mix(in srgb, #ff9f0a 35%, transparent); }
+.crm-alerte-camion header { display: flex; align-items: center; gap: 12px; }
+.crm-alerte-camion header > span { display: grid; flex: 0 0 auto; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: #ff9f0a; color: #fff; }
+.crm-alerte-camion header > span svg { width: 18px; height: 18px; }
+.crm-alerte-camion header > div { flex: 1; min-width: 0; }
+.crm-alerte-camion h2 { font: 650 .98rem/1.25 var(--crm-display); }
+.crm-alerte-camion p { color: var(--muted-foreground); font-size: .8rem; }
+.crm-alerte-camion-lien { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; min-height: 34px; padding: 0 14px; border-radius: 999px; background: var(--crm-noir, #121214); color: #fff; font-size: .82rem; font-weight: 650; }
+.crm-alerte-camion-lien svg { width: 14px; height: 14px; }
+.crm-alerte-camion ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; }
+.crm-alerte-camion li { display: grid; gap: 1px; padding: 8px 10px; border-radius: 12px; background: var(--crm-carte, #fff); }
+.crm-alerte-camion li strong { overflow: hidden; font-size: .84rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.crm-alerte-camion li small { color: var(--muted-foreground); font-size: .72rem; }
+.crm-alerte-camion li span { font-size: .74rem; color: var(--muted-foreground); }
+.crm-alerte-camion li b { color: #c26a00; font-variant-numeric: tabular-nums; }
+.crm-alerte-camion li[data-niveau="vide"] b { color: #ff3b30; }
+.crm-alerte-camion-plus { place-content: center; text-align: center; font-size: .8rem; font-weight: 600; }
+html[data-mode="livraison"] .crm-alerte-camion { background: color-mix(in srgb, #ff9f0a 14%, #1c1c1e); }
+html[data-mode="livraison"] .crm-alerte-camion li, html[data-mode="livraison"] .crm-camion-liste > li { background: #1c1c1e; }
+@media (max-width: 640px) {
+  .crm-alerte-camion header { flex-wrap: wrap; }
+  .crm-alerte-camion ul { grid-template-columns: 1fr 1fr; }
+}
