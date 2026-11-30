@@ -25,6 +25,7 @@ import { creerDepense, annulerDepense } from "../lib/services/depenses";
 import type { UtilisateurCourant } from "../lib/auth/acces";
 import { enrichirDemo } from "./demo";
 import { enrichirLots } from "./demo-lots";
+import { completerFiches } from "./fiches-produits";
 
 import { prisma } from "../lib/db";
 
@@ -204,7 +205,7 @@ export async function remplirDemo({ production = false }: { production?: boolean
   // Références réelles du fichier fournisseur ; stocks et coûts fictifs.
   const formatsPM: { id: string; prix: number }[] = [];
   for (const [i, p] of chargerVanora().entries()) {
-    const ref = await prisma.reference.create({ data: { activiteId: "pm", code: p.code, libelle: p.libelle, famille: p.marque, description: p.description } });
+    const ref = await prisma.reference.create({ data: { activiteId: "pm", code: p.code, libelle: p.libelle, marque: p.marque, famille: p.famille, notesTete: p.notesTete, notesCoeur: p.notesCoeur, notesFond: p.notesFond, accords: p.accords, description: p.description } });
     // Prix de touche : par format pour la plupart ; PM-009 au niveau référence ; PM-010 et PM-011 sans coût (« coût à compléter »).
     if (p.code === "PM-009") await prisma.prixTouche.create({ data: { referenceId: ref.id, coutCents: Math.round(p.formats[0].prixVenteCents * 0.4), dateEffet: D0, auteurNom: "Initialisation" } });
     for (const fv of p.formats) {
@@ -336,6 +337,7 @@ export async function remplirDemo({ production = false }: { production?: boolean
   console.log(`Seed terminé : ${ventes.length} ventes Parfumerie Mobile.`);
   await enrichirDemo();
   await enrichirLots();
+  await completerFiches();
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

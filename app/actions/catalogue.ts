@@ -8,6 +8,7 @@ import { saisieVersCents } from "@/lib/argent";
 import { appliquerMouvement, planifierAjustementShopify } from "@/lib/services/stock";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
 import { lireReglages } from "@/lib/reglages";
+import { familleOlfactive, notes } from "@/lib/calcul/olfactif";
 
 function normaliser(s: string) {
   return s
@@ -37,6 +38,7 @@ export async function creerReference(espace: string, fd: FormData): Promise<Resu
     const code = champ(fd, "code").toUpperCase();
     const libelle = champ(fd, "libelle");
     const famille = champ(fd, "famille") || null;
+    const marque = champ(fd, "marque") || null;
     const confirmer = fd.get("confirmerSimilaire") === "on";
     const f = lireFormat(fd);
     const champs: Record<string, string> = { ...f.champs };
@@ -56,7 +58,7 @@ export async function creerReference(espace: string, fd: FormData): Promise<Resu
       throw new ErreurMetier(`Le code de format ${f.sku} est déjà utilisé.`, { sku: "SKU déjà utilisé." });
 
     const ref = await prisma.$transaction(async (tx) => {
-      const r = await tx.reference.create({ data: { activiteId: espace, code, libelle, famille } });
+      const r = await tx.reference.create({ data: { activiteId: espace, code, libelle, famille, marque } });
       await tx.format.create({ data: { activiteId: espace, referenceId: r.id, sku: f.sku, libelle: f.libelle, prixVenteCents: f.prixVenteCents, contenanceMl: f.contenanceMl } });
       await journaliser({ activiteId: espace, auteur: u, action: "reference.creation", entite: "Reference", entiteId: r.id, resume: `Référence ${code} · ${libelle} créée` }, tx);
       return r;
@@ -73,10 +75,18 @@ export async function modifierReference(espace: string, id: string, fd: FormData
     if (!ref) throw new ErreurMetier("Référence introuvable dans cet espace.");
     const libelle = champ(fd, "libelle");
     if (libelle.length < 2) throw new ErreurMetier("Libellé obligatoire.", { libelle: "Obligatoire." });
-    const data = { libelle, famille: champ(fd, "famille") || null, description: champ(fd, "description") || null };
+    const liste = (nom: string) => notes(champ(fd, nom)).join(", ") || null;
+    const pyramide = { notesTete: liste("notesTete"), notesCoeur: liste("notesCoeur"), notesFond: liste("notesFond"), accords: liste("accords") };
+    const data = {
+      libelle,
+      marque: champ(fd, "marque") || null,
+      famille: champ(fd, "famille") || familleOlfactive({ tete: pyramide.notesTete, coeur: pyramide.notesCoeur, fond: pyramide.notesFond, accords: pyramide.accords }),
+      ...pyramide,
+      description: champ(fd, "description") || null,
+    };
     await prisma.reference.update({ where: { id }, data });
     await journaliser({ activiteId: espace, auteur: u, action: "reference.modification", entite: "Reference", entiteId: id, resume: `Référence ${ref.code} modifiée`, details: { avant: { libelle: ref.libelle, famille: ref.famille }, apres: data } });
-    revalidatePath(`/${espace}/catalogue`);
+    revalidatePath(`/${espace}/catalogue`, "layout");
     return { ok: true, message: "Référence mise à jour." };
   });
 }

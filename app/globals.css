@@ -1452,3 +1452,67 @@ html, body { overflow-x: clip; }
 .crm-amortissement header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .crm-amortissement h3 { font-weight: 600; line-height: 1.25; }
 .crm-amortissement header p { font-size: 0.75rem; color: var(--muted-foreground); }
+
+/* Catalogue en fiches produits */
+.crm-fiches { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+.crm-fiche { position: relative; display: grid; grid-template-rows: auto 1fr auto; gap: 12px; min-width: 0; padding: 16px; border-radius: 20px; background: var(--card); box-shadow: 0 0 0 1px var(--border); color: var(--foreground); transition: box-shadow .25s var(--crm-ease, ease), transform .25s var(--crm-ease, ease); }
+.crm-fiche:hover { box-shadow: 0 0 0 1px var(--crm-accent), 0 10px 28px -18px var(--crm-ink, #000); transform: translateY(-1px); }
+.crm-fiche:focus-visible { outline: 3px solid color-mix(in oklab, var(--crm-accent) 45%, transparent); outline-offset: 2px; }
+.crm-fiche[data-archive] { opacity: .6; }
+.crm-fiche-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.crm-fiche-marque { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--crm-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-fiche h3 { font: 650 1.08rem/1.2 var(--crm-display, inherit); letter-spacing: -.015em; overflow-wrap: anywhere; }
+.crm-fiche-stock { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 600; background: var(--crm-wash, var(--muted)); color: var(--crm-ink, var(--foreground)); font-variant-numeric: tabular-nums; }
+.crm-fiche-stock[data-niveau="faible"] { background: #fff3d6; color: #7a4b00; }
+.crm-fiche-stock[data-niveau="rupture"] { background: #fde4e2; color: #9b1c12; }
+.crm-fiche-notes { display: grid; gap: 6px; align-content: start; }
+.crm-fiche-notes > div { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.crm-fiche-notes dt { font-size: .7rem; color: var(--muted-foreground); }
+.crm-fiche-notes dd { display: flex; flex-wrap: wrap; gap: 4px; }
+.crm-fiche-notes dd span { padding: 1px 7px; border-radius: 999px; font-size: .75rem; background: var(--crm-fill, var(--muted)); }
+.crm-fiche-notes dd span[data-trouve] { background: var(--crm-bright, #fde68a); color: var(--crm-ink, inherit); font-weight: 600; }
+.crm-fiche-notes .crm-fiche-plus { background: transparent; color: var(--muted-foreground); }
+.crm-fiche-vide { font-size: .8rem; color: var(--muted-foreground); font-style: italic; }
+.crm-fiche-pied { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.crm-fiche-formats { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.crm-fiche-formats span { font-size: .75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.crm-fiche-formats span + span::before { content: "·"; margin-right: 4px; }
+.crm-fiche-formats b { color: var(--foreground); font-weight: 600; }
+.crm-fiche-formats span[data-rupture] { text-decoration: line-through; }
+.crm-fiche-meta { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: .75rem; color: var(--muted-foreground); }
+.crm-fiche-meta em { font-style: normal; color: var(--foreground); }
+.crm-fiche-meta svg { width: 14px; height: 14px; color: var(--crm-accent); }
+.crm-index-groupes { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.crm-index-groupes a { flex-shrink: 0; padding: 5px 11px; border-radius: 999px; font-size: .8rem; background: var(--card); box-shadow: 0 0 0 1px var(--border); white-space: nowrap; }
+.crm-index-groupes a:hover { box-shadow: 0 0 0 1px var(--crm-accent); }
+.crm-index-groupes a span, .crm-groupe-titre span { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.crm-groupe-titre { font: 650 1.15rem/1.2 var(--crm-display, inherit); letter-spacing: -.02em; }
+
+/* Fiche produit */
+.crm-fiche-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.crm-fiche-nav-voisins { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: .8rem; }
+.crm-fiche-nav-voisins a { display: inline-flex; align-items: center; gap: 2px; max-width: 170px; padding: 4px 8px; border-radius: 999px; color: var(--muted-foreground); }
+.crm-fiche-nav-voisins a:hover { background: var(--crm-fill, var(--muted)); color: var(--foreground); }
+.crm-fiche-nav-voisins a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-fiche-nav-voisins a svg { width: 16px; height: 16px; flex-shrink: 0; }
+.crm-fiche-nav-voisins small { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.crm-fiche-haut { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
+.crm-fiche-chiffres { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.crm-pyramide { gap: 14px; padding: 20px; }
+.crm-pyramide ol { display: grid; gap: 10px; }
+.crm-pyramide li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px; border-radius: 14px; background: var(--crm-wash, var(--muted)); }
+.crm-pyramide li[data-etage="1"] { background: color-mix(in oklab, var(--crm-wash, var(--muted)) 70%, var(--crm-bright, #ddd)); }
+.crm-pyramide li[data-etage="2"] { background: color-mix(in oklab, var(--crm-wash, var(--muted)) 40%, var(--crm-bright, #ccc)); }
+.crm-pyramide li[data-etage="accords"] { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+.crm-pyramide li div { display: grid; }
+.crm-pyramide li strong { font-size: .85rem; color: var(--crm-ink, var(--foreground)); }
+.crm-pyramide li small { font-size: .72rem; color: var(--muted-foreground); }
+.crm-pyramide li p { display: flex; flex-wrap: wrap; gap: 5px; }
+.crm-pyramide li p span { padding: 3px 10px; border-radius: 999px; font-size: .82rem; background: var(--card); box-shadow: 0 0 0 1px color-mix(in oklab, var(--crm-accent) 20%, transparent); }
+.crm-fiche-description { font-size: .9rem; line-height: 1.55; color: var(--muted-foreground); white-space: pre-line; max-width: 70ch; }
+@media (max-width: 1120px) { .crm-fiche-haut { grid-template-columns: minmax(0, 1fr); } .crm-fiche-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .crm-pyramide { padding: 16px; }
+  .crm-pyramide li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .crm-fiche-nav-voisins a { max-width: 110px; }
+}

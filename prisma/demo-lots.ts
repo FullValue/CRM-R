@@ -95,8 +95,8 @@ export async function enrichirLots() {
   const ventesPm = await venduParFormat("pm");
   const parMarque = new Map<string, typeof formatsPm>();
   for (const f of formatsPm) {
-    if (f.reference.famille === "Maison Maya" || f.reference.famille === "Atelier Amari") continue;
-    const m = f.reference.famille ?? "Divers";
+    const m = f.reference.marque ?? f.reference.famille ?? "Divers";
+    if (m === "Maison Maya" || m === "Atelier Amari") continue;
     parMarque.set(m, [...(parMarque.get(m) ?? []), f]);
   }
   for (const [marque, formats] of parMarque) {

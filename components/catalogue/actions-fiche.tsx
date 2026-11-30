@@ -28,20 +28,35 @@ import {
   mouvementStockManuel,
 } from "@/app/actions/catalogue";
 
-export function ModifierReference({ espace, reference }: { espace: string; reference: { id: string; libelle: string; famille: string | null; description: string | null } }) {
+export function ModifierReference({
+  espace,
+  reference,
+}: {
+  espace: string;
+  reference: { id: string; libelle: string; marque: string | null; famille: string | null; notesTete: string | null; notesCoeur: string | null; notesFond: string | null; accords: string | null; description: string | null };
+}) {
   return (
     <DialogueFormulaire
+      large
       declencheur={
         <Button variant="outline">
-          <PencilIcon /> Modifier
+          <PencilIcon /> Modifier la fiche
         </Button>
       }
-      titre="Modifier la référence"
+      titre="Modifier la fiche produit"
+      description="Séparez les notes par des virgules. Laissez la famille vide pour la déduire des notes."
       action={(fd) => modifierReference(espace, reference.id, fd)}
     >
-      <ChampTexte nom="libelle" libelle="Libellé" defaultValue={reference.libelle} required />
-      <ChampTexte nom="famille" libelle="Famille" defaultValue={reference.famille ?? ""} />
-      <ChampZoneTexte nom="description" libelle="Description" defaultValue={reference.description ?? ""} rows={3} />
+      <ChampTexte nom="libelle" libelle="Nom" defaultValue={reference.libelle} required />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <ChampTexte nom="marque" libelle="Marque" defaultValue={reference.marque ?? ""} placeholder="Ex. Xerjoff" />
+        <ChampTexte nom="famille" libelle="Famille olfactive" defaultValue={reference.famille ?? ""} placeholder="Boisé, floral… (auto si vide)" />
+      </div>
+      <ChampTexte nom="notesTete" libelle="Notes de tête" defaultValue={reference.notesTete ?? ""} placeholder="Bergamote, Poivre rose" />
+      <ChampTexte nom="notesCoeur" libelle="Notes de cœur" defaultValue={reference.notesCoeur ?? ""} placeholder="Rose, Jasmin" />
+      <ChampTexte nom="notesFond" libelle="Notes de fond" defaultValue={reference.notesFond ?? ""} placeholder="Ambre, Oud, Musc" />
+      <ChampTexte nom="accords" libelle="Accords (facultatif)" defaultValue={reference.accords ?? ""} />
+      <ChampZoneTexte nom="description" libelle="Description" defaultValue={reference.description ?? ""} rows={4} />
     </DialogueFormulaire>
   );
 }

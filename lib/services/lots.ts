@@ -181,7 +181,10 @@ export async function transfererVersPm(
     const marque = source.activiteId === "maya" ? "Maison Maya" : "Atelier Amari";
 
     let ref = await tx.reference.findUnique({ where: { activiteId_code: { activiteId: "pm", code: source.reference.code } } });
-    ref ??= await tx.reference.create({ data: { activiteId: "pm", code: source.reference.code, libelle: source.reference.libelle, famille: marque, description: source.reference.description } });
+    const s0 = source.reference;
+    ref ??= await tx.reference.create({
+      data: { activiteId: "pm", code: s0.code, libelle: s0.libelle, marque, famille: s0.famille, notesTete: s0.notesTete, notesCoeur: s0.notesCoeur, notesFond: s0.notesFond, accords: s0.accords, description: s0.description },
+    });
     let cible = await tx.format.findFirst({ where: { activiteId: "pm", referenceId: ref.id, libelle: source.libelle } });
     cible ??= await tx.format.create({ data: { activiteId: "pm", referenceId: ref.id, sku: source.sku, libelle: source.libelle, contenanceMl: source.contenanceMl, prixVenteCents: source.prixVenteCents, quantite: 0 } });
 

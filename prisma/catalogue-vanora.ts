@@ -4,14 +4,26 @@
  *
  * Chaque ligne donne une référence (code PM-001, PM-002… dans l'ordre du
  * fichier) et un format par contenance trouvée dans la colonne « prix »
- * (« 100 ml : 189 € | 50 ml : 120 € »). La marque sert de famille, les notes
- * olfactives complètent la description. Le fichier ne contient ni stock ni
+ * (« 100 ml : 189 € | 50 ml : 120 € »). Les notes de tête, de cœur et de fond
+ * forment la pyramide olfactive ; la famille olfactive en est déduite. Le fichier ne contient ni stock ni
  * coût : ils sont fictifs et générés par l'appelant.
  */
 import { readFileSync } from "node:fs";
+import { familleOlfactive, notes as decouper_notes } from "../lib/calcul/olfactif";
 
 export type FormatVanora = { libelle: string; contenanceMl: number; prixVenteCents: number; suffixe: string };
-export type ParfumVanora = { code: string; libelle: string; marque: string; description: string; formats: FormatVanora[] };
+export type ParfumVanora = {
+  code: string;
+  libelle: string;
+  marque: string;
+  famille: string | null;
+  notesTete: string | null;
+  notesCoeur: string | null;
+  notesFond: string | null;
+  accords: string | null;
+  description: string | null;
+  formats: FormatVanora[];
+};
 
 const FICHIER = new URL("./donnees/vanora-parfums.csv", import.meta.url);
 
@@ -75,18 +87,17 @@ export function chargerVanora(): ParfumVanora[] {
     if (!libelle || fmts.length === 0) continue;
     const brute = nettoyer(c[col("marque")]);
     const marque = MARQUES[brute.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "")] ?? brute;
-    const notes = [
-      ["Tête", c[col("notes de tête")]],
-      ["Cœur", c[col("notes de cœur")]],
-      ["Fond", c[col("notes de fond")]],
-      ["Accords", c[col("accords")]],
-    ]
-      .map(([titre, v]) => [titre, nettoyer(v)])
-      .filter(([, v]) => v)
-      .map(([titre, v]) => `${titre} : ${v}`)
-      .join(" · ");
-    const description = [marque, notes, nettoyer(c[col("description")])].filter(Boolean).join("\n");
-    parfums.push({ code: `PM-${String(parfums.length + 1).padStart(3, "0")}`, libelle, marque, description, formats: fmts });
+    const liste = (nom: string) => decouper_notes(nettoyer(c[col(nom)])).join(", ") || null;
+    const pyramide = { notesTete: liste("notes de tête"), notesCoeur: liste("notes de cœur"), notesFond: liste("notes de fond"), accords: liste("accords") };
+    parfums.push({
+      code: `PM-${String(parfums.length + 1).padStart(3, "0")}`,
+      libelle,
+      marque,
+      famille: familleOlfactive({ tete: pyramide.notesTete, coeur: pyramide.notesCoeur, fond: pyramide.notesFond, accords: pyramide.accords }),
+      ...pyramide,
+      description: nettoyer(c[col("description")]) || null,
+      formats: fmts,
+    });
   }
   return parfums;
 }

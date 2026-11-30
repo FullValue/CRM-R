@@ -13,6 +13,7 @@
 import { prisma } from "../lib/db";
 import { remplirDemo } from "./seed";
 import { enrichirLots } from "./demo-lots";
+import { completerFiches } from "./fiches-produits";
 
 const REPERE = "demo.prod";
 
@@ -21,6 +22,7 @@ async function principal() {
     // Démonstration de base déjà là : seuls les compléments ajoutés depuis
     // (lots, testeurs, amortissements) s'installent, une seule fois chacun.
     await enrichirLots();
+    await completerFiches();
     return;
   }
   const references = await prisma.reference.count({ where: { activiteId: "pm" } });

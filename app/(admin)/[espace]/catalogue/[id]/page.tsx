@@ -1,10 +1,14 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ChevronLeftIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { euros, pourcent } from "@/lib/argent";
-import { dateCourte, horodatage } from "@/lib/dates";
+import { ajouterJours, aujourdhui, dateCourte, horodatage } from "@/lib/dates";
+import { notes } from "@/lib/calcul/olfactif";
+import { Jauge } from "@/components/jauge";
+import { Indicateur } from "@/components/indicateur";
 import { LIENS_SHOPIFY, TYPES_MOUVEMENT } from "@/lib/domaine";
 import { valeurAuJour } from "@/lib/calcul/valeurAuJour";
 import { coutsFormatsMaya } from "@/lib/requetes/maya";
@@ -16,6 +20,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
+export async function generateMetadata({ params }: { params: Promise<{ espace: string; id: string }> }): Promise<Metadata> {
+  const { espace, id } = await params;
+  const ref = await prisma.reference.findFirst({ where: { id, activiteId: espace }, select: { libelle: true, marque: true } });
+  return { title: ref ? `${ref.libelle}${ref.marque ? ` · ${ref.marque}` : ""}` : "Fiche produit" };
+}
+
 export default async function FicheReference({ params }: { params: Promise<{ espace: string; id: string }> }) {
   const { espace, id } = await params;
   await exigerEspaceAdmin(espace);
@@ -26,10 +36,41 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
   });
   if (!ref) notFound();
   const formatIds = ref.formats.map((f) => f.id);
-  const [mouvements, nbVentes] = await Promise.all([
+  const depuis = ajouterJours(aujourdhui(), -90);
+  const [mouvements, nbVentes, ventes90, lignesLot, testeurs, voisins] = await Promise.all([
     prisma.mouvementStock.findMany({ where: { formatId: { in: formatIds } }, orderBy: { createdAt: "desc" }, take: 25, include: { format: true } }),
     prisma.ligneVente.count({ where: { referenceId: ref.id } }),
+    prisma.ligneVente.findMany({
+      where: { referenceId: ref.id, vente: { statut: "CONFIRMEE", dateVente: { gte: depuis } } },
+      select: { quantite: true, prixUnitaireCents: true, coutUnitaireCents: true },
+    }),
+    prisma.ligneLot.findMany({
+      where: { formatId: { in: formatIds }, lot: { statut: "ACTIF" } },
+      include: { lot: true, format: true },
+      orderBy: [{ lot: { dateLot: "desc" } }],
+      take: 20,
+    }),
+    prisma.testeur.findMany({ where: { referenceId: ref.id }, include: { format: true }, orderBy: { dateMiseEnPlace: "desc" } }),
+    prisma.reference.findMany({ where: { activiteId: espace, etat: ref.etat }, select: { id: true, libelle: true }, orderBy: { libelle: "asc" } }),
   ]);
+  const rang = voisins.findIndex((v) => v.id === ref.id);
+  const precedent = rang > 0 ? voisins[rang - 1] : null;
+  const suivant = rang >= 0 && rang < voisins.length - 1 ? voisins[rang + 1] : null;
+  const vendus = ventes90.reduce((a, l) => a + l.quantite, 0);
+  const ca90 = ventes90.reduce((a, l) => a + l.quantite * l.prixUnitaireCents, 0);
+  const marge90 = ventes90.reduce((a, l) => a + (l.coutUnitaireCents === null ? 0 : l.quantite * (l.prixUnitaireCents - l.coutUnitaireCents)), 0);
+  const stockTotal = ref.formats.reduce((a, f) => a + Math.max(0, f.quantite), 0);
+  const prix = ref.formats.filter((f) => f.etat === "ACTIF").map((f) => f.prixVenteCents);
+  // Lot en cours d'écoulement par format : le plus ancien qui a encore des unités.
+  const enCours = new Map<string, string>();
+  for (const l of [...lignesLot].sort((a, b) => a.lot.dateLot.localeCompare(b.lot.dateLot))) if (l.restant > 0 && !enCours.has(l.formatId)) enCours.set(l.formatId, l.id);
+  const pyramide = [
+    { titre: "Notes de tête", sous: "Les premières minutes", liste: notes(ref.notesTete) },
+    { titre: "Notes de cœur", sous: "Quelques heures", liste: notes(ref.notesCoeur) },
+    { titre: "Notes de fond", sous: "Le sillage", liste: notes(ref.notesFond) },
+  ];
+  const accords = notes(ref.accords);
+  const aDesNotes = pyramide.some((e) => e.liste.length) || accords.length > 0;
   const coutsMaya = espace === "maya" ? await coutsFormatsMaya([ref.id]) : [];
   const maintenant = new Date();
   const coutCourant = (formatId: string) => {
@@ -43,18 +84,30 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
   return (
     <div className="space-y-8">
       <div className="space-y-3">
-        <Button variant="ghost" size="sm" asChild className="-ml-2">
-          <Link href={`/${espace}/catalogue`}>
-            <ChevronLeftIcon /> Catalogue
-          </Link>
-        </Button>
+        <nav className="crm-fiche-nav" aria-label="Navigation entre les fiches">
+          <Button variant="ghost" size="sm" asChild className="-ml-2">
+            <Link href={`/${espace}/catalogue`}>
+              <ChevronLeftIcon /> Catalogue
+            </Link>
+          </Button>
+          <span className="crm-fiche-nav-voisins">
+            {precedent ? (
+              <Link href={`/${espace}/catalogue/${precedent.id}`} aria-label={`Fiche précédente : ${precedent.libelle}`}><ChevronLeftIcon /><span>{precedent.libelle}</span></Link>
+            ) : <span />}
+            <small>{rang + 1} / {voisins.length}</small>
+            {suivant ? (
+              <Link href={`/${espace}/catalogue/${suivant.id}`} aria-label={`Fiche suivante : ${suivant.libelle}`}><span>{suivant.libelle}</span><ChevronRightIcon /></Link>
+            ) : <span />}
+          </span>
+        </nav>
         <EntetePage
           titre={ref.libelle}
           description={
             <span className="flex flex-wrap items-center gap-2">
-              <span>{ref.code}</span>
-              {ref.famille && <span>· {ref.famille}</span>}
-              {ref.etat === "ARCHIVE" ? <Badge variant="outline">Archivée</Badge> : <Badge variant="secondary">Active</Badge>}
+              {ref.marque && <strong className="text-foreground">{ref.marque}</strong>}
+              {ref.famille && <Badge variant="secondary">{ref.famille}</Badge>}
+              <span className="font-mono text-xs">{ref.code}</span>
+              {ref.etat === "ARCHIVE" ? <Badge variant="outline">Archivée</Badge> : null}
             </span>
           }
           actions={
@@ -64,7 +117,39 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
             </>
           }
         />
-        {ref.description && <p className="text-sm text-muted-foreground max-w-3xl whitespace-pre-line">{ref.description}</p>}
+      </div>
+
+      <div className="crm-fiche-haut">
+        <Card className="crm-pyramide">
+          <h2 className="crm-section-title">Pyramide olfactive</h2>
+          {aDesNotes ? (
+            <ol>
+              {pyramide.map((e, i) =>
+                e.liste.length ? (
+                  <li key={e.titre} data-etage={i}>
+                    <div><strong>{e.titre}</strong><small>{e.sous}</small></div>
+                    <p>{e.liste.map((n) => <span key={n}>{n}</span>)}</p>
+                  </li>
+                ) : null,
+              )}
+              {accords.length > 0 && (
+                <li data-etage="accords">
+                  <div><strong>Accords</strong><small>Le caractère</small></div>
+                  <p>{accords.map((n) => <span key={n}>{n}</span>)}</p>
+                </li>
+              )}
+            </ol>
+          ) : (
+            <p className="text-sm text-muted-foreground">Aucune note renseignée. Utilisez « Modifier la fiche » pour saisir les notes de tête, de cœur et de fond.</p>
+          )}
+          {ref.description && <p className="crm-fiche-description">{ref.description}</p>}
+        </Card>
+        <div className="crm-fiche-chiffres">
+          <Indicateur titre="En stock" vedette valeur={stockTotal} detail={ref.formats.filter((f) => f.etat === "ACTIF").map((f) => `${f.libelle} : ${f.quantite}`).join(" · ") || "Aucun format"} />
+          <Indicateur titre="Prix" valeur={prix.length ? (Math.min(...prix) === Math.max(...prix) ? euros(prix[0]) : `${euros(Math.min(...prix))} – ${euros(Math.max(...prix))}`) : null} detail={`${ref.formats.length} format(s)`} />
+          <Indicateur titre="Vendus sur 90 jours" valeur={vendus} detail={vendus ? `${euros(ca90)} de CA · marge ${euros(marge90)}` : "Aucune vente récente"} />
+          <Indicateur titre="Testeurs en place" valeur={testeurs.filter((t) => t.statut === "ACTIF").length} detail={testeurs.length ? `${testeurs.length} au total` : "Aucun testeur"} lien={`/${espace}/testeurs`} />
+        </div>
       </div>
 
       {ref.etat === "ARCHIVE" && (
@@ -133,6 +218,64 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
           </Table>
         </Card>
       </Section>
+
+      <Section titre="Stock par lot" description="Les ventes puisent dans le lot le plus ancien encore disponible." actions={<Button variant="outline" size="sm" asChild><Link href={`/${espace}/lots`}>Tous les lots</Link></Button>}>
+        <Card className="p-0 overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Lot</TableHead>
+                <TableHead>Format</TableHead>
+                <TableHead className="min-w-40">Écoulement</TableHead>
+                <TableHead className="text-right">Restant</TableHead>
+                <TableHead className="text-right">Coût unitaire</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {lignesLot.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-muted-foreground">Aucun lot pour ce produit : son stock est antérieur au suivi par lot.</TableCell>
+                </TableRow>
+              )}
+              {lignesLot.map((l) => (
+                <TableRow key={l.id}>
+                  <TableCell>
+                    <span className="font-medium tabular-nums">{l.lot.numero}</span>
+                    <div className="text-xs text-muted-foreground">{dateCourte(l.lot.dateLot)}{l.lot.fournisseur ? ` · ${l.lot.fournisseur}` : ""}</div>
+                  </TableCell>
+                  <TableCell>
+                    {l.format.libelle}
+                    {enCours.get(l.formatId) === l.id && <Badge variant="secondary" className="ml-2">En cours</Badge>}
+                  </TableCell>
+                  <TableCell><Jauge couvertCents={l.quantite - l.restant} totalCents={l.quantite} libelle={`Écoulement du lot ${l.lot.numero}`} compacte /></TableCell>
+                  <TableCell className="text-right tabular-nums">{l.restant} / {l.quantite}</TableCell>
+                  <TableCell className="text-right tabular-nums">{euros(l.coutUnitaireCents)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      </Section>
+
+      {testeurs.length > 0 && (
+        <Section titre="Testeurs" actions={<Button variant="outline" size="sm" asChild><Link href={`/${espace}/testeurs`}>Gérer les testeurs</Link></Button>}>
+          <Card className="p-0 overflow-hidden">
+            <Table>
+              <TableBody>
+                {testeurs.map((t) => (
+                  <TableRow key={t.id}>
+                    <TableCell>
+                      {t.format.libelle} · {t.emplacement ?? "emplacement non précisé"}
+                      <div className="text-xs text-muted-foreground">Depuis le {dateCourte(t.dateMiseEnPlace)}{t.statut === "RETIRE" ? ` · retiré le ${dateCourte(t.dateRetrait)}` : ""}</div>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{euros(t.coutCents)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+        </Section>
+      )}
 
       {espace === "maya" && (
         <Section titre="Coût de revient" description="Moteur repris de Maya OS : liquide × (1 + taux de perte) + conditionnement + façonnage amorti sur le lot de référence. Marge sur prix public ramené en HT (TVA 20 %).">

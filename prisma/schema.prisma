@@ -134,7 +134,13 @@ model Reference {
   activiteId   String
   code         String
   libelle      String
-  famille      String?
+  famille      String? // famille olfactive (boisé, floral…) ou de produit
+  marque       String?
+  // Pyramide olfactive : notes séparées par des virgules.
+  notesTete    String?
+  notesCoeur   String?
+  notesFond    String?
+  accords      String?
   description  String?
   etat         String        @default("ACTIF") // "ACTIF" | "ARCHIVE"
   createdAt    DateTime      @default(now())

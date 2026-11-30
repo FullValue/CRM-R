@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { affecterFifo, coutMoyen, coutsUnitaires } from "../calcul/lots";
 import { couvrir } from "../calcul/amortissements";
+import { familleOlfactive, notes } from "../calcul/olfactif";
 
 describe("Lots", () => {
   it("répartit les frais du lot au prorata de la valeur des lignes", () => {
@@ -78,5 +79,21 @@ describe("Couverture par la marge", () => {
     expect(r.amortissements.get("A1")!.couvertCents).toBe(0);
     expect(r.margeLibreCents).toBe(1000);
     expect(r.margeIgnoreeLignes).toBe(1);
+  });
+});
+
+
+describe("Pyramide olfactive", () => {
+  it("découpe les notes sans doublon ni vide", () => {
+    expect(notes(" Rose de Damas, Oud ,, rose de damas ; Ambre")).toEqual(["Rose de Damas", "Oud", "Ambre"]);
+    expect(notes(null)).toEqual([]);
+  });
+
+  it("donne la famille dominante, le fond pesant un peu plus", () => {
+    expect(familleOlfactive({ tete: "Poivre rose, Romarin, Pomme", coeur: "Rose de Damas, Rose bulgare", fond: "Ambre, Ciste, Patchouli, Oud" })).toBe("Oriental");
+    expect(familleOlfactive({ tete: "Citron, Clémentine, Bergamote d'Italie, Menthe", coeur: "Rhubarbe, Fleur d'oranger", fond: "Bois ambrés, Encens, Vétiver de Haïti" })).toBe("Hespéridé");
+    expect(familleOlfactive({ tete: "Bergamote", coeur: "Rose", fond: "Santal, Cèdre, Vétiver" })).toBe("Boisé");
+    expect(familleOlfactive({ tete: "Bergamote, Citron, Mandarine" })).toBe("Hespéridé");
+    expect(familleOlfactive({})).toBeNull();
   });
 });

@@ -23,9 +23,12 @@ export function NouvelleReference({ espace, prefixe }: { espace: string; prefixe
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <ChampTexte nom="code" libelle="Code de référence" placeholder={`${prefixe}-015`} required autoFocus />
+        <ChampTexte nom="marque" libelle="Marque (facultatif)" placeholder="Ex. Xerjoff" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <ChampTexte nom="libelle" libelle="Nom" required />
         <ChampTexte nom="famille" libelle="Famille (facultatif)" placeholder="Boisé, floral…" />
       </div>
-      <ChampTexte nom="libelle" libelle="Libellé" required />
       <ChampCase nom="confirmerSimilaire" libelle="Créer quand même si un libellé proche existe" />
       <FieldSeparator>Premier format</FieldSeparator>
       <div className="grid gap-4 sm:grid-cols-2">
