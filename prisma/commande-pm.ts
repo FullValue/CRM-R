@@ -1,0 +1,150 @@
+/**
+ * Commande de la Parfumerie Mobile du 02/12/2026 (liste fournie par la
+ * direction) : fiches, formats, prix de revente, lots d'achat au prix pièce
+ * et testeurs. Appliquée UNE seule fois (repère « commande-pm.2026-12-02 ») ;
+ * ensuite tout se modifie dans l'admin.
+ *
+ * Règles de lecture de la liste :
+ * - « xN » = nombre de pièces ; « 100€ pièce » = prix d'achat unitaire ;
+ *   « revente » = prix de vente. « 40pcs » (Blackout) = 40 € la pièce.
+ * - « dont 1 testeur » : une des pièces devient testeur (sortie du stock, coût
+ *   amorti par les ventes). Un testeur acheté à part (Coya, 50 €) ou offert
+ *   (Saimeti, 0 €) entre dans son propre lot, au bon coût, avant la commande.
+ * - Phenom : 405 € au total pour 4 pièces à 100 € → 5 € de frais sur le lot.
+ * - Une fiche existante (même marque et même nom) est réutilisée, pas doublée.
+ *
+ * Usage : npx tsx prisma/commande-pm.ts [--forcer]
+ */
+import { pathToFileURL } from "node:url";
+import { prisma } from "../lib/db";
+import { creerLot, mettreEnPlaceTesteur } from "../lib/services/lots";
+
+const REPERE = "commande-pm.2026-12-02";
+const DATE = "2026-12-02";
+
+type Article = {
+  marque: string | null;
+  libelle: string;
+  /** Formats de la fiche : contenance (ml) ou variante (« Jasmin »). */
+  formats: { libelle: string; ml: number | null; quantite: number }[];
+  achatCents: number;
+  reventeCents: number;
+  /** Pièces de la commande mises en testeur (même coût que la commande). */
+  testeursInclus?: number;
+  /** Testeur acheté à part ou offert, à ce coût. */
+  testeurAPart?: { coutCents: number; note: string };
+  fraisCents?: number;
+  famille?: string;
+};
+
+const FLACON = (quantite: number) => [{ libelle: "Flacon", ml: null, quantite }];
+
+export const COMMANDE_PM: Article[] = [
+  { marque: "Laboya", libelle: "Coya", formats: FLACON(4), achatCents: 10000, reventeCents: 15000, testeurAPart: { coutCents: 5000, note: "Testeur acheté à part (50 €)" } },
+  { marque: "Nishane", libelle: "Ani", formats: FLACON(1), achatCents: 13000, reventeCents: 18000 },
+  { marque: "Nishane", libelle: "Hundred Silent Ways", formats: FLACON(1), achatCents: 13000, reventeCents: 18000 },
+  { marque: "Nota", libelle: "Sugar", formats: FLACON(2), achatCents: 8500, reventeCents: 15000 },
+  { marque: "Nota", libelle: "Loca", formats: FLACON(2), achatCents: 8500, reventeCents: 15000 },
+  { marque: "Byron", libelle: "Mula Mula Bleu", formats: [{ libelle: "15 ml", ml: 15, quantite: 2 }], achatCents: 2500, reventeCents: 5000 },
+  { marque: "Byron", libelle: "Mula Mula Rouge", formats: [{ libelle: "15 ml", ml: 15, quantite: 3 }], achatCents: 2500, reventeCents: 5000 },
+  { marque: "Byron", libelle: "Daiquiri", formats: [{ libelle: "15 ml", ml: 15, quantite: 2 }], achatCents: 2500, reventeCents: 5000 },
+  { marque: "Byron", libelle: "Pirate 2.0", formats: [{ libelle: "15 ml", ml: 15, quantite: 1 }], achatCents: 2500, reventeCents: 5000 },
+  { marque: "Phenom", libelle: "Crème de Santal", formats: FLACON(4), achatCents: 10000, reventeCents: 16000, testeursInclus: 1, fraisCents: 500 },
+  { marque: "Saimeti", libelle: "Fading Sun", formats: FLACON(10), achatCents: 5700, reventeCents: 14000, testeurAPart: { coutCents: 0, note: "Testeur offert" } },
+  {
+    marque: null,
+    libelle: "Cire d'abeille",
+    famille: "Cire parfumée",
+    formats: [
+      { libelle: "Jasmin", ml: null, quantite: 30 },
+      { libelle: "Fleur d'oranger", ml: null, quantite: 26 },
+      { libelle: "Rose", ml: null, quantite: 6 },
+    ],
+    achatCents: 350,
+    reventeCents: 1500,
+  },
+  { marque: "Arabian Oud", libelle: "Kashmir Musk", formats: [{ libelle: "50 ml", ml: 50, quantite: 1 }], achatCents: 3500, reventeCents: 7000 },
+  { marque: "Arabian Oud", libelle: "Only White", formats: FLACON(1), achatCents: 3500, reventeCents: 7000 },
+  { marque: "Blackout", libelle: "Ruby Crush", formats: FLACON(2), achatCents: 4000, reventeCents: 8000, testeursInclus: 1 },
+  { marque: "Blackout", libelle: "Peach Vibes", formats: FLACON(2), achatCents: 4000, reventeCents: 8000, testeursInclus: 1 },
+  { marque: "Blackout", libelle: "Absolut Delight", formats: FLACON(2), achatCents: 4000, reventeCents: 8000, testeursInclus: 1 },
+];
+
+function cle(s: string | null | undefined) {
+  return (s ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function suffixe(f: { libelle: string; ml: number | null }) {
+  return f.ml ? String(f.ml) : cle(f.libelle).replace(/ /g, "").slice(0, 3).toUpperCase() || "FL";
+}
+
+/** Fiches, formats, lots et testeurs de la commande. Renvoie le nombre de fiches traitées (0 si déjà fait). */
+export async function importerCommandePm({ forcer = false } = {}) {
+  if (!forcer && (await prisma.reglage.findUnique({ where: { cle: REPERE } }))) return 0;
+  if (!(await prisma.activite.findUnique({ where: { id: "pm" } }))) return 0;
+  const admin = await prisma.utilisateur.findFirst({ where: { role: "ADMIN", actif: true }, orderBy: [{ gestionnaire: "desc" }, { createdAt: "asc" }] });
+  if (!admin) return 0;
+  const auteur = { id: admin.id, nom: admin.nom };
+
+  const existantes = await prisma.reference.findMany({ where: { activiteId: "pm" }, include: { formats: true } });
+  let numero = Math.max(0, ...existantes.map((r) => Number(/^PM-(\d+)$/.exec(r.code)?.[1] ?? 0)));
+
+  for (const a of COMMANDE_PM) {
+    let ref = existantes.find((r) => cle(r.libelle) === cle(a.libelle) && (cle(r.marque) === cle(a.marque) || !r.marque || !a.marque));
+    if (!ref) {
+      const code = `PM-${String(++numero).padStart(3, "0")}`;
+      ref = await prisma.reference.create({ data: { activiteId: "pm", code, libelle: a.libelle, marque: a.marque, famille: a.famille ?? null }, include: { formats: true } });
+    } else if (ref.etat !== "ACTIF") {
+      await prisma.reference.update({ where: { id: ref.id }, data: { etat: "ACTIF" } });
+    }
+    const formats: { id: string; quantite: number }[] = [];
+    for (const f of a.formats) {
+      const existant =
+        ref.formats.find((x) => (f.ml ? x.contenanceMl === f.ml : cle(x.libelle) === cle(f.libelle))) ??
+        (a.formats.length === 1 && ref.formats.length === 1 ? ref.formats[0] : undefined);
+      const format = existant
+        ? await prisma.format.update({ where: { id: existant.id }, data: { prixVenteCents: a.reventeCents, etat: "ACTIF" } })
+        : await prisma.format.create({
+            data: { activiteId: "pm", referenceId: ref.id, sku: `${ref.code}-${suffixe(f)}`, libelle: f.libelle, contenanceMl: f.ml, prixVenteCents: a.reventeCents, quantite: 0 },
+          });
+      formats.push({ id: format.id, quantite: f.quantite });
+    }
+    const nom = [a.marque, a.libelle].filter(Boolean).join(" ");
+    const noteCommande = `Commande du 02/12/2026 · ${nom}${a.testeursInclus ? ` (dont ${a.testeursInclus} testeur)` : ""}`;
+    // Reprise après une interruption : un article déjà réceptionné n'est pas refait.
+    if (await prisma.lot.findFirst({ where: { activiteId: "pm", note: noteCommande, statut: "ACTIF" } })) continue;
+
+    // Testeur acheté à part ou offert : son propre lot, puis mise en place.
+    if (a.testeurAPart && !(await prisma.lot.findFirst({ where: { activiteId: "pm", note: `${a.testeurAPart.note} · ${nom}`, statut: "ACTIF" } }))) {
+      await creerLot("pm", { type: "ACHAT", dateLot: DATE, fournisseur: a.marque, fraisCents: 0, note: `${a.testeurAPart.note} · ${nom}`, lignes: [{ formatId: formats[0].id, quantite: 1, coutAchatCents: a.testeurAPart.coutCents }] }, auteur);
+      await mettreEnPlaceTesteur("pm", { formatId: formats[0].id, date: DATE, emplacement: null, note: a.testeurAPart.note }, auteur);
+    }
+    await creerLot(
+      "pm",
+      {
+        type: "ACHAT",
+        dateLot: DATE,
+        fournisseur: a.marque,
+        fraisCents: a.fraisCents ?? 0,
+        note: noteCommande,
+        lignes: formats.map((f) => ({ formatId: f.id, quantite: f.quantite, coutAchatCents: a.achatCents })),
+      },
+      auteur,
+    );
+    for (let i = 0; i < (a.testeursInclus ?? 0); i++) {
+      await mettreEnPlaceTesteur("pm", { formatId: formats[0].id, date: DATE, emplacement: null, note: "Pièce de la commande mise en testeur" }, auteur);
+    }
+  }
+  await prisma.reglage.upsert({ where: { cle: REPERE }, create: { cle: REPERE, valeur: new Date().toISOString() }, update: { valeur: new Date().toISOString() } });
+  console.log(`Commande Parfumerie Mobile du 02/12/2026 importée : ${COMMANDE_PM.length} fiche(s).`);
+  return COMMANDE_PM.length;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  importerCommandePm({ forcer: process.argv.includes("--forcer") })
+    .catch((e) => {
+      console.error(e);
+      process.exit(1);
+    })
+    .finally(() => prisma.$disconnect());
+}
