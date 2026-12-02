@@ -171,9 +171,39 @@ export async function fusionnerByron() {
   await prisma.reglage.create({ data: { cle: repere, valeur: new Date().toISOString() } });
 }
 
+/**
+ * Rattachements complémentaires (marque comparée sans tenir compte de la
+ * casse ni des espaces) : Daiquiri → Daïquiri, Pirate 2.0 → Pirates 2.0.
+ * Le format de la commande passe sur la fiche existante ; s'il y existe déjà
+ * dans la même contenance, ses lots et son stock y sont reportés.
+ */
+export async function rattacherByron() {
+  const repere = "commande-pm.2026-12-02.byron-2";
+  if (await prisma.reglage.findUnique({ where: { cle: repere } })) return;
+  const paires: [string, string][] = [["daiquiri", "daiquiri"], ["pirate 2 0", "pirates 2 0"]];
+  const refs = await prisma.reference.findMany({ where: { activiteId: "pm" }, include: { formats: true, testeurs: true } });
+  const byron = refs.filter((r) => cle(r.marque).startsWith("byron"));
+  for (const [source, cible] of paires) {
+    const nouvelles = byron.filter((r) => cle(r.libelle) === source && r.formats.some((f) => f.sku.startsWith(r.code) && f.contenanceMl === 15));
+    for (const r of nouvelles) {
+      const jumelle = byron.find((x) => x.id !== r.id && cle(x.libelle) === cible && !x.formats.some((f) => f.contenanceMl === 15));
+      if (!jumelle) continue;
+      for (const f of r.formats) {
+        await prisma.format.update({ where: { id: f.id }, data: { referenceId: jumelle.id } });
+        await prisma.testeur.updateMany({ where: { formatId: f.id }, data: { referenceId: jumelle.id } });
+        await prisma.ligneVente.updateMany({ where: { formatId: f.id }, data: { referenceId: jumelle.id, referenceCode: jumelle.code, referenceLibelle: jumelle.libelle } });
+      }
+      await prisma.reference.update({ where: { id: r.id }, data: { etat: "ARCHIVE" } });
+      console.log(`Byron : ${r.libelle} (15 ml) rattaché à la fiche ${jumelle.code} ${jumelle.libelle}.`);
+    }
+  }
+  await prisma.reglage.create({ data: { cle: repere, valeur: new Date().toISOString() } });
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   importerCommandePm({ forcer: process.argv.includes("--forcer") })
     .then(() => fusionnerByron())
+    .then(() => rattacherByron())
     .catch((e) => {
       console.error(e);
       process.exit(1);
