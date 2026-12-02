@@ -15,7 +15,7 @@ import { remplirDemo } from "./seed";
 import { enrichirLots } from "./demo-lots";
 import { completerFiches } from "./fiches-produits";
 import { synchroniserCatalogueMaya } from "./catalogue-maya";
-import { importerCommandePm } from "./commande-pm";
+import { fusionnerByron, importerCommandePm } from "./commande-pm";
 
 const REPERE = "demo.prod";
 
@@ -43,6 +43,7 @@ principal()
   .then(() => synchroniserCatalogueMaya())
   // Commande Parfumerie Mobile du 02/12/2026 : appliquée une fois.
   .then(() => importerCommandePm())
+  .then(() => fusionnerByron())
   .catch((e) => {
     console.error(e);
     process.exit(1);

@@ -140,8 +140,40 @@ export async function importerCommandePm({ forcer = false } = {}) {
   return COMMANDE_PM.length;
 }
 
+/**
+ * Les fiches Byron de la commande rejoignent la marque déjà présente au
+ * catalogue (« Byron Parfums ») ; un parfum qui y existait déjà (Daïquiri
+ * 75 ml) reçoit le format 15 ml au lieu d'une seconde fiche. Une seule fois.
+ */
+export async function fusionnerByron() {
+  const repere = "commande-pm.2026-12-02.byron";
+  if (await prisma.reglage.findUnique({ where: { cle: repere } })) return;
+  const refs = await prisma.reference.findMany({ where: { activiteId: "pm" }, include: { formats: true } });
+  const maison = refs.find((r) => cle(r.marque).startsWith("byron") && r.marque !== "Byron")?.marque;
+  if (maison) {
+    for (const r of refs.filter((x) => x.marque === "Byron")) {
+      const jumelle = refs.find((x) => x.id !== r.id && x.marque === maison && cle(x.libelle) === cle(r.libelle));
+      if (!jumelle) {
+        await prisma.reference.update({ where: { id: r.id }, data: { marque: maison } });
+        continue;
+      }
+      // Le format 15 ml (et ses lots) passe sur la fiche existante ; la fiche vide est archivée.
+      for (const f of r.formats) {
+        if (jumelle.formats.some((x) => x.contenanceMl === f.contenanceMl && f.contenanceMl !== null)) continue;
+        await prisma.format.update({ where: { id: f.id }, data: { referenceId: jumelle.id } });
+        await prisma.testeur.updateMany({ where: { formatId: f.id }, data: { referenceId: jumelle.id } });
+        await prisma.ligneVente.updateMany({ where: { formatId: f.id }, data: { referenceId: jumelle.id, referenceCode: jumelle.code, referenceLibelle: jumelle.libelle } });
+      }
+      if ((await prisma.format.count({ where: { referenceId: r.id } })) === 0) await prisma.reference.update({ where: { id: r.id }, data: { etat: "ARCHIVE" } });
+      console.log(`Byron : ${r.libelle} rattaché à la fiche ${jumelle.code} ${jumelle.libelle}.`);
+    }
+  }
+  await prisma.reglage.create({ data: { cle: repere, valeur: new Date().toISOString() } });
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   importerCommandePm({ forcer: process.argv.includes("--forcer") })
+    .then(() => fusionnerByron())
     .catch((e) => {
       console.error(e);
       process.exit(1);
