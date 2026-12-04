@@ -118,10 +118,14 @@ export function periodePredefinie(cle: string | undefined, ref = aujourdhui()): 
     case "tout":
       return { debut: "2000-01-01", fin: "2999-12-31" };
     case "mois":
-    default:
       return { debut: `${a}-${String(m).padStart(2, "0")}-01`, fin: ref };
+    default:
+      return periodePredefinie(PERIODE_DEFAUT, ref);
   }
 }
+
+/** Période affichée quand aucune n'est choisie : les 30 derniers jours. */
+export const PERIODE_DEFAUT = "30j";
 
 export const PERIODES = [
   { cle: "7j", libelle: "7 derniers jours" },
@@ -137,6 +141,6 @@ export function resoudrePeriode(sp: { periode?: string; du?: string; au?: string
   if (estDateIso(sp.du) && estDateIso(sp.au) && sp.du <= sp.au) {
     return { debut: sp.du, fin: sp.au, cle: "perso" };
   }
-  const cle = sp.periode ?? "mois";
+  const cle = sp.periode && PERIODES.some((p) => p.cle === sp.periode) ? sp.periode : PERIODE_DEFAUT;
   return { ...periodePredefinie(cle), cle };
 }

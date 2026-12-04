@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
-import { dateCourte, estDateIso, PERIODES } from "@/lib/dates";
+import { dateCourte, estDateIso, PERIODE_DEFAUT, PERIODES } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 export type FiltreSelect = { nom: string; libelle: string; options: { valeur: string; libelle: string }[]; defaut?: string };
@@ -64,7 +64,7 @@ export function BarreFiltres({ selects = [], recherche, periode = false, classNa
   const au = sp.get("au");
   const datesPersonnalisees = estDateIso(du) && estDateIso(au) && du <= au;
   const preset = sp.get("periode");
-  const periodeCourante = datesPersonnalisees ? "perso" : (PERIODES.find((p) => p.cle === preset)?.cle ?? "mois");
+  const periodeCourante = datesPersonnalisees ? "perso" : (PERIODES.find((p) => p.cle === preset)?.cle ?? PERIODE_DEFAUT);
   const cles = [...selects.map((s) => s.nom), ...(recherche ? [nomRecherche] : []), ...(periode ? ["periode", "du", "au"] : [])];
   const actifs = cles.some((cle) => sp.has(cle)) || Boolean(recherche && texte);
   const filtresActifs = selects.filter((s) => sp.has(s.nom)).length;
@@ -94,7 +94,7 @@ export function BarreFiltres({ selects = [], recherche, periode = false, classNa
       )}
       {periode && (
         <>
-          <Select value={periodeCourante} onValueChange={(v) => appliquer({ periode: v === "mois" ? null : v, du: null, au: null })}>
+          <Select value={periodeCourante} onValueChange={(v) => appliquer({ periode: v === PERIODE_DEFAUT ? null : v, du: null, au: null })}>
             <SelectTrigger className="min-w-36" aria-label="Période"><SelectValue /></SelectTrigger>
             <SelectContent>
               {PERIODES.map((p) => <SelectItem key={p.cle} value={p.cle}>{p.libelle}</SelectItem>)}

@@ -13,7 +13,7 @@ import { datesDisponibles } from "../calcul/creneaux";
 import { lienWhatsApp, messageWhatsApp } from "../calcul/whatsapp";
 import { saisieVersBp, saisieVersCents } from "../argent";
 import { decompositionMaya, margeMaya } from "../calcul/coutMaya";
-import { ajouterJours, estDateIso, jourSemaine } from "../dates";
+import { ajouterJours, estDateIso, jourSemaine, periodePredefinie, resoudrePeriode } from "../dates";
 
 describe("FIN-01 / FIN-02 — rentabilité d'une vente (R10)", () => {
   const lignes = [{ quantite: 2, prixUnitaireCents: 4000, coutUnitaireCents: 1800 }];
@@ -316,5 +316,14 @@ describe("PIL-02 — évolution du chiffre d’affaires", () => {
       granularite: "jour",
       donnees: [{ date: "2026-11-04", ca: 0 }, { date: "2026-11-05", ca: 43.5 }, { date: "2026-11-06", ca: 0 }],
     });
+  });
+});
+
+describe("Période par défaut", () => {
+  it("sans choix, les 30 derniers jours ; une clé inconnue retombe dessus", () => {
+    expect(resoudrePeriode({})).toMatchObject({ cle: "30j", ...periodePredefinie("30j") });
+    expect(resoudrePeriode({ periode: "nimporte" }).cle).toBe("30j");
+    expect(periodePredefinie("30j", "2026-12-04")).toEqual({ debut: "2026-11-05", fin: "2026-12-04" });
+    expect(periodePredefinie("mois", "2026-12-04")).toEqual({ debut: "2026-12-01", fin: "2026-12-04" });
   });
 });
