@@ -16,8 +16,10 @@ let formatPm: string;
 let formatMaya: string;
 const auj = aujourdhui();
 
+// Les lots entrent au dépôt : les ventes de test puisent donc au dépôt
+// (une vente terrain sort sinon du camion par défaut, vide ici).
 function vente(p: Partial<SaisieVente> & { lignes: SaisieVente["lignes"] }): SaisieVente {
-  return { cleIdempotence: `lot-${Math.random().toString(36).slice(2)}-${Date.now()}`, client: "Client lot", dateVente: auj, canal: "TERRAIN", zoneId: null, zoneProvenance: "NON_RENSEIGNEE", regleeLe: auj, ...p };
+  return { cleIdempotence: `lot-${Math.random().toString(36).slice(2)}-${Date.now()}`, client: "Client lot", dateVente: auj, canal: "TERRAIN", sourceStock: "DEPOT", zoneId: null, zoneProvenance: "NON_RENSEIGNEE", regleeLe: auj, ...p };
 }
 const restants = async (formatId: string) =>
   (await prisma.ligneLot.findMany({ where: { formatId }, include: { lot: true }, orderBy: { lot: { dateLot: "asc" } } })).map((l) => l.restant);
@@ -125,7 +127,7 @@ describe("Testeurs et marques maison", () => {
   });
 
   it("une vente blister sort le stock comme un flacon complet et le signale dans le libellé", async () => {
-    const r = await enregistrerVente(vente({ sourceStock: "DEPOT", lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null, type: "BLISTER" }] }), admin);
+    const r = await enregistrerVente(vente({ lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null, type: "BLISTER" }] }), admin);
     const l = await prisma.ligneVente.findFirstOrThrow({ where: { venteId: r.venteId } });
     expect(l).toMatchObject({ typeVente: "BLISTER", formatLibelle: "100 ml · blister" });
   });

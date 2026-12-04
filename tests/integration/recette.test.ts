@@ -19,7 +19,8 @@ let referenceId: string;
 const auj = aujourdhui();
 
 function vente(p: Partial<SaisieVente> & { lignes: SaisieVente["lignes"] }): SaisieVente {
-  return { cleIdempotence: `cle-${Math.random().toString(36).slice(2)}-${Date.now()}`, client: "Client test", dateVente: auj, canal: "TERRAIN", zoneId: null, zoneProvenance: "NON_RENSEIGNEE", regleeLe: auj, ...p };
+  // Stock de test au dépôt : une vente terrain sortirait sinon du camion, vide.
+  return { cleIdempotence: `cle-${Math.random().toString(36).slice(2)}-${Date.now()}`, client: "Client test", dateVente: auj, canal: "TERRAIN", sourceStock: "DEPOT", zoneId: null, zoneProvenance: "NON_RENSEIGNEE", regleeLe: auj, ...p };
 }
 
 beforeAll(async () => {
