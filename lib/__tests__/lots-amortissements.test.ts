@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { affecterFifo, coutMoyen, coutsUnitaires } from "../calcul/lots";
 import { couvrir } from "../calcul/amortissements";
+import { coutDecanteCents, resteDecantableMl, volumeTesteurMl } from "../calcul/decantes";
 import { familleOlfactive, notes } from "../calcul/olfactif";
 
 describe("Lots", () => {
@@ -109,5 +110,23 @@ describe("Pyramide olfactive", () => {
     expect(familleOlfactive({ tete: "Bergamote", coeur: "Rose", fond: "Santal, Cèdre, Vétiver" })).toBe("Boisé");
     expect(familleOlfactive({ tete: "Bergamote, Citron, Mandarine" })).toBe("Hespéridé");
     expect(familleOlfactive({})).toBeNull();
+  });
+});
+
+describe("Décantes : volume et coût du testeur", () => {
+  it("volume du testeur : contenance, sinon lue dans le libellé", () => {
+    expect(volumeTesteurMl({ contenanceMl: 100, libelle: "Flacon" })).toBe(100);
+    expect(volumeTesteurMl({ contenanceMl: null, libelle: "Testeur 75 ml" })).toBe(75);
+    expect(volumeTesteurMl({ contenanceMl: null, libelle: "Coffret" })).toBeNull();
+  });
+  it("coût d'une décante : part du testeur au prorata des ml", () => {
+    expect(coutDecanteCents(7500, 10, 100)).toBe(750);
+    expect(coutDecanteCents(7500, 2, 30)).toBe(500);
+    expect(coutDecanteCents(7500, 10, null)).toBeNull();
+  });
+  it("reste décantable jamais négatif", () => {
+    expect(resteDecantableMl(100, 30)).toBe(70);
+    expect(resteDecantableMl(100, 120)).toBe(0);
+    expect(resteDecantableMl(null, 30)).toBeNull();
   });
 });

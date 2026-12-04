@@ -114,13 +114,17 @@ describe("Testeurs et marques maison", () => {
     const r = await enregistrerVente(vente({ lignes: [{ formatId: "", quantite: 1, prixUnitaireCents: 2500, type: "DECANTE", testeurId: t.id, decanteMl: 10 }] }), admin);
     const v = await prisma.vente.findUniqueOrThrow({ where: { id: r.venteId }, include: { lignes: true } });
     expect(v.montantCents).toBe(2500);
-    expect(v.lignes[0]).toMatchObject({ typeVente: "DECANTE", decanteMl: 10, testeurId: t.id, formatLibelle: "Décante 10 ml", coutUnitaireCents: 0, coutSource: "TESTEUR" });
+    expect(v.lignes[0]).toMatchObject({ typeVente: "DECANTE", decanteMl: 10, testeurId: t.id, formatLibelle: "Décante 10 ml", coutSource: "TESTEUR" });
+    // Sa part du testeur : 10 ml sur 100 ml d'un testeur à 60 € → 6 € ; marge 19 €.
+    expect(v.lignes[0].coutUnitaireCents).toBe(600);
+    expect(v.coutCents).toBe(600);
     expect((await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).quantite).toBe(stockAvant);
     expect(await prisma.mouvementTresorerie.findUnique({ where: { venteId: r.venteId } })).toMatchObject({ montantCents: 2500 });
     const c = await couvertureEspace("pm");
     expect(c.testeurs.find((x) => x.id === t.id)?.couverture.couvertCents).toBe(2500);
 
     // Annulation avec « retour en stock » : la décante ne remet rien en stock.
+
     await annulerVente(r.venteId, { motif: "Erreur de saisie", retourStock: true }, admin);
     expect((await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).quantite).toBe(stockAvant);
     expect((await couvertureEspace("pm")).testeurs.find((x) => x.id === t.id)?.couverture.couvertCents).toBe(0);
@@ -138,10 +142,29 @@ describe("Testeurs et marques maison", () => {
     const r = await enregistrerVente(vente({ lignes: [ligne] }), admin);
     const l = await prisma.ligneVente.findFirstOrThrow({ where: { venteId: r.venteId } });
     const correction = { motif: "Erreur", client: "Client lot", commentaire: null, dateVente: auj, zoneId: null, coutCommandeCents: null, repercuterStock: true };
-    await expect(corrigerVente(r.venteId, { ...correction, lignes: [{ id: l.id, quantite: 3, prixUnitaireCents: 2000, coutUnitaireCents: 0 }] }, admin)).rejects.toThrow(/décante/i);
+    await expect(corrigerVente(r.venteId, { ...correction, lignes: [{ id: l.id, quantite: 3, prixUnitaireCents: 2000, coutUnitaireCents: l.coutUnitaireCents }] }, admin)).rejects.toThrow(/décante/i);
     // Le prix, lui, se corrige.
-    await corrigerVente(r.venteId, { ...correction, lignes: [{ id: l.id, quantite: 1, prixUnitaireCents: 1800, coutUnitaireCents: 0 }] }, admin);
+    await corrigerVente(r.venteId, { ...correction, lignes: [{ id: l.id, quantite: 1, prixUnitaireCents: 1800, coutUnitaireCents: l.coutUnitaireCents }] }, admin);
     expect((await prisma.vente.findUniqueOrThrow({ where: { id: r.venteId } })).montantCents).toBe(1800);
+  });
+
+  it("les décantes sont plafonnées au volume du testeur ; une annulation libère ses ml", async () => {
+    const ref = await prisma.reference.create({ data: { activiteId: "pm", code: "LOT-P6", libelle: "Testeur 30" } });
+    const f = await prisma.format.create({ data: { activiteId: "pm", referenceId: ref.id, sku: "LOT-P6-30", libelle: "30 ml", contenanceMl: 30, prixVenteCents: 9000, quantite: 2 } });
+    await prisma.prixTouche.create({ data: { referenceId: ref.id, coutCents: 3000, dateEffet: new Date(Date.now() - 1000) } });
+    const t = await mettreEnPlaceTesteur("pm", { formatId: f.id, date: auj, emplacement: null, note: null }, admin);
+    const dec = (ml: number) => ({ formatId: "", quantite: 1, prixUnitaireCents: 1000, type: "DECANTE" as const, testeurId: t.id, decanteMl: ml });
+
+    // Deux lignes de la même vente se cumulent : 20 + 10 = 30 ml, tout le testeur.
+    const r = await enregistrerVente(vente({ lignes: [dec(20), dec(10)] }), admin);
+    expect((await prisma.ligneVente.findMany({ where: { venteId: r.venteId }, orderBy: { decanteMl: "desc" } })).map((l) => l.coutUnitaireCents)).toEqual([2000, 1000]);
+    await expect(enregistrerVente(vente({ lignes: [dec(2)] }), admin)).rejects.toThrow(/vide.*fini/);
+
+    // L'annulation rend les 30 ml ; au-delà du volume, le message donne le reste.
+    await annulerVente(r.venteId, { motif: "Erreur de saisie", retourStock: false }, admin);
+    await enregistrerVente(vente({ lignes: [dec(25)] }), admin);
+    await expect(enregistrerVente(vente({ lignes: [dec(10)] }), admin)).rejects.toThrow(/ne reste que 5 ml/);
+    await expect(enregistrerVente(vente({ lignes: [dec(4), dec(2)] }), admin)).rejects.toThrow(/ne reste que 1 ml/);
   });
 
   it("une vente blister sort le stock comme un flacon complet et le signale dans le libellé", async () => {

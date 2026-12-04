@@ -11,7 +11,7 @@ export async function couvertureEspace(espace: EspaceId) {
   const [lignes, testeurs, amortissements] = await Promise.all([
     prisma.ligneVente.findMany({
       where: { vente: { activiteId: espace, statut: "CONFIRMEE" } },
-      select: { referenceId: true, testeurId: true, quantite: true, prixUnitaireCents: true, coutUnitaireCents: true, vente: { select: { dateVente: true } } },
+      select: { referenceId: true, testeurId: true, typeVente: true, quantite: true, prixUnitaireCents: true, coutUnitaireCents: true, vente: { select: { dateVente: true } } },
     }),
     prisma.testeur.findMany({ where: { activiteId: espace }, include: { reference: true, format: true }, orderBy: { dateMiseEnPlace: "asc" } }),
     prisma.amortissement.findMany({ where: { activiteId: espace, statut: "ACTIF" }, include: { poste: true }, orderBy: [{ dateDebut: "asc" }, { createdAt: "asc" }] }),
@@ -21,7 +21,9 @@ export async function couvertureEspace(espace: EspaceId) {
       date: l.vente.dateVente,
       referenceId: l.referenceId,
       testeurId: l.testeurId,
-      margeCents: l.coutUnitaireCents === null ? null : (l.prixUnitaireCents - l.coutUnitaireCents) * l.quantite,
+      // Une décante rembourse son testeur de tout son prix : sa part de coût
+      // est précisément le liquide du testeur qu'elle récupère.
+      margeCents: l.typeVente === "DECANTE" ? l.prixUnitaireCents * l.quantite : l.coutUnitaireCents === null ? null : (l.prixUnitaireCents - l.coutUnitaireCents) * l.quantite,
     })),
     testeurs.map((t) => ({ id: t.id, referenceId: t.referenceId, date: t.dateMiseEnPlace, coutCents: t.coutCents })),
     amortissements.map((a, i) => ({ id: a.id, date: a.dateDebut, montantCents: a.montantCents, ordre: i })),

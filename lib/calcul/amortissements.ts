@@ -3,7 +3,9 @@
  *
  * Les lignes de vente sont parcourues dans l'ordre chronologique. La marge
  * brute de chaque ligne (prix − coût, coût connu uniquement) :
- *  0. s'il s'agit d'une décante, rembourse d'abord le testeur prélevé ;
+ *  0. s'il s'agit d'une décante, rembourse d'abord le testeur prélevé (une
+ *     décante y contribue de tout son prix : sa part de coût dans la marge
+ *     est le liquide du testeur qu'elle récupère) ;
  *  1. rembourse d'abord les testeurs de la même référence mis en place à cette
  *     date ou avant, du plus ancien au plus récent ;
  *  2. le reste rembourse les amortissements commencés à cette date ou avant,

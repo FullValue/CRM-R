@@ -3,6 +3,7 @@ import { journaliser } from "@/lib/audit";
 import { lireReglages } from "@/lib/reglages";
 import { rentabiliteVente } from "@/lib/calcul/vente";
 import { valeurAuJour } from "@/lib/calcul/valeurAuJour";
+import { coutDecanteCents, resteDecantableMl, volumeTesteurMl } from "@/lib/calcul/decantes";
 import { aujourdhui, estDateIso } from "@/lib/dates";
 import { CANAUX, emplacementParDefaut, estEmplacement, estMoyenPaiement, type Emplacement, type EspaceId } from "@/lib/domaine";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
@@ -147,14 +148,34 @@ export async function enregistrerVente(
         include: { reference: true },
       });
       const parId = new Map(formats.map((f) => [f.id, f]));
+      // Millilitres déjà prélevés sur chaque testeur par des décantes vendues
+      // (ventes annulées exclues), complétés au fil des lignes de cette vente.
+      const preleve = new Map<string, number>(
+        testeurIds.length
+          ? (await tx.ligneVente.groupBy({ by: ["testeurId"], where: { testeurId: { in: testeurIds }, typeVente: "DECANTE", vente: { statut: "CONFIRMEE" } }, _sum: { decanteMl: true } }))
+              .map((g) => [g.testeurId!, g._sum.decanteMl ?? 0])
+          : [],
+      );
       const lignes = [];
       for (const [i, l] of s.lignes.entries()) {
         if (l.type === "DECANTE") {
           const t = testeurs.get(l.testeurId ?? "");
           if (!t) throw new ErreurMetier("Testeur introuvable dans cette activité.", { [`ligne-${i}-format`]: "Testeur introuvable." });
-          if (t.statut !== "ACTIF") throw new ErreurMetier(`Le testeur ${t.reference.libelle} est retiré : on ne peut plus y prélever de décante.`, { [`ligne-${i}-format`]: "Testeur retiré." });
+          if (t.statut !== "ACTIF") throw new ErreurMetier(`Le testeur ${t.reference.libelle} est fini : on ne peut plus y prélever de décante.`, { [`ligne-${i}-format`]: "Testeur fini." });
           if (s.dateVente < t.dateMiseEnPlace)
             throw new ErreurMetier(`Le testeur ${t.reference.libelle} a été mis en place le ${t.dateMiseEnPlace.split("-").reverse().join("/")} : une décante ne peut pas être datée avant.`, { dateVente: "Date antérieure à la mise en place du testeur." });
+          const ml = l.decanteMl ?? 0;
+          const volume = volumeTesteurMl(t.format);
+          const deja = preleve.get(t.id) ?? 0;
+          const reste = resteDecantableMl(volume, deja);
+          if (reste !== null && ml > reste)
+            throw new ErreurMetier(
+              reste === 0
+                ? `Le testeur ${t.reference.libelle} ${t.format.libelle} est vide (${deja} ml déjà vendus en décantes) : déclarez-le fini et mettez-en un neuf.`
+                : `Il ne reste que ${reste} ml dans le testeur ${t.reference.libelle} ${t.format.libelle} : impossible d'en prélever ${ml} ml.`,
+              { [`ligne-${i}-quantite`]: reste === 0 ? "Testeur vide." : `${reste} ml au plus.` },
+            );
+          preleve.set(t.id, deja + ml);
           lignes.push({
             formatId: t.formatId,
             referenceId: t.referenceId,
@@ -163,10 +184,10 @@ export async function enregistrerVente(
             formatLibelle: `Décante ${l.decanteMl} ml`,
             quantite: 1,
             prixUnitaireCents: l.prixUnitaireCents ?? 0,
-            // Le liquide est déjà payé par le testeur : la décante ne coûte rien de plus,
-            // toute sa recette rembourse ce testeur (voir lib/calcul/amortissements.ts).
-            coutUnitaireCents: 0,
-            coutSource: "TESTEUR",
+            // Coût de la décante : sa part du coût du testeur, au prorata des ml
+            // (null, « à compléter », si le volume du testeur est inconnu).
+            coutUnitaireCents: coutDecanteCents(t.coutCents, ml, volume),
+            coutSource: volume ? "TESTEUR" : "ABSENT",
             typeVente: "DECANTE",
             decanteMl: l.decanteMl ?? null,
             testeurId: t.id,
