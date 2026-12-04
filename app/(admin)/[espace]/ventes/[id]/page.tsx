@@ -152,7 +152,7 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
                   <TableCell className="text-right tabular-nums">{euros(l.quantite * l.prixUnitaireCents)}</TableCell>
                   <TableCell className="text-right tabular-nums">{euros(l.coutUnitaireCents)}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {{ LOT: "Lot", FORMAT: "Prix de touche du format", REFERENCE: "Prix de touche de la référence", MANUEL: "Correction manuelle", ABSENT: "Absent" }[l.coutSource] ?? l.coutSource}
+                    {{ LOT: "Lot", FORMAT: "Prix de touche du format", REFERENCE: "Prix de touche de la référence", MANUEL: "Correction manuelle", ABSENT: "Absent", TESTEUR: "Décante sur testeur (amortit le testeur)" }[l.coutSource] ?? l.coutSource}
                     {l.consommations.map((c) => (
                       <div key={c.id} className="text-xs">
                         <Link href="/pm/lots" className="hover:underline">{c.ligneLot.lot.numero}</Link> du {dateCourte(c.ligneLot.lot.dateLot)} · {c.quantite} × {euros(c.coutUnitaireCents)}

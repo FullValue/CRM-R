@@ -305,12 +305,20 @@ model LigneVente {
   prixUnitaireCents Int
   // null = coût absent (« coût à compléter »). 0 = coût connu à 0 €.
   coutUnitaireCents Int?
-  coutSource        String // LOT | FORMAT | REFERENCE | MANUEL | ABSENT
+  coutSource        String // LOT | FORMAT | REFERENCE | MANUEL | ABSENT | TESTEUR
+  // Nature de l'article vendu : flacon complet, flacon sous blister, ou
+  // décante prélevée sur un testeur (aucune sortie de stock, la recette
+  // amortit d'abord ce testeur).
+  typeVente         String            @default("COMPLET") // COMPLET | BLISTER | DECANTE
+  decanteMl         Int?
+  testeurId         String?
   vente             Vente             @relation(fields: [venteId], references: [id], onDelete: Cascade)
   consommations     ConsommationLot[]
   format            Format            @relation(fields: [formatId], references: [id])
+  testeur           Testeur?          @relation(fields: [testeurId], references: [id])
 
   @@index([formatId])
+  @@index([testeurId])
 }
 
 model CorrectionVente {
@@ -673,6 +681,7 @@ model Testeur {
   reference       Reference         @relation(fields: [referenceId], references: [id])
   format          Format            @relation(fields: [formatId], references: [id])
   consommations   ConsommationLot[]
+  decantes        LigneVente[]
 
   @@index([activiteId, referenceId])
 }

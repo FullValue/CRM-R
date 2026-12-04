@@ -23,6 +23,8 @@ import { CANAUX, EMPLACEMENTS, MOYENS_PAIEMENT, emplacementParDefaut, type Empla
 import { ControleSegmente } from "@/components/mobile/controle-segmente";
 import type { IssueVente } from "@/lib/services/ventes";
 import { SelecteurReference } from "@/components/vente/selecteur-reference";
+import { SelecteurTesteur } from "@/components/vente/selecteur-testeur";
+import type { TypeVente } from "@/lib/services/ventes";
 import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 const ICONES_PAIEMENT: Record<MoyenPaiement, LucideIcon> = { ESPECES: BanknoteIcon, CARTE: CreditCardIcon, VIREMENT: LandmarkIcon, LYDIA: SmartphoneIcon, CHEQUE: FileTextIcon };
@@ -34,7 +36,8 @@ function lireDernierDepart() {
 }
 const sansAbonnement = () => () => {};
 
-type Ligne = { cle: string; referenceId: string; formatId: string; quantite: string; prix: string };
+type Ligne = { cle: string; type: TypeVente; referenceId: string; formatId: string; quantite: string; prix: string; testeurId: string; ml: string };
+const LIBELLES_TYPE: Record<TypeVente, string> = { COMPLET: "Complet", BLISTER: "Blister", DECANTE: "Décante" };
 type Provenance = "PROPOSEE" | "SAISIE" | "NON_RENSEIGNEE";
 
 function nouvelleCle() {
@@ -42,7 +45,7 @@ function nouvelleCle() {
 }
 // Clés de lignes déterministes (identiques au rendu serveur et à l'hydratation).
 let compteurLignes = 0;
-const ligneVide = (cle = `ligne-${++compteurLignes}`): Ligne => ({ cle, referenceId: "", formatId: "", quantite: "1", prix: "" });
+const ligneVide = (cle = `ligne-${++compteurLignes}`): Ligne => ({ cle, type: "COMPLET", referenceId: "", formatId: "", quantite: "1", prix: "", testeurId: "", ml: "" });
 
 /**
  * Formulaire de vente (PM-02, VEN-01, VEN-02, GEO-01). Partagé par le parcours
@@ -105,7 +108,12 @@ export function FormulaireVente({
   const bloquer = donnees.politiqueStock === "BLOQUER";
   const peutModifierPrix = admin || prixModifiable;
 
+  const testeurs = useMemo(() => new Map(donnees.testeurs.map((t) => [t.id, t])), [donnees.testeurs]);
   const total = lignes.reduce((acc, l) => {
+    if (l.type === "DECANTE") {
+      const pu = saisieVersCents(l.prix);
+      return l.testeurId && pu !== null && pu >= 0 ? acc + pu : acc;
+    }
     const f = formats.get(l.formatId);
     if (!f) return acc;
     const q = Number(l.quantite);
@@ -113,11 +121,11 @@ export function FormulaireVente({
     return Number.isInteger(q) && q > 0 && pu !== null ? acc + q * pu : acc;
   }, 0);
 
-  const nbArticles = lignes.reduce((a, l) => (formats.has(l.formatId) ? a + (Number(l.quantite) || 0) : a), 0);
+  const nbArticles = lignes.reduce((a, l) => (l.type === "DECANTE" ? (l.testeurId ? a + 1 : a) : formats.has(l.formatId) ? a + (Number(l.quantite) || 0) : a), 0);
 
   // Avertit avant de quitter la page avec une saisie en cours (changement d'espace, VEN-02).
   useEffect(() => {
-    const sale = !succes && (client !== "" || lignes.some((l) => l.formatId));
+    const sale = !succes && (client !== "" || lignes.some((l) => l.formatId || l.testeurId));
     if (!sale) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", h);
@@ -166,6 +174,14 @@ export function FormulaireVente({
     if (!dateVente) e.dateVente = "Date obligatoire.";
     else if (dateVente > aujourdhui) e.dateVente = "La date de vente ne peut pas être dans le futur.";
     lignes.forEach((l, i) => {
+      if (l.type === "DECANTE") {
+        if (!testeurs.has(l.testeurId)) e[`ligne-${i}-format`] = "Choisissez le testeur prélevé.";
+        const ml = Number(l.ml);
+        if (!Number.isInteger(ml) || ml < 1 || ml > 500) e[`ligne-${i}-quantite`] = "Quantité en ml (entier).";
+        const pu = saisieVersCents(l.prix);
+        if (l.prix === "" || pu === null || pu < 0) e[`ligne-${i}-prix`] = "Indiquez le prix de la décante.";
+        return;
+      }
       const f = formats.get(l.formatId);
       if (!f) e[`ligne-${i}-format`] = "Choisissez une référence et un format.";
       const q = Number(l.quantite);
@@ -195,7 +211,11 @@ export function FormulaireVente({
       vendeurId: admin && vendeurId ? vendeurId : undefined,
       zoneId: zoneId || null,
       zoneProvenance: zoneId ? provenance : "NON_RENSEIGNEE",
-      lignes: lignes.map((l) => ({ formatId: l.formatId, quantite: Number(l.quantite), prixUnitaireCents: peutModifierPrix && l.prix !== "" ? saisieVersCents(l.prix) : null })),
+      lignes: lignes.map((l) =>
+        l.type === "DECANTE"
+          ? { formatId: "", quantite: 1, prixUnitaireCents: saisieVersCents(l.prix), type: l.type, testeurId: l.testeurId, decanteMl: Number(l.ml) }
+          : { formatId: l.formatId, quantite: Number(l.quantite), prixUnitaireCents: peutModifierPrix && l.prix !== "" ? saisieVersCents(l.prix) : null, type: l.type },
+      ),
       coutCommandeCents: admin && coutCommande !== "" ? saisieVersCents(coutCommande) : null,
       regleeLe: reglee ? dateVente : null,
       moyenPaiement,
@@ -321,6 +341,42 @@ export function FormulaireVente({
                       </Button>
                     )}
                   </div>
+                  <ControleSegmente
+                    libelle="Type d'article"
+                    valeur={l.type}
+                    onChange={(v) => majLigne(l.cle, { type: v as TypeVente, prix: v === "DECANTE" || l.type === "DECANTE" ? "" : l.prix })}
+                    options={(Object.keys(LIBELLES_TYPE) as TypeVente[]).map((t) => ({ valeur: t, libelle: LIBELLES_TYPE[t] }))}
+                  />
+                  {l.type === "DECANTE" ? (
+                    <>
+                      <Field data-invalid={!!erreurs[`ligne-${i}-format`] || undefined}>
+                        <FieldLabel htmlFor={`testeur-${l.cle}`}>Testeur prélevé</FieldLabel>
+                        <SelecteurTesteur id={`testeur-${l.cle}`} testeurs={donnees.testeurs} valeur={l.testeurId} invalide={!!erreurs[`ligne-${i}-format`]} onChoisir={(v) => majLigne(l.cle, { testeurId: v })} />
+                        <FieldDescription>Aucune sortie de stock : la recette de la décante entre dans le chiffre d&apos;affaires et amortit ce testeur.</FieldDescription>
+                        {erreurs[`ligne-${i}-format`] && <FieldError>{erreurs[`ligne-${i}-format`]}</FieldError>}
+                      </Field>
+                      <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2">
+                        <Field data-invalid={!!erreurs[`ligne-${i}-quantite`] || undefined}>
+                          <FieldLabel htmlFor={`ml-${l.cle}`}>Quantité (ml)</FieldLabel>
+                          <div className="flex flex-wrap gap-1.5">
+                            <Input id={`ml-${l.cle}`} inputMode="numeric" className="h-11 w-20 text-center text-base font-semibold tabular-nums" placeholder="ml" value={l.ml} onChange={(e) => majLigne(l.cle, { ml: e.target.value.replace(/[^\d]/g, "") })} />
+                            {["2", "5", "10"].map((v) => (
+                              <Button key={v} type="button" variant={l.ml === v ? "default" : "outline"} className="h-11 rounded-xl px-3" onClick={() => majLigne(l.cle, { ml: v })}>
+                                {v} ml
+                              </Button>
+                            ))}
+                          </div>
+                          {erreurs[`ligne-${i}-quantite`] && <FieldError>{erreurs[`ligne-${i}-quantite`]}</FieldError>}
+                        </Field>
+                        <Field data-invalid={!!erreurs[`ligne-${i}-prix`] || undefined}>
+                          <FieldLabel htmlFor={`p-${l.cle}`}>Prix de la décante</FieldLabel>
+                          <Input id={`p-${l.cle}`} inputMode="decimal" className="h-11 tabular-nums" placeholder="Ex. 15" value={l.prix} onChange={(e) => majLigne(l.cle, { prix: e.target.value })} />
+                          {erreurs[`ligne-${i}-prix`] && <FieldError>{erreurs[`ligne-${i}-prix`]}</FieldError>}
+                        </Field>
+                      </div>
+                    </>
+                  ) : (
+                  <>
                   <Field data-invalid={!!erreurs[`ligne-${i}-format`] || undefined}>
                     <FieldLabel htmlFor={`ref-${l.cle}`}>Parfum</FieldLabel>
                     <SelecteurReference
@@ -388,6 +444,8 @@ export function FormulaireVente({
                       {erreurs[`ligne-${i}-prix`] && <FieldError>{erreurs[`ligne-${i}-prix`]}</FieldError>}
                     </Field>
                   </div>
+                  </>
+                  )}
                 </CardContent>
               </Card>
             );
@@ -579,13 +637,23 @@ export function FormulaireVente({
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           {lignes.map((l) => {
+            if (l.type === "DECANTE") {
+              const t = testeurs.get(l.testeurId);
+              if (!t) return null;
+              return (
+                <div key={l.cle} className="flex justify-between gap-2">
+                  <span>Décante {l.ml || "?"} ml · {t.libelle}</span>
+                  <span className="tabular-nums">{euros(saisieVersCents(l.prix) ?? 0)}</span>
+                </div>
+              );
+            }
             const f = formats.get(l.formatId);
             if (!f) return null;
             const pu = peutModifierPrix && l.prix !== "" ? saisieVersCents(l.prix) : f.prixVenteCents;
             return (
               <div key={l.cle} className="flex justify-between gap-2">
                 <span>
-                  {Number(l.quantite) || 0} × {f.reference.libelle} {f.libelle}
+                  {Number(l.quantite) || 0} × {f.reference.libelle} {f.libelle}{l.type === "BLISTER" ? " · blister" : ""}
                 </span>
                 <span className="tabular-nums">{euros((Number(l.quantite) || 0) * (pu ?? 0))}</span>
               </div>

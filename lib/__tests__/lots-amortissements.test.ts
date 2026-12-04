@@ -48,6 +48,20 @@ describe("Couverture par la marge", () => {
     expect(r.amortissements.get("A1")!.couvertCents).toBe(3000);
   });
 
+  it("une décante rembourse d'abord le testeur prélevé, même s'il n'est pas le plus ancien", () => {
+    const r = couvrir(
+      [{ date: "2026-12-03", referenceId: "R1", margeCents: 1500, testeurId: "T2" }],
+      [
+        { id: "T1", referenceId: "R1", date: "2026-11-01", coutCents: 7000 },
+        { id: "T2", referenceId: "R1", date: "2026-11-20", coutCents: 1000 },
+      ],
+      [],
+    );
+    expect(r.testeurs.get("T2")).toMatchObject({ couvertCents: 1000, amortiLe: "2026-12-03" });
+    // Le surplus suit la règle habituelle : testeurs de la référence, puis amortissements.
+    expect(r.testeurs.get("T1")!.couvertCents).toBe(500);
+  });
+
   it("classe un amortissement couvert avec sa date et déverse le surplus", () => {
     const r = couvrir(
       [

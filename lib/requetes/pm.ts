@@ -61,7 +61,7 @@ export type VenteDetaillee = Awaited<ReturnType<typeof ventesDetaillees>>[number
 
 /** Données de référence pour le formulaire de vente. */
 export async function donneesFormulaireVente() {
-  const [refs, zones, vendeurs, reglages] = await Promise.all([
+  const [refs, zones, vendeurs, reglages, testeurs] = await Promise.all([
     prisma.reference.findMany({
       where: { activiteId: "pm", etat: "ACTIF" },
       include: { formats: { where: { etat: "ACTIF" }, orderBy: { contenanceMl: "asc" } } },
@@ -70,8 +70,25 @@ export async function donneesFormulaireVente() {
     prisma.zone.findMany({ where: { activiteId: "pm", active: true }, orderBy: { libelle: "asc" } }),
     prisma.utilisateur.findMany({ where: { actif: true, habilitations: { some: { activiteId: "pm" } } }, select: { id: true, nom: true, role: true }, orderBy: { nom: "asc" } }),
     lireReglages(),
+    prisma.testeur.findMany({
+      where: { activiteId: "pm", statut: "ACTIF" },
+      include: { reference: true, format: true },
+      orderBy: [{ reference: { libelle: "asc" } }, { dateMiseEnPlace: "asc" }],
+    }),
   ]);
   return {
+    // Testeurs en place : on peut y prélever des décantes.
+    testeurs: testeurs.map((t) => ({
+      id: t.id,
+      referenceId: t.referenceId,
+      libelle: t.reference.libelle,
+      code: t.reference.code,
+      marque: t.reference.marque,
+      format: t.format.libelle,
+      emplacement: t.emplacement,
+      dateMiseEnPlace: t.dateMiseEnPlace,
+      coutCents: t.coutCents,
+    })),
     catalogue: refs
       .filter((r) => r.formats.length > 0)
       .map((r) => ({

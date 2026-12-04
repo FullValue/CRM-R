@@ -3,6 +3,7 @@
  *
  * Les lignes de vente sont parcourues dans l'ordre chronologique. La marge
  * brute de chaque ligne (prix − coût, coût connu uniquement) :
+ *  0. s'il s'agit d'une décante, rembourse d'abord le testeur prélevé ;
  *  1. rembourse d'abord les testeurs de la même référence mis en place à cette
  *     date ou avant, du plus ancien au plus récent ;
  *  2. le reste rembourse les amortissements commencés à cette date ou avant,
@@ -11,7 +12,7 @@
  * Une ligne à marge nulle, négative ou inconnue ne rembourse rien.
  */
 
-export type LigneMarge = { date: string; referenceId: string; margeCents: number | null };
+export type LigneMarge = { date: string; referenceId: string; margeCents: number | null; testeurId?: string | null };
 export type ElementTesteur = { id: string; referenceId: string; date: string; coutCents: number };
 export type ElementAmortissement = { id: string; date: string; montantCents: number; ordre?: number };
 
@@ -53,6 +54,8 @@ export function couvrir(lignes: LigneMarge[], testeurs: ElementTesteur[], amorti
     if (l.margeCents === null) { ignorees++; continue; }
     let reste = l.margeCents;
     if (reste <= 0) continue;
+    const preleve = l.testeurId ? t.get(l.testeurId) : undefined;
+    if (preleve) reste -= verser(preleve, reste, l.date);
     for (const x of parReference.get(l.referenceId) ?? []) {
       if (x.date > l.date) break;
       reste -= verser(t.get(x.id)!, reste, l.date);

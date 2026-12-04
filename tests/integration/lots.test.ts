@@ -102,6 +102,34 @@ describe("Testeurs et marques maison", () => {
     expect((await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).quantite).toBe(3);
   });
 
+  it("une décante sur testeur entre dans le CA, ne sort aucun stock et amortit ce testeur", async () => {
+    const ref = await prisma.reference.create({ data: { activiteId: "pm", code: "LOT-P4", libelle: "Décante test" } });
+    const f = await prisma.format.create({ data: { activiteId: "pm", referenceId: ref.id, sku: "LOT-P4-100", libelle: "100 ml", prixVenteCents: 15000, quantite: 3 } });
+    await prisma.prixTouche.create({ data: { referenceId: ref.id, coutCents: 6000, dateEffet: new Date(Date.now() - 1000) } });
+    const t = await mettreEnPlaceTesteur("pm", { formatId: f.id, date: auj, emplacement: "Camion", note: null }, admin);
+    const stockAvant = (await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).quantite;
+
+    const r = await enregistrerVente(vente({ lignes: [{ formatId: "", quantite: 1, prixUnitaireCents: 2500, type: "DECANTE", testeurId: t.id, decanteMl: 10 }] }), admin);
+    const v = await prisma.vente.findUniqueOrThrow({ where: { id: r.venteId }, include: { lignes: true } });
+    expect(v.montantCents).toBe(2500);
+    expect(v.lignes[0]).toMatchObject({ typeVente: "DECANTE", decanteMl: 10, testeurId: t.id, formatLibelle: "Décante 10 ml", coutUnitaireCents: 0, coutSource: "TESTEUR" });
+    expect((await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).quantite).toBe(stockAvant);
+    expect(await prisma.mouvementTresorerie.findUnique({ where: { venteId: r.venteId } })).toMatchObject({ montantCents: 2500 });
+    const c = await couvertureEspace("pm");
+    expect(c.testeurs.find((x) => x.id === t.id)?.couverture.couvertCents).toBe(2500);
+
+    // Annulation avec « retour en stock » : la décante ne remet rien en stock.
+    await annulerVente(r.venteId, { motif: "Erreur de saisie", retourStock: true, rembourse: false }, admin);
+    expect((await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).quantite).toBe(stockAvant);
+    expect((await couvertureEspace("pm")).testeurs.find((x) => x.id === t.id)?.couverture.couvertCents).toBe(0);
+  });
+
+  it("une vente blister sort le stock comme un flacon complet et le signale dans le libellé", async () => {
+    const r = await enregistrerVente(vente({ sourceStock: "DEPOT", lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null, type: "BLISTER" }] }), admin);
+    const l = await prisma.ligneVente.findFirstOrThrow({ where: { venteId: r.venteId } });
+    expect(l).toMatchObject({ typeVente: "BLISTER", formatLibelle: "100 ml · blister" });
+  });
+
   it("une série Maya transférée à la Parfumerie Mobile garde son coût de revient", async () => {
     await creerLot("maya", { type: "PRODUCTION", dateLot: ajouterJours(auj, -30), fournisseur: "Grasse", fraisCents: 4200, note: null, lignes: [{ formatId: formatMaya, quantite: 100, coutJusCents: 550, coutFlaconnageCents: 106, coutAutresCents: 250 }] }, admin);
     const r = await transfererVersPm({ formatSourceId: formatMaya, quantite: 6, dateLot: auj, note: null }, admin);

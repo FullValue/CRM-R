@@ -16,7 +16,18 @@ const schemaVente = z.object({
   vendeurId: z.string().optional(),
   zoneId: z.string().nullable(),
   zoneProvenance: z.enum(["PROPOSEE", "SAISIE", "NON_RENSEIGNEE"]),
-  lignes: z.array(z.object({ formatId: z.string(), quantite: z.number(), prixUnitaireCents: z.number().nullable() })).max(20),
+  lignes: z
+    .array(
+      z.object({
+        formatId: z.string(),
+        quantite: z.number(),
+        prixUnitaireCents: z.number().nullable(),
+        type: z.enum(["COMPLET", "BLISTER", "DECANTE"]).optional(),
+        testeurId: z.string().nullable().optional(),
+        decanteMl: z.number().nullable().optional(),
+      }),
+    )
+    .max(20),
   coutCommandeCents: z.number().nullable().optional(),
   regleeLe: z.string().nullable().optional(),
   moyenPaiement: z.string().nullable().optional(),

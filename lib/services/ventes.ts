@@ -12,7 +12,15 @@ import { ErreurMetier } from "./resultat";
 
 export const ESPACE_VENTES = "pm";
 
-export type LigneSaisie = { formatId: string; quantite: number; prixUnitaireCents: number | null };
+export const TYPES_VENTE = { COMPLET: "Parfum complet", BLISTER: "Parfum blister", DECANTE: "Décante" } as const;
+export type TypeVente = keyof typeof TYPES_VENTE;
+
+/**
+ * Ligne saisie. Pour une décante (`type: "DECANTE"`), `testeurId` désigne le
+ * testeur prélevé, `decanteMl` la quantité en millilitres et `prixUnitaireCents`
+ * le prix de la décante ; `formatId` est ignoré (repris du testeur).
+ */
+export type LigneSaisie = { formatId: string; quantite: number; prixUnitaireCents: number | null; type?: TypeVente; testeurId?: string | null; decanteMl?: number | null };
 
 export type SaisieVente = {
   cleIdempotence: string;
@@ -61,6 +69,8 @@ async function prochainNumero(tx: Tx, dateVente: string, espace: EspaceId) {
 async function imputerLots(tx: Tx, venteId: string, coutCommandeCents: number | null) {
   const lignes = await tx.ligneVente.findMany({ where: { venteId } });
   for (const l of lignes) {
+    // Une décante ne sort aucune unité du stock : rien à imputer aux lots.
+    if (l.typeVente === "DECANTE") continue;
     const r = await consommerFifo(tx, l.formatId, l.quantite, { ligneVenteId: l.id }, l.coutUnitaireCents);
     if (r.lots) await tx.ligneVente.update({ where: { id: l.id }, data: { coutUnitaireCents: r.coutUnitaireCents, coutSource: r.coutUnitaireCents === null ? "ABSENT" : "LOT" } });
   }
@@ -79,12 +89,19 @@ function valider(s: SaisieVente, reglages: Awaited<ReturnType<typeof lireReglage
   else if (s.dateVente > aujourdhui()) champs.dateVente = "La date de vente ne peut pas être dans le futur.";
   if (s.lignes.length === 0) champs.lignes = "Ajoutez au moins un article.";
   s.lignes.forEach((l, i) => {
+    if (l.type === "DECANTE") {
+      if (!l.testeurId) champs[`ligne-${i}-format`] = "Choisissez le testeur prélevé.";
+      if (!Number.isInteger(l.decanteMl) || (l.decanteMl ?? 0) < 1 || (l.decanteMl ?? 0) > 500) champs[`ligne-${i}-quantite`] = "Quantité en ml, entière et positive.";
+      if (l.prixUnitaireCents === null || !Number.isInteger(l.prixUnitaireCents) || l.prixUnitaireCents < 0) champs[`ligne-${i}-prix`] = "Indiquez le prix de la décante.";
+      return;
+    }
     if (!l.formatId) champs[`ligne-${i}-format`] = "Choisissez une référence et un format.";
     if (!Number.isInteger(l.quantite) || l.quantite < 1 || l.quantite > 999) champs[`ligne-${i}-quantite`] = "Quantité entière positive.";
     if (l.prixUnitaireCents !== null && (!Number.isInteger(l.prixUnitaireCents) || l.prixUnitaireCents < 0))
       champs[`ligne-${i}-prix`] = "Prix invalide.";
   });
-  if (new Set(s.lignes.map((l) => l.formatId)).size !== s.lignes.length) champs.lignes = "Un même format figure deux fois : regroupez les quantités.";
+  const flacons = s.lignes.filter((l) => l.type !== "DECANTE").map((l) => `${l.formatId}:${l.type ?? "COMPLET"}`);
+  if (new Set(flacons).size !== flacons.length) champs.lignes = "Un même article figure deux fois : regroupez les quantités.";
   if (s.zoneProvenance === "NON_RENSEIGNEE" && s.zoneId) champs.zone = "Zone incohérente.";
   if (s.zoneProvenance !== "NON_RENSEIGNEE" && !s.zoneId) champs.zone = "Choisissez une zone.";
   if (!s.zoneId && reglages["vente.zone_obligatoire"] === "OUI") champs.zone = "La zone de vente est obligatoire.";
@@ -121,13 +138,39 @@ export async function enregistrerVente(
 
   try {
     return await prisma.$transaction(async (tx) => {
+      const testeurIds = s.lignes.filter((l) => l.type === "DECANTE" && l.testeurId).map((l) => l.testeurId!);
+      const testeurs = new Map(
+        (testeurIds.length ? await tx.testeur.findMany({ where: { id: { in: testeurIds }, activiteId: espace }, include: { reference: true, format: true } }) : []).map((t) => [t.id, t]),
+      );
       const formats = await tx.format.findMany({
-        where: { id: { in: s.lignes.map((l) => l.formatId) }, activiteId: espace },
+        where: { id: { in: s.lignes.filter((l) => l.type !== "DECANTE").map((l) => l.formatId) }, activiteId: espace },
         include: { reference: true },
       });
       const parId = new Map(formats.map((f) => [f.id, f]));
       const lignes = [];
       for (const [i, l] of s.lignes.entries()) {
+        if (l.type === "DECANTE") {
+          const t = testeurs.get(l.testeurId ?? "");
+          if (!t) throw new ErreurMetier("Testeur introuvable dans cette activité.", { [`ligne-${i}-format`]: "Testeur introuvable." });
+          if (t.statut !== "ACTIF") throw new ErreurMetier(`Le testeur ${t.reference.libelle} est retiré : on ne peut plus y prélever de décante.`, { [`ligne-${i}-format`]: "Testeur retiré." });
+          lignes.push({
+            formatId: t.formatId,
+            referenceId: t.referenceId,
+            referenceCode: t.reference.code,
+            referenceLibelle: t.reference.libelle,
+            formatLibelle: `Décante ${l.decanteMl} ml`,
+            quantite: 1,
+            prixUnitaireCents: l.prixUnitaireCents ?? 0,
+            // Le liquide est déjà payé par le testeur : la décante ne coûte rien de plus,
+            // toute sa recette rembourse ce testeur (voir lib/calcul/amortissements.ts).
+            coutUnitaireCents: 0,
+            coutSource: "TESTEUR",
+            typeVente: "DECANTE",
+            decanteMl: l.decanteMl ?? null,
+            testeurId: t.id,
+          });
+          continue;
+        }
         const f = parId.get(l.formatId);
         if (!f) throw new ErreurMetier("Article introuvable dans le catalogue de cette activité.", { [`ligne-${i}-format`]: "Article introuvable." });
         if (f.etat !== "ACTIF" || f.reference.etat !== "ACTIF")
@@ -139,11 +182,14 @@ export async function enregistrerVente(
           referenceId: f.referenceId,
           referenceCode: f.reference.code,
           referenceLibelle: f.reference.libelle,
-          formatLibelle: f.libelle,
+          formatLibelle: l.type === "BLISTER" ? `${f.libelle} · blister` : f.libelle,
           quantite: l.quantite,
           prixUnitaireCents: prix,
           coutUnitaireCents: cout.coutUnitaireCents,
-          coutSource: cout.coutSource,
+          coutSource: cout.coutSource as string,
+          typeVente: l.type === "BLISTER" ? "BLISTER" : "COMPLET",
+          decanteMl: null,
+          testeurId: null,
         });
       }
       const r = rentabiliteVente(lignes, s.coutCommandeCents ?? null);
@@ -189,6 +235,7 @@ export async function enregistrerVente(
 
       let aSynchroniser = false;
       for (const l of vente.lignes) {
+        if (l.typeVente === "DECANTE") continue;
         // Commande Shopify sur un article lié : le stock local suit déjà
         // l'inventaire Shopify (notification inventory_levels), pas de second débit.
         if (options.depuisShopify && parId.get(l.formatId)?.lienStatut === "LIE") continue;
@@ -299,7 +346,7 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
       const n = c.lignes.find((x) => x.id === l.id);
       if (!n) continue;
       const ecart = l.quantite - n.quantite; // > 0 : moins vendu → retour en stock
-      if (ecart !== 0 && c.repercuterStock) {
+      if (ecart !== 0 && c.repercuterStock && l.typeVente !== "DECANTE") {
         await appliquerMouvement(tx, {
           formatId: l.formatId,
           quantite: ecart,
@@ -378,6 +425,7 @@ export async function annulerVente(
     let sync = false;
     if (p.retourStock) {
       for (const l of v.lignes) {
+        if (l.typeVente === "DECANTE") continue;
         await appliquerMouvement(tx, {
           formatId: l.formatId,
           quantite: l.quantite,
