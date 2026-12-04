@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { annulerVente, corrigerVente, enregistrerVente, type SaisieVente } from "@/lib/services/ventes";
 import { saisirStockLieu } from "@/lib/services/stock";
+import { ficheClient, rechercherClients } from "@/lib/requetes/clients";
 import { annulerLot, creerLot, mettreEnPlaceTesteur, retirerTesteur, transfererVersPm } from "@/lib/services/lots";
 import { importerCommande } from "@/lib/shopify/commandes";
 import { couvertureEspace } from "@/lib/requetes/couverture";
@@ -225,6 +226,33 @@ describe("Testeurs et marques maison", () => {
   it("seuls espèces, carte et virement sont acceptés comme moyen de paiement", async () => {
     await expect(enregistrerVente(vente({ moyenPaiement: "LYDIA", lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null }] }), admin)).rejects.toThrow(/corriger/);
     await expect(enregistrerVente(vente({ moyenPaiement: "CHEQUE", lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null }] }), admin)).rejects.toThrow(/corriger/);
+  });
+
+  it("chaque vente rejoint la fiche de son client (casse et accents ignorés) ; un client de passage n'en a pas", async () => {
+    const ligne = [{ formatId: formatPm, quantite: 1, prixUnitaireCents: 1000 }];
+    const r1 = await enregistrerVente(vente({ client: "Mme Élodie Fiche", lignes: ligne }), admin);
+    const r2 = await enregistrerVente(vente({ client: "  mme elodie   FICHE ", lignes: ligne }), admin);
+    const r3 = await enregistrerVente(vente({ client: "Client de passage", lignes: ligne }), admin);
+    const [v1, v2, v3] = await Promise.all([r1, r2, r3].map((r) => prisma.vente.findUniqueOrThrow({ where: { id: r.venteId } })));
+    expect(v1.clientId).toBeTruthy();
+    expect(v2.clientId).toBe(v1.clientId);
+    expect(v2.client).toBe("Mme Élodie Fiche"); // le nom de la fiche fait foi
+    expect(v3.clientId).toBeNull();
+
+    // Fiche choisie dans la liste, puis correction du nom vers un autre client.
+    const r4 = await enregistrerVente(vente({ client: "peu importe", clientId: v1.clientId, lignes: ligne }), admin);
+    expect((await prisma.vente.findUniqueOrThrow({ where: { id: r4.venteId } })).clientId).toBe(v1.clientId);
+    const l = await prisma.ligneVente.findFirstOrThrow({ where: { venteId: r4.venteId } });
+    await corrigerVente(r4.venteId, { motif: "Mauvais client", client: "M. Autre Fiche", commentaire: null, dateVente: auj, zoneId: null, coutCommandeCents: null, repercuterStock: false, lignes: [{ id: l.id, quantite: 1, prixUnitaireCents: 1000, coutUnitaireCents: l.coutUnitaireCents }] }, admin);
+    const v4 = await prisma.vente.findUniqueOrThrow({ where: { id: r4.venteId }, include: { fiche: true } });
+    expect(v4.fiche?.nom).toBe("M. Autre Fiche");
+
+    const f = await ficheClient("pm", v1.clientId!);
+    expect(f).toMatchObject({ achats: 2, totalCents: 2000 });
+    expect((await rechercherClients("pm", "ELODIE")).map((c) => c.nom)).toContain("Mme Élodie Fiche");
+    // Une fiche d'un autre espace n'est jamais rattachée.
+    const r5 = await enregistrerVente(vente({ client: "x", clientId: v1.clientId, lignes: [{ formatId: formatMaya, quantite: 1, prixUnitaireCents: 500 }] }), admin, { espace: "maya" }).catch((e) => e);
+    if (!(r5 instanceof Error)) expect((await prisma.vente.findUniqueOrThrow({ where: { id: r5.venteId } })).clientId).not.toBe(v1.clientId);
   });
 
   it("une vente blister sort le stock comme un flacon complet et le signale dans le libellé", async () => {

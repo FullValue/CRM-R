@@ -32,6 +32,7 @@ model Activite {
   references     Reference[]
   formats        Format[]
   ventes         Vente[]
+  clients        Client[]
   zones          Zone[]
   depenses       Depense[]
   lots           Lot[]
@@ -243,7 +244,9 @@ model Vente {
   // Identifiant de la tentative fourni par le client (VEN-02) : une relance
   // réutilise la même clé et retrouve la vente déjà enregistrée.
   cleIdempotence     String            @unique
-  client             String
+  client             String // nom saisi, conservé tel quel (historique)
+  // Fiche client de la vente (null : client de passage, sans fiche)
+  clientId           String?
   commentaire        String?
   dateVente          String // AAAA-MM-JJ, Europe/Paris
   saisieLe           DateTime          @default(now())
@@ -285,11 +288,32 @@ model Vente {
   vendeur            Utilisateur       @relation("VenteVendeur", fields: [vendeurId], references: [id])
   auteur             Utilisateur       @relation("VenteAuteur", fields: [auteurId], references: [id])
   zone               Zone?             @relation(fields: [zoneId], references: [id])
+  fiche              Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
   lignes             LigneVente[]
   corrections        CorrectionVente[]
 
   @@index([activiteId, dateVente])
   @@index([vendeurId])
+  @@index([clientId])
+}
+
+/// Fiche client d'un espace : coordonnées et historique d'achat (ses ventes).
+/// Une vente est rattachée à la fiche dont le nom normalisé est identique
+/// (casse, accents et espaces ignorés).
+model Client {
+  id           String   @id @default(cuid())
+  activiteId   String
+  nom          String
+  nomNormalise String
+  telephone    String?
+  email        String?
+  note         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  activite     Activite @relation(fields: [activiteId], references: [id])
+  ventes       Vente[]
+
+  @@unique([activiteId, nomNormalise])
 }
 
 model LigneVente {

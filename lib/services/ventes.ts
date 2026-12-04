@@ -10,6 +10,7 @@ import type { UtilisateurCourant } from "@/lib/auth/acces";
 import { appliquerMouvement, planifierAjustementShopify } from "./stock";
 import { consommerFifo, coutImpute, libererConsommations } from "./lots";
 import { ErreurMetier } from "./resultat";
+import { ficheDeVente } from "./clients";
 
 export const ESPACE_VENTES = "pm";
 
@@ -26,6 +27,8 @@ export type LigneSaisie = { formatId: string; quantite: number; prixUnitaireCent
 export type SaisieVente = {
   cleIdempotence: string;
   client: string;
+  /** Fiche client choisie dans la liste (sinon retrouvée ou créée d'après le nom). */
+  clientId?: string | null;
   commentaire?: string;
   dateVente: string;
   canal: string;
@@ -224,12 +227,15 @@ export async function enregistrerVente(
       const sourceStock: Emplacement =
         espace !== "pm" || options.depuisShopify ? "DEPOT" : estEmplacement(s.sourceStock) ? s.sourceStock : emplacementParDefaut(canal);
       const numero = await prochainNumero(tx, s.dateVente, espace);
+      // Fiche client : historique d'achat et recherche à la vente suivante.
+      const fiche = await ficheDeVente(tx, espace, s.client, s.clientId);
       const vente = await tx.vente.create({
         data: {
           activiteId: espace,
           numero,
           cleIdempotence: s.cleIdempotence,
-          client: s.client,
+          client: fiche?.nom ?? s.client.trim(),
+          clientId: fiche?.id ?? null,
           commentaire: s.commentaire || null,
           dateVente: s.dateVente,
           vendeurId,
@@ -360,6 +366,8 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
     if (v.statut === "ANNULEE") throw new ErreurMetier("Une vente annulée ne peut plus être corrigée.");
     const avant = photo(v, v.lignes);
     const zone = c.zoneId ? await tx.zone.findFirst({ where: { id: c.zoneId, activiteId: espace } }) : null;
+    // Un client renommé à la correction rejoint la fiche correspondant au nouveau nom.
+    const fiche = c.client.trim() === v.client ? (v.clientId ? { id: v.clientId } : null) : await ficheDeVente(tx, espace, c.client);
 
     const correction = await tx.correctionVente.create({
       data: { venteId, type: "CORRECTION", motif: c.motif, avant: "{}", apres: "{}", effetStock: c.repercuterStock, auteurNom: auteur.nom },
@@ -407,7 +415,8 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
     const maj = await tx.vente.update({
       where: { id: venteId },
       data: {
-        client: c.client,
+        client: c.client.trim(),
+        clientId: fiche?.id ?? null,
         commentaire: c.commentaire,
         dateVente: c.dateVente,
         zoneId: zone?.id ?? null,

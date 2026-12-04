@@ -12,6 +12,7 @@ import { retirerTesteur } from "@/lib/services/lots";
 const schemaVente = z.object({
   cleIdempotence: z.string().min(8).max(80),
   client: z.string().trim().max(120),
+  clientId: z.string().max(40).nullable().optional(),
   commentaire: z.string().trim().max(500).optional(),
   dateVente: z.string(),
   canal: z.string().default("TERRAIN"),

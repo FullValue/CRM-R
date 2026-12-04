@@ -8,7 +8,7 @@ import {
   ArrowUpRightIcon, BarChart3Icon, BookOpenIcon, BoxesIcon, CalculatorIcon, CalendarClockIcon, ChevronDownIcon,
   CoinsIcon, FileClockIcon, FileUpIcon, LayoutDashboardIcon, LogOutIcon, MapIcon, MenuIcon,
   PaletteIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, ReceiptIcon, RefreshCwIcon,
-  Settings2Icon, ShoppingBagIcon, TruckIcon, UsersIcon, WalletIcon, PackageIcon, FlaskConicalIcon, WrenchIcon, type LucideIcon, CarFrontIcon } from "lucide-react";
+  Settings2Icon, ShoppingBagIcon, TruckIcon, UsersIcon, WalletIcon, PackageIcon, FlaskConicalIcon, WrenchIcon, type LucideIcon, CarFrontIcon, ContactIcon } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -32,6 +32,7 @@ const MENUS: Record<EspaceId, Groupe[]> = {
     { titre: "Ventes", liens: [
       { titre: "Nouvelle vente", href: "/maya/ventes/nouvelle", icone: PlusIcon },
       { titre: "Journal des ventes", href: "/maya/ventes", icone: ShoppingBagIcon },
+      { titre: "Clients", href: "/maya/clients", icone: ContactIcon },
     ] },
     { titre: "Produits", liens: [
       { titre: "Catalogue", href: "/maya/catalogue", icone: BookOpenIcon },
@@ -47,6 +48,7 @@ const MENUS: Record<EspaceId, Groupe[]> = {
       { titre: "Tableau de bord", href: "/amari/finances", icone: LayoutDashboardIcon },
       { titre: "Nouvelle vente", href: "/amari/ventes/nouvelle", icone: PlusIcon },
       { titre: "Journal des ventes", href: "/amari/ventes", icone: ShoppingBagIcon },
+      { titre: "Clients", href: "/amari/clients", icone: ContactIcon },
     ] },
     { titre: "Finances", liens: [
       { titre: "Amortissements", href: "/amari/amortissements", icone: WrenchIcon },
@@ -66,6 +68,7 @@ const MENUS: Record<EspaceId, Groupe[]> = {
       { titre: "Tableau de bord", href: "/pm/tableau-de-bord", icone: LayoutDashboardIcon },
       { titre: "Nouvelle vente", href: "/pm/ventes/nouvelle", icone: PlusIcon },
       { titre: "Journal des ventes", href: "/pm/ventes", icone: ShoppingBagIcon },
+      { titre: "Clients", href: "/pm/clients", icone: ContactIcon },
       ...(PLANIFICATION_LIVRAISONS ? [{ titre: "Livraisons", href: "/pm/livraisons", icone: TruckIcon }] : []),
       { titre: "Zones et carte", href: "/pm/zones", icone: MapIcon },
     ] },

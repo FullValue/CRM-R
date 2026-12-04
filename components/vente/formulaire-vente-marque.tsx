@@ -14,6 +14,7 @@ import { ChoixFormat, type OptionFormat } from "@/components/lots/choix-format";
 import { declarerVenteMarque } from "@/app/actions/ventes";
 import { euros, saisieVersCents } from "@/lib/argent";
 import { CANAUX, MOYENS_PAIEMENT, MOYENS_PAIEMENT_PROPOSES } from "@/lib/domaine";
+import { ChampClient } from "@/components/vente/champ-client";
 
 type OptionPrix = OptionFormat & { prixCents: number };
 type Ligne = { cle: number; formatId: string; quantite: string; prix: string };
@@ -25,6 +26,7 @@ export function FormulaireVenteMarque({ espace, options, aujourdhui }: { espace:
   const router = useRouter();
   const [cle] = useState(() => crypto.randomUUID());
   const [client, setClient] = useState("");
+  const [clientId, setClientId] = useState<string | null>(null);
   const [date, setDate] = useState(aujourdhui);
   const [canal, setCanal] = useState<string>("BOUTIQUE");
   const [lignes, setLignes] = useState<Ligne[]>([{ cle: 0, formatId: "", quantite: "1", prix: "" }]);
@@ -45,6 +47,7 @@ export function FormulaireVenteMarque({ espace, options, aujourdhui }: { espace:
       const r = await declarerVenteMarque(espace, {
         cleIdempotence: cle,
         client: client.trim(),
+        clientId,
         dateVente: date,
         canal,
         zoneId: null,
@@ -69,7 +72,7 @@ export function FormulaireVenteMarque({ espace, options, aujourdhui }: { espace:
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-2 sm:col-span-1">
             <Label htmlFor="vm-client">Client</Label>
-            <Input id="vm-client" value={client} onChange={(e) => setClient(e.target.value)} placeholder="Nom, boutique, revendeur…" aria-invalid={!!champs.client || undefined} />
+            <ChampClient espace={espace} id="vm-client" nom={client} clientId={clientId} invalide={!!champs.client} placeholder="Nom, boutique, revendeur…" onChange={(n, idc) => { setClient(n); setClientId(idc); }} />
             {champs.client && <p className="text-sm text-destructive">{champs.client}</p>}
           </div>
           <div className="space-y-2">

@@ -89,7 +89,7 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
           </CardHeader>
           <CardContent>
             <dl className="grid gap-4 sm:grid-cols-3">
-              <Info label="Client">{v.client}</Info>
+              <Info label="Client">{v.clientId ? <Link href={`/${espace}/clients/${v.clientId}`} className="hover:underline">{v.client}</Link> : v.client}</Info>
               <Info label="Date de vente">{dateCourte(v.dateVente)}</Info>
               <Info label="Saisie le">{horodatage(v.saisieLe)}</Info>
               <Info label="Vendeur">{v.vendeur.nom}</Info>

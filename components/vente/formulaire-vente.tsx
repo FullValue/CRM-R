@@ -26,6 +26,7 @@ import { SelecteurReference } from "@/components/vente/selecteur-reference";
 import { SelecteurTesteur } from "@/components/vente/selecteur-testeur";
 import { cn } from "@/lib/utils";
 import { TesteurFini } from "@/components/vente/testeur-fini";
+import { ChampClient } from "@/components/vente/champ-client";
 import type { TypeVente } from "@/lib/services/ventes";
 import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
@@ -71,6 +72,7 @@ export function FormulaireVente({
   const [cle, setCle] = useState(nouvelleCle);
   const [lignes, setLignes] = useState<Ligne[]>(() => [ligneVide("ligne-0")]);
   const [client, setClient] = useState("");
+  const [clientId, setClientId] = useState<string | null>(null);
   const [commentaire, setCommentaire] = useState("");
   const [dateVente, setDateVente] = useState(aujourdhui);
   // Un seul secteur (Île-de-France) : il est choisi d'office.
@@ -218,6 +220,7 @@ export function FormulaireVente({
     const payload = {
       cleIdempotence: cle,
       client: client.trim(),
+      clientId,
       commentaire: commentaire.trim() || undefined,
       dateVente,
       canal,
@@ -262,6 +265,7 @@ export function FormulaireVente({
     setCle(nouvelleCle());
     setLignes([ligneVide()]);
     setClient("");
+    setClientId(null);
     setCommentaire("");
     setCoutCommande("");
     setLivraisonDate("");
@@ -491,7 +495,7 @@ export function FormulaireVente({
 
         <Field data-invalid={!!erreurs.client || undefined}>
           <FieldLabel htmlFor="client">Client</FieldLabel>
-          <Input id="client" className="h-11" value={client} onChange={(e) => setClient(e.target.value)} placeholder="Ex. Mme Martin, client de passage" maxLength={120} autoComplete="off" />
+          <ChampClient espace="pm" id="client" nom={client} clientId={clientId} invalide={!!erreurs.client} placeholder="Nom ou téléphone (ou « client de passage »)" onChange={(n, idc) => { setClient(n); setClientId(idc); }} />
           {erreurs.client && <FieldError>{erreurs.client}</FieldError>}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
