@@ -153,6 +153,8 @@ export async function enregistrerVente(
           const t = testeurs.get(l.testeurId ?? "");
           if (!t) throw new ErreurMetier("Testeur introuvable dans cette activité.", { [`ligne-${i}-format`]: "Testeur introuvable." });
           if (t.statut !== "ACTIF") throw new ErreurMetier(`Le testeur ${t.reference.libelle} est retiré : on ne peut plus y prélever de décante.`, { [`ligne-${i}-format`]: "Testeur retiré." });
+          if (s.dateVente < t.dateMiseEnPlace)
+            throw new ErreurMetier(`Le testeur ${t.reference.libelle} a été mis en place le ${t.dateMiseEnPlace.split("-").reverse().join("/")} : une décante ne peut pas être datée avant.`, { dateVente: "Date antérieure à la mise en place du testeur." });
           lignes.push({
             formatId: t.formatId,
             referenceId: t.referenceId,
@@ -345,6 +347,9 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
     for (const l of v.lignes) {
       const n = c.lignes.find((x) => x.id === l.id);
       if (!n) continue;
+      // Une décante est une prestation unique : seul son prix se corrige.
+      if (l.typeVente === "DECANTE" && n.quantite !== l.quantite)
+        throw new ErreurMetier(`${l.formatLibelle} : la quantité d'une décante ne se corrige pas, corrigez son prix.`);
       const ecart = l.quantite - n.quantite; // > 0 : moins vendu → retour en stock
       if (ecart !== 0 && c.repercuterStock && l.typeVente !== "DECANTE") {
         await appliquerMouvement(tx, {

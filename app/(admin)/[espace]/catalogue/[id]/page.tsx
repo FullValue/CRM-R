@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { unitesFlacons } from "@/lib/calcul/vente";
 
 export async function generateMetadata({ params }: { params: Promise<{ espace: string; id: string }> }): Promise<Metadata> {
   const { espace, id } = await params;
@@ -44,7 +45,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
     prisma.ligneVente.count({ where: { referenceId: ref.id } }),
     prisma.ligneVente.findMany({
       where: { referenceId: ref.id, vente: { statut: "CONFIRMEE", dateVente: { gte: depuis } } },
-      select: { quantite: true, prixUnitaireCents: true, coutUnitaireCents: true },
+      select: { quantite: true, prixUnitaireCents: true, coutUnitaireCents: true, typeVente: true },
     }),
     prisma.ligneLot.findMany({
       where: { formatId: { in: formatIds }, lot: { statut: "ACTIF" } },
@@ -58,7 +59,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
   const rang = voisins.findIndex((v) => v.id === ref.id);
   const precedent = rang > 0 ? voisins[rang - 1] : null;
   const suivant = rang >= 0 && rang < voisins.length - 1 ? voisins[rang + 1] : null;
-  const vendus = ventes90.reduce((a, l) => a + l.quantite, 0);
+  const vendus = ventes90.reduce((a, l) => a + unitesFlacons(l), 0);
   const ca90 = ventes90.reduce((a, l) => a + l.quantite * l.prixUnitaireCents, 0);
   const marge90 = ventes90.reduce((a, l) => a + (l.coutUnitaireCents === null ? 0 : l.quantite * (l.prixUnitaireCents - l.coutUnitaireCents)), 0);
   const stockTotal = ref.formats.reduce((a, f) => a + Math.max(0, f.quantite), 0);
@@ -141,7 +142,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
       <div className="crm-kpi-grid">
         <Indicateur titre="En stock" vedette valeur={stockTotal} detail={ref.formats.filter((f) => f.etat === "ACTIF").map((f) => `${f.libelle} : ${f.quantite}`).join(" · ") || "Aucun format"} />
         <Indicateur titre="Prix" valeur={prix.length ? (Math.min(...prix) === Math.max(...prix) ? euros(prix[0]) : `${euros(Math.min(...prix))} – ${euros(Math.max(...prix))}`) : null} detail={`${ref.formats.length} format(s)`} />
-        <Indicateur titre="Pièces vendues (90 jours)" valeur={vendus} detail={vendus ? `${euros(ca90)} de CA · marge ${euros(marge90)}` : "Aucune vente récente"} />
+        <Indicateur titre="Pièces vendues (90 jours)" valeur={vendus} detail={ca90 ? `${euros(ca90)} de CA · marge ${euros(marge90)}` : "Aucune vente récente"} />
         <Indicateur titre="Testeurs en place" valeur={testeurs.filter((t) => t.statut === "ACTIF").length} detail={testeurs.length ? `${testeurs.length} au total` : "Aucun testeur"} lien={`/${espace}/testeurs`} />
       </div>
 

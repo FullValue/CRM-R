@@ -4,7 +4,7 @@ import { serieChiffreAffaires } from "@/lib/calcul/serie-ventes";
  * et scénarios de recette R06, R07, R10, R11, R15, R19, R20.
  */
 import { describe, expect, it } from "vitest";
-import { agregerVentes, rentabiliteVente } from "../calcul/vente";
+import { agregerVentes, rentabiliteVente, unitesFlacons } from "../calcul/vente";
 import { repartirMontants, repartirPourcentages } from "../calcul/repartition";
 import { syntheseTresorerie } from "../calcul/tresorerie";
 import { meilleuresJournees, meilleuresVentes } from "../calcul/classement";
@@ -166,6 +166,24 @@ describe("PIL-02 — classements (R15, R20)", () => {
     expect(meilleuresVentes(lignes, "reference", "unites")[0].libelle).toBe("Ambre");
     expect(meilleuresVentes(lignes, "reference", "ca")[0].libelle).toBe("Cuir");
     expect(meilleuresVentes(lignes, "reference", "ca")[0].unites).toBe(1);
+  });
+  it("une décante compte dans le CA mais pas comme un flacon vendu", () => {
+    const base = { venteStatut: "CONFIRMEE", dateVente: "2026-11-02", referenceId: "r1", referenceCode: "R1", referenceLibelle: "Oud", formatId: "f100" };
+    const c = meilleuresVentes(
+      [
+        { ...base, formatLibelle: "100 ml", quantite: 1, prixUnitaireCents: 18900 },
+        { ...base, formatLibelle: "Décante 10 ml", quantite: 1, prixUnitaireCents: 2500, typeVente: "DECANTE" },
+      ],
+      "format",
+      "ca",
+    );
+    expect(c.map((e) => [e.detail, e.unites, e.caCents])).toEqual([
+      ["R1 · 100 ml", 1, 18900],
+      ["R1 · Décantes", 0, 2500],
+    ]);
+    const parRef = meilleuresVentes([{ ...base, formatLibelle: "Décante 5 ml", quantite: 1, prixUnitaireCents: 1500, typeVente: "DECANTE" }], "reference", "unites");
+    expect(parRef[0]).toMatchObject({ unites: 0, caCents: 1500 });
+    expect(unitesFlacons({ quantite: 3, typeVente: "BLISTER" }) + unitesFlacons({ quantite: 1, typeVente: "DECANTE" })).toBe(3);
   });
   it("journées regroupées par date de vente", () => {
     const j = meilleuresJournees([

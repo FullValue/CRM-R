@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { euros } from "@/lib/argent";
 import { dateCourte, resoudrePeriode } from "@/lib/dates";
 import { CANAUX, ETATS_LIVRAISON, PROVENANCES_ZONE } from "@/lib/domaine";
-import { agregerVentes } from "@/lib/calcul/vente";
+import { agregerVentes, unitesFlacons } from "@/lib/calcul/vente";
 import { filtreVentes, ventesDetaillees, type FiltresVentes } from "@/lib/requetes/pm";
 import { lireReglages } from "@/lib/reglages";
 import { EntetePage } from "@/components/entete-page";
@@ -31,7 +31,7 @@ export default async function JournalVentes({ params, searchParams }: { params: 
   const where = filtreVentes(periode, sp);
   const [ventes, tous, refs, vendeurs, zones, reglages] = await Promise.all([
     ventesDetaillees(where, 500),
-    prisma.vente.findMany({ where, select: { statut: true, montantCents: true, coutCents: true, lignes: { select: { quantite: true } } } }),
+    prisma.vente.findMany({ where, select: { statut: true, montantCents: true, coutCents: true, lignes: { select: { quantite: true, typeVente: true } } } }),
     prisma.reference.findMany({ where: { activiteId: "pm" }, orderBy: { code: "asc" } }),
     prisma.utilisateur.findMany({ where: { habilitations: { some: { activiteId: "pm" } } }, orderBy: { nom: "asc" } }),
     prisma.zone.findMany({ where: { activiteId: "pm" }, orderBy: { libelle: "asc" } }),
@@ -39,7 +39,7 @@ export default async function JournalVentes({ params, searchParams }: { params: 
   ]);
   // Totaux sur l'ensemble des ventes filtrées (pas seulement les lignes affichées).
   const ag = agregerVentes(tous);
-  const unites = tous.filter((v) => v.statut !== "ANNULEE").reduce((a, v) => a + v.lignes.reduce((b, l) => b + l.quantite, 0), 0);
+  const unites = tous.filter((v) => v.statut !== "ANNULEE").reduce((a, v) => a + v.lignes.reduce((b, l) => b + unitesFlacons(l), 0), 0);
 
   return (
     <div className="space-y-6">
@@ -135,7 +135,7 @@ export default async function JournalVentes({ params, searchParams }: { params: 
                     </div>
                   ))}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{v.lignes.reduce((a, l) => a + l.quantite, 0)}</TableCell>
+                <TableCell className="text-right tabular-nums">{v.lignes.reduce((a, l) => a + unitesFlacons(l), 0)}</TableCell>
                 <TableCell className="text-right tabular-nums font-medium">{euros(v.montantCents)}</TableCell>
                 <TableCell className="text-sm">
                   {v.zoneLibelle ?? <span className="text-muted-foreground">Non renseignée</span>}

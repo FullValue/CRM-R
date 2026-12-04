@@ -11,7 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { centsVersSaisie, euros } from "@/lib/argent";
 import { annulerVenteAction, corrigerVenteAction, livraisonAction, reglerVenteAction } from "@/app/actions/ventes";
 
-type LigneV = { id: string; referenceLibelle: string; formatLibelle: string; quantite: number; prixUnitaireCents: number; coutUnitaireCents: number | null };
+type LigneV = { id: string; referenceLibelle: string; formatLibelle: string; quantite: number; prixUnitaireCents: number; coutUnitaireCents: number | null; typeVente?: string | null };
 
 export function CorrigerVente({
   vente,
@@ -51,7 +51,8 @@ export function CorrigerVente({
             </div>
             <label className="space-y-1">
               <span className="text-xs text-muted-foreground">Qté</span>
-              <Input name={`quantite-${l.id}`} inputMode="numeric" defaultValue={l.quantite} />
+              {/* Une décante ne se corrige qu'en prix. */}
+              <Input name={`quantite-${l.id}`} inputMode="numeric" defaultValue={l.quantite} readOnly={l.typeVente === "DECANTE"} aria-readonly={l.typeVente === "DECANTE"} className={l.typeVente === "DECANTE" ? "text-muted-foreground" : undefined} />
             </label>
             <label className="space-y-1">
               <span className="text-xs text-muted-foreground">Prix unit.</span>

@@ -126,6 +126,24 @@ describe("Testeurs et marques maison", () => {
     expect((await couvertureEspace("pm")).testeurs.find((x) => x.id === t.id)?.couverture.couvertCents).toBe(0);
   });
 
+  it("une décante ne peut ni précéder la mise en place du testeur, ni changer de quantité à la correction", async () => {
+    const ref = await prisma.reference.create({ data: { activiteId: "pm", code: "LOT-P5", libelle: "Décante datée" } });
+    const f = await prisma.format.create({ data: { activiteId: "pm", referenceId: ref.id, sku: "LOT-P5-100", libelle: "100 ml", prixVenteCents: 15000, quantite: 2 } });
+    await prisma.prixTouche.create({ data: { referenceId: ref.id, coutCents: 6000, dateEffet: new Date(Date.now() - 1000) } });
+    const t = await mettreEnPlaceTesteur("pm", { formatId: f.id, date: auj, emplacement: "Camion", note: null }, admin);
+    const ligne = { formatId: "", quantite: 1, prixUnitaireCents: 2000, type: "DECANTE" as const, testeurId: t.id, decanteMl: 5 };
+
+    await expect(enregistrerVente(vente({ dateVente: ajouterJours(auj, -1), regleeLe: null, lignes: [ligne] }), admin)).rejects.toThrow(/mis en place/);
+
+    const r = await enregistrerVente(vente({ lignes: [ligne] }), admin);
+    const l = await prisma.ligneVente.findFirstOrThrow({ where: { venteId: r.venteId } });
+    const correction = { motif: "Erreur", client: "Client lot", commentaire: null, dateVente: auj, zoneId: null, coutCommandeCents: null, repercuterStock: true };
+    await expect(corrigerVente(r.venteId, { ...correction, lignes: [{ id: l.id, quantite: 3, prixUnitaireCents: 2000, coutUnitaireCents: 0 }] }, admin)).rejects.toThrow(/décante/i);
+    // Le prix, lui, se corrige.
+    await corrigerVente(r.venteId, { ...correction, lignes: [{ id: l.id, quantite: 1, prixUnitaireCents: 1800, coutUnitaireCents: 0 }] }, admin);
+    expect((await prisma.vente.findUniqueOrThrow({ where: { id: r.venteId } })).montantCents).toBe(1800);
+  });
+
   it("une vente blister sort le stock comme un flacon complet et le signale dans le libellé", async () => {
     const r = await enregistrerVente(vente({ lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null, type: "BLISTER" }] }), admin);
     const l = await prisma.ligneVente.findFirstOrThrow({ where: { venteId: r.venteId } });

@@ -4,6 +4,8 @@
  * utilisés : une référence archivée reste classée sur sa période.
  */
 
+import { unitesFlacons } from "./vente";
+
 export type LigneClassable = {
   venteStatut: string;
   dateVente: string;
@@ -14,6 +16,7 @@ export type LigneClassable = {
   formatLibelle: string;
   quantite: number;
   prixUnitaireCents: number;
+  typeVente?: string | null;
 };
 
 export type EntreeClassement = {
@@ -32,15 +35,18 @@ export function meilleuresVentes(
   const map = new Map<string, EntreeClassement>();
   for (const l of lignes) {
     if (l.venteStatut === "ANNULEE") continue;
-    const cle = regroupement === "reference" ? l.referenceId : l.formatId;
+    // Les décantes d'une référence forment leur propre ligne au classement par
+    // format : elles ne sont pas des ventes du flacon dont le testeur est issu.
+    const decante = l.typeVente === "DECANTE";
+    const cle = regroupement === "reference" ? l.referenceId : decante ? `${l.referenceId}:decantes` : l.formatId;
     const e = map.get(cle) ?? {
       cle,
       libelle: l.referenceLibelle,
-      detail: regroupement === "reference" ? l.referenceCode : `${l.referenceCode} · ${l.formatLibelle}`,
+      detail: regroupement === "reference" ? l.referenceCode : `${l.referenceCode} · ${decante ? "Décantes" : l.formatLibelle}`,
       unites: 0,
       caCents: 0,
     };
-    e.unites += l.quantite;
+    e.unites += unitesFlacons(l);
     e.caCents += l.quantite * l.prixUnitaireCents;
     map.set(cle, e);
   }

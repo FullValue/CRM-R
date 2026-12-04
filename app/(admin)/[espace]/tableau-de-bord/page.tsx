@@ -6,7 +6,7 @@ import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { euros, nombre, pourcent } from "@/lib/argent";
 import { dateCourte, dateLongue, resoudrePeriode } from "@/lib/dates";
-import { agregerVentes } from "@/lib/calcul/vente";
+import { agregerVentes, unitesFlacons } from "@/lib/calcul/vente";
 import { meilleuresJournees, meilleuresVentes } from "@/lib/calcul/classement";
 import { filtreVentes, ventesDetaillees } from "@/lib/requetes/pm";
 import { etatCamion } from "@/lib/requetes/camion";
@@ -47,7 +47,7 @@ export default async function TableauPM({
   const ag = agregerVentes(ventes);
   const eligibles = ventes.filter((v) => v.statut !== "ANNULEE");
   const lignes = eligibles.flatMap((v) => v.lignes.map((l) => ({ ...l, venteStatut: v.statut, dateVente: v.dateVente })));
-  const unites = lignes.reduce((a, l) => a + l.quantite, 0);
+  const unites = lignes.reduce((a, l) => a + unitesFlacons(l), 0);
   const tri = sp.tri === "ca" ? "ca" : "unites";
   const groupe = sp.groupe === "format" ? "format" : "reference";
   const top = meilleuresVentes(lignes, groupe, tri).slice(0, 8);

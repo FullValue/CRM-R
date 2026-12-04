@@ -27,6 +27,14 @@ export type Rentabilite = {
   tauxMarge: number | null;
 };
 
+/**
+ * Flacons sortis par une ligne de vente. Une décante (prélevée sur un testeur)
+ * entre dans le CA mais ne compte pas comme un flacon vendu.
+ */
+export function unitesFlacons(l: { quantite: number; typeVente?: string | null }): number {
+  return l.typeVente === "DECANTE" ? 0 : l.quantite;
+}
+
 export function montantLignes(lignes: readonly LigneRentabilite[]): number {
   return lignes.reduce((acc, l) => acc + l.quantite * l.prixUnitaireCents, 0);
 }

@@ -24,7 +24,11 @@ function vente(p: Partial<SaisieVente> & { lignes: SaisieVente["lignes"] }): Sai
 }
 
 beforeAll(async () => {
-  await prisma.activite.createMany({ data: [{ id: "pm", nom: "Parfumerie Mobile" }, { id: "amari", nom: "Atelier Amari" }, { id: "maya", nom: "Maison Maya" }] });
+  // Base partagée avec les autres fichiers de test, dans un ordre variable :
+  // les activités peuvent déjà exister.
+  for (const [id, nom] of [["pm", "Parfumerie Mobile"], ["amari", "Atelier Amari"], ["maya", "Maison Maya"]]) {
+    await prisma.activite.upsert({ where: { id }, create: { id, nom }, update: {} });
+  }
   const a = await prisma.utilisateur.create({ data: { email: "a@test", nom: "Admin", role: "ADMIN", motDePasseHash: "x", habilitations: { create: [{ activiteId: "pm" }, { activiteId: "amari" }] } } });
   const v = await prisma.utilisateur.create({ data: { email: "v@test", nom: "Vendeur", role: "VENDEUR", motDePasseHash: "x", habilitations: { create: [{ activiteId: "pm" }] } } });
   admin = { id: a.id, nom: a.nom, email: a.email, role: "ADMIN", gestionnaire: true, prixModifiable: true, espaces: ["pm", "amari"] };
