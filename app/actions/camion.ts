@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { journaliser } from "@/lib/audit";
 import { verifierEspaceAdmin } from "@/lib/auth/acces";
-import { deplacerVersCamion, planifierAjustementShopify } from "@/lib/services/stock";
+import { deplacerVersCamion, planifierAjustementShopify, saisirStockLieu } from "@/lib/services/stock";
 import { ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
 
 const schemaChargement = z.object({
@@ -15,6 +15,8 @@ const schemaChargement = z.object({
 
 function rafraichir() {
   revalidatePath("/pm", "layout");
+  revalidatePath("/pm/stock");
+  revalidatePath("/pm/catalogue", "layout");
   revalidatePath("/tournee");
   revalidatePath("/vendeur", "layout");
   revalidatePath("/tableau-de-bord");
@@ -79,5 +81,16 @@ export async function seuilCamionPourTous(seuil: number): Promise<Resultat> {
     const maj = await prisma.format.updateMany({ where: { activiteId: "pm", etat: "ACTIF" }, data: { seuilCamion: seuil } });
     rafraichir();
     return { ok: true, message: `Seuil de ${seuil} appliqué à ${maj.count} article(s).` };
+  });
+}
+
+/** Saisie directe du stock du camion ou du dépôt depuis sa ligne (voir saisirStockLieu). */
+export async function fixerStockLieu(formatId: string, emplacement: "CAMION" | "DEPOT", valeur: number): Promise<Resultat<{ delta: number }>> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin("pm");
+    const delta = await saisirStockLieu({ formatId, emplacement, valeur, auteur: u });
+    rafraichir();
+    const lieu = emplacement === "CAMION" ? "camion" : "dépôt";
+    return { ok: true, message: delta === 0 ? "Stock inchangé." : `Stock ${lieu} : ${delta > 0 ? "+" : ""}${delta}.`, donnees: { delta } };
   });
 }

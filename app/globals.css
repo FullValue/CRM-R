@@ -1778,7 +1778,7 @@ html[data-mode="livraison"] .crm-logo { color: #0b0b0c; }
 .crm-camion { display: grid; gap: 12px; padding-bottom: 8px; }
 .crm-camion-outils { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .crm-camion-liste { display: grid; gap: 8px; }
-.crm-camion-liste > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 16px; padding: 12px 14px; border-radius: 18px; background: var(--crm-carte, #fff); box-shadow: var(--crm-ombre); border-left: 3px solid transparent; transition: border-color .2s, box-shadow .2s; }
+.crm-camion-liste > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 12px 14px; border-radius: 18px; background: var(--crm-carte, #fff); box-shadow: var(--crm-ombre); border-left: 3px solid transparent; transition: border-color .2s, box-shadow .2s; }
 .crm-camion-liste > li[data-niveau="bas"] { border-left-color: #ff9f0a; }
 .crm-camion-liste > li[data-niveau="vide"] { border-left-color: #ff3b30; }
 .crm-camion-liste > li[data-modifie] { box-shadow: var(--crm-ombre), 0 0 0 2px color-mix(in srgb, var(--crm-accent) 45%, transparent); }
@@ -1797,6 +1797,10 @@ html[data-mode="livraison"] .crm-logo { color: #0b0b0c; }
 .crm-camion-stocks [data-niveau="vide"] dd { color: #ff3b30; }
 .crm-camion-seuil { width: 44px; height: 28px; border-radius: 8px; background: var(--crm-fill); font: 600 .9rem/1 var(--crm-display); text-align: center; font-variant-numeric: tabular-nums; }
 .crm-camion-seuil:focus-visible { outline: 2px solid var(--crm-accent); outline-offset: 1px; }
+/* Stock du dépôt et du camion, modifiable sur place : le chiffre garde son poids et sa couleur d'alerte. */
+.crm-camion-stock { width: 56px; height: 32px; border-radius: 8px; background: var(--crm-fill); color: inherit; font: 700 1.05rem/1 var(--crm-display); text-align: center; font-variant-numeric: tabular-nums; cursor: text; }
+.crm-camion-stock:hover { box-shadow: inset 0 0 0 1px var(--border); }
+.crm-camion-stock:focus-visible { outline: 2px solid var(--crm-accent); outline-offset: 1px; background: var(--background); }
 .crm-camion-pas { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; background: var(--crm-fill); }
 .crm-camion-pas button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--crm-carte, #fff); box-shadow: 0 1px 2px rgb(0 0 0 / 8%); transition: transform .15s var(--crm-ease), opacity .2s; }
 .crm-camion-pas button:active { transform: scale(.9); }
@@ -1814,7 +1818,6 @@ html[data-mode="livraison"] .crm-logo { color: #0b0b0c; }
   .crm-camion-liste > li { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; }
   .crm-camion-stocks { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
   .crm-camion-pas { grid-column: 2; grid-row: 1; }
-  .crm-camion-modifier { grid-column: 2; grid-row: 2; justify-self: end; }
   .crm-camion-stocks { grid-column: 1 / 2; }
   .crm-camion-barre { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
@@ -1844,7 +1847,3 @@ html[data-mode="livraison"] .crm-alerte-camion li, html[data-mode="livraison"] .
   .crm-alerte-camion ul { grid-template-columns: 1fr 1fr; }
 }
 
-.crm-camion-modifier { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--crm-fill); font-size: .8rem; font-weight: 600; transition: background-color .2s, transform .15s var(--crm-ease); }
-.crm-camion-modifier:hover { background: var(--crm-fill-fort, var(--crm-fill)); }
-.crm-camion-modifier:active { transform: scale(.95); }
-.crm-camion-modifier svg { width: 14px; height: 14px; }

@@ -1,4 +1,5 @@
-import type { Tx } from "@/lib/db";
+import { prisma, type Tx } from "@/lib/db";
+import { journaliser } from "@/lib/audit";
 import type { Emplacement } from "@/lib/domaine";
 import { ErreurMetier } from "./resultat";
 
@@ -132,4 +133,30 @@ export async function planifierAjustementShopify(
     data: { formatId: p.formatId, delta: p.delta, cle: p.cle, venteId: p.venteId ?? null, boutiqueId: boutique?.id ?? null },
   });
   return true;
+}
+
+/**
+ * Saisie directe du stock d'un emplacement (Parfumerie Mobile) : on indique le
+ * nombre d'unités réellement présentes au camion ou au dépôt, l'écart devient
+ * un mouvement tracé (ajout ou retrait). Le stock total change ; un transfert
+ * dépôt ↔ camion passe par deplacerVersCamion. L'écart est calculé dans la
+ * transaction, sur le stock à cet instant. Renvoie l'écart appliqué.
+ */
+export async function saisirStockLieu(p: { formatId: string; emplacement: Emplacement; valeur: number; auteur: { id: string; nom: string } }): Promise<number> {
+  if (!Number.isInteger(p.valeur) || p.valeur < 0 || p.valeur > 100000) throw new ErreurMetier("Nombre d'unités entier, positif ou nul.");
+  if (p.emplacement !== "CAMION" && p.emplacement !== "DEPOT") throw new ErreurMetier("Emplacement inconnu.");
+  const lieu = p.emplacement === "CAMION" ? "camion" : "dépôt";
+  return prisma.$transaction(async (tx) => {
+    const f = await tx.format.findFirst({ where: { id: p.formatId, activiteId: "pm" }, include: { reference: true } });
+    if (!f) throw new ErreurMetier("Article introuvable.");
+    const actuel = p.emplacement === "CAMION" ? f.quantiteCamion : f.quantite - f.quantiteCamion;
+    const ecart = p.valeur - actuel;
+    if (ecart === 0) return 0;
+    const motif = `Stock ${lieu} saisi : ${actuel} → ${p.valeur}`;
+    const m = await appliquerMouvement(tx, { formatId: f.id, quantite: ecart, type: ecart > 0 ? "ENTREE" : "AJUSTEMENT", origine: "CRM", auteur: p.auteur, motif, politique: "AUTORISER", emplacement: p.emplacement });
+    // Shopify suit le dépôt.
+    if (p.emplacement === "DEPOT") await planifierAjustementShopify(tx, { formatId: f.id, delta: ecart, cle: `mouvement:${m.id}` });
+    await journaliser({ activiteId: "pm", auteur: p.auteur, action: "stock.mouvement", entite: "Format", entiteId: f.id, resume: `${f.reference.libelle} ${f.libelle} : ${lieu} ${actuel} → ${p.valeur} (${ecart > 0 ? "+" : ""}${ecart})`, motif }, tx);
+    return ecart;
+  });
 }

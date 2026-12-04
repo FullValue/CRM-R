@@ -5,6 +5,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { annulerVente, corrigerVente, enregistrerVente, type SaisieVente } from "@/lib/services/ventes";
+import { saisirStockLieu } from "@/lib/services/stock";
 import { annulerLot, creerLot, mettreEnPlaceTesteur, retirerTesteur, transfererVersPm } from "@/lib/services/lots";
 import { importerCommande } from "@/lib/shopify/commandes";
 import { couvertureEspace } from "@/lib/requetes/couverture";
@@ -198,6 +199,27 @@ describe("Testeurs et marques maison", () => {
     await retirerTesteur("pm", t.id, auj, admin, { remettre: true, origine: "VENDEUR" });
     expect(await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).toMatchObject({ quantite: 2, quantiteCamion: 0 });
     expect(await prisma.mouvementStock.findMany({ where: { formatId: f.id, type: "TESTEUR" }, orderBy: { createdAt: "asc" } })).toMatchObject([{ emplacement: "CAMION", origine: "CRM" }, { emplacement: "DEPOT", origine: "VENDEUR" }]);
+  });
+
+  it("le stock du camion et du dépôt se saisit directement : l'écart devient un mouvement tracé", async () => {
+    const ref = await prisma.reference.create({ data: { activiteId: "pm", code: "LOT-P9", libelle: "Saisie directe" } });
+    const f = await prisma.format.create({ data: { activiteId: "pm", referenceId: ref.id, sku: "LOT-P9-50", libelle: "50 ml", prixVenteCents: 9000, quantite: 10, quantiteCamion: 3 } });
+    const lire = async () => { const x = await prisma.format.findUniqueOrThrow({ where: { id: f.id } }); return { camion: x.quantiteCamion, depot: x.quantite - x.quantiteCamion }; };
+
+    expect(await saisirStockLieu({ formatId: f.id, emplacement: "CAMION", valeur: 5, auteur: admin })).toBe(2);
+    expect(await lire()).toEqual({ camion: 5, depot: 7 });
+    expect(await saisirStockLieu({ formatId: f.id, emplacement: "DEPOT", valeur: 4, auteur: admin })).toBe(-3);
+    expect(await lire()).toEqual({ camion: 5, depot: 4 });
+    expect(await saisirStockLieu({ formatId: f.id, emplacement: "DEPOT", valeur: 4, auteur: admin })).toBe(0);
+    expect(await saisirStockLieu({ formatId: f.id, emplacement: "CAMION", valeur: 0, auteur: admin })).toBe(-5);
+    expect(await lire()).toEqual({ camion: 0, depot: 4 });
+    const m = await prisma.mouvementStock.findMany({ where: { formatId: f.id }, orderBy: { createdAt: "asc" } });
+    expect(m.map((x) => [x.emplacement, x.quantite, x.motif])).toEqual([
+      ["CAMION", 2, "Stock camion saisi : 3 → 5"],
+      ["DEPOT", -3, "Stock dépôt saisi : 7 → 4"],
+      ["CAMION", -5, "Stock camion saisi : 5 → 0"],
+    ]);
+    await expect(saisirStockLieu({ formatId: f.id, emplacement: "DEPOT", valeur: -1, auteur: admin })).rejects.toThrow(/positif/);
   });
 
   it("une vente blister sort le stock comme un flacon complet et le signale dans le libellé", async () => {

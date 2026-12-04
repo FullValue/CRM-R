@@ -3,11 +3,10 @@
 import { useDeferredValue, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { PencilIcon, ArrowDownToLineIcon, ArrowUpFromLineIcon, BellRingIcon, MinusIcon, PlusIcon, SearchIcon, SparklesIcon, XIcon } from "lucide-react";
+import { ArrowDownToLineIcon, ArrowUpFromLineIcon, BellRingIcon, MinusIcon, PlusIcon, SearchIcon, SparklesIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { chargerCamion, majSeuilCamion } from "@/app/actions/camion";
-import { MouvementStock } from "@/components/catalogue/actions-fiche";
+import { chargerCamion, fixerStockLieu, majSeuilCamion } from "@/app/actions/camion";
 import type { ArticleCamion } from "@/lib/requetes/camion";
 
 type Filtre = "tous" | "alerte" | "bord";
@@ -31,13 +30,16 @@ export function reassort(a: ArticleCamion) {
 /**
  * Chargement du camion : pour chaque article, on indique combien d'unités
  * passent du dépôt au camion (+) ou reviennent au dépôt (−), puis on valide
- * tout d'un coup. Le seuil d'alerte se règle sur la même ligne.
+ * tout d'un coup. Le stock du dépôt, celui du camion et le seuil d'alerte se
+ * modifient directement sur la ligne : on touche le chiffre, on tape.
  */
 export function ChargementCamion({ articles }: { articles: ArticleCamion[] }) {
   const router = useRouter();
   const [enCours, demarrer] = useTransition();
   const [deltas, setDeltas] = useState<Record<string, number>>({});
   const [seuils, setSeuils] = useState<Record<string, string>>({});
+  // Saisies en cours sur les cases Dépôt / Camion, par clé `${id}:${lieu}`.
+  const [stocks, setStocks] = useState<Record<string, string>>({});
   const [saisie, setSaisie] = useState("");
   const [filtre, setFiltre] = useState<Filtre>(articles.some((a) => a.aRecharger) ? "alerte" : "tous");
   const recherche = normaliser(useDeferredValue(saisie).trim());
@@ -105,6 +107,54 @@ export function ChargementCamion({ articles }: { articles: ArticleCamion[] }) {
     });
   }
 
+  function enregistrerStock(a: ArticleCamion, lieu: "DEPOT" | "CAMION") {
+    const cle = `${a.id}:${lieu}`;
+    const brut = stocks[cle];
+    if (brut === undefined) return;
+    const v = Number(brut);
+    const actuel = lieu === "CAMION" ? a.camion : a.depot;
+    if (brut === "" || !Number.isInteger(v) || v < 0 || v === actuel) {
+      setStocks((s) => sansCle(s, cle));
+      return;
+    }
+    demarrer(async () => {
+      const r = await fixerStockLieu(a.id, lieu, v);
+      if (r.ok) {
+        toast.success(`${a.reference} ${a.format} · ${r.message}`);
+        router.refresh();
+      } else toast.error(r.message);
+      setStocks((s) => sansCle(s, cle));
+    });
+  }
+
+  /** Case de stock modifiable sur place (dépôt ou camion). */
+  function caseStock(a: ArticleCamion, lieu: "DEPOT" | "CAMION") {
+    const cle = `${a.id}:${lieu}`;
+    const actuel = lieu === "CAMION" ? a.camion : a.depot;
+    return (
+      <>
+        <input
+          id={`stock-${cle}`}
+          className="crm-camion-stock"
+          inputMode="numeric"
+          enterKeyHint="done"
+          value={stocks[cle] ?? String(actuel)}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => setStocks((s) => ({ ...s, [cle]: e.target.value.replace(/[^\d]/g, "").slice(0, 5) }))}
+          onBlur={() => enregistrerStock(a, lieu)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur();
+            if (e.key === "Escape") { setStocks((s) => sansCle(s, cle)); (e.currentTarget as HTMLInputElement).blur(); }
+          }}
+          aria-describedby={`aide-stock-${cle}`}
+        />
+        <span id={`aide-stock-${cle}`} className="sr-only">
+          Nombre d&apos;unités {lieu === "CAMION" ? "dans le camion" : "au dépôt"} : tapez la quantité réelle pour ajouter ou retirer du stock
+        </span>
+      </>
+    );
+  }
+
   return (
     <div className="crm-camion">
       <div className="crm-camion-outils">
@@ -153,13 +203,14 @@ export function ChargementCamion({ articles }: { articles: ArticleCamion[] }) {
                   )}
                 </div>
                 <dl className="crm-camion-stocks">
+                  {/* Pendant un chargement en préparation, les cases montrent l'avant / après. */}
                   <div>
-                    <dt>Dépôt</dt>
-                    <dd>{d !== 0 ? <><s>{a.depot}</s> {apresDepot}</> : a.depot}</dd>
+                    <dt><label htmlFor={`stock-${a.id}:DEPOT`}>Dépôt</label></dt>
+                    <dd>{d !== 0 ? <><s>{a.depot}</s> {apresDepot}</> : caseStock(a, "DEPOT")}</dd>
                   </div>
                   <div data-niveau={a.suivi ? a.niveau : undefined}>
-                    <dt>Camion</dt>
-                    <dd>{d !== 0 ? <><s>{a.camion}</s> {apresCamion}</> : a.camion}</dd>
+                    <dt><label htmlFor={`stock-${a.id}:CAMION`}>Camion</label></dt>
+                    <dd>{d !== 0 ? <><s>{a.camion}</s> {apresCamion}</> : caseStock(a, "CAMION")}</dd>
                   </div>
                   <div>
                     <dt><label htmlFor={`seuil-${a.id}`}>Alerte à</label></dt>
@@ -178,16 +229,6 @@ export function ChargementCamion({ articles }: { articles: ArticleCamion[] }) {
                     </dd>
                   </div>
                 </dl>
-                <MouvementStock
-                  espace="pm"
-                  emplacement="CAMION"
-                  format={{ id: a.id, libelle: `${a.reference} ${a.format}`, quantite: a.camion + a.depot, quantiteCamion: a.camion }}
-                  declencheur={
-                    <button type="button" className="crm-camion-modifier" aria-label={`Ajouter ou corriger le stock de ${a.reference} ${a.format}`} title="Ajouter ou corriger le stock">
-                      <PencilIcon aria-hidden="true" /><span>Stock</span>
-                    </button>
-                  }
-                />
                 <div className="crm-camion-pas" role="group" aria-label={`Charger ou rendre ${a.reference} ${a.format}`}>
                   <button type="button" onClick={() => ajuster(a, -1)} disabled={apresCamion <= 0} aria-label="Rendre une unité au dépôt"><MinusIcon /></button>
                   <output aria-live="polite" data-sens={d > 0 ? "charge" : d < 0 ? "rend" : undefined}>{d > 0 ? `+${d}` : d}</output>
