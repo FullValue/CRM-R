@@ -89,7 +89,8 @@ export async function enregistrerReglages(fd: FormData): Promise<Resultat> {
       if (valeurs[k] && !/^\d{1,2}$/.test(valeurs[k]!)) champs[k] = "Nombre de jours.";
     }
     if (Object.keys(champs).length) throw new ErreurMetier("Certains réglages sont invalides.", champs);
-    const avant = await prisma.reglage.findMany();
+    // Les codes PIN (empreintes) ne figurent jamais au journal.
+    const avant = await prisma.reglage.findMany({ where: { NOT: { cle: { startsWith: "pin." } } } });
     await prisma.$transaction(Object.entries(valeurs).map(([cle, valeur]) => prisma.reglage.upsert({ where: { cle }, create: { cle, valeur }, update: { valeur } })));
     await journaliser({ auteur: g, action: "reglages.modification", entite: "Reglage", resume: "Réglages métier modifiés", details: { avant: Object.fromEntries(avant.map((r) => [r.cle, r.valeur])), apres: valeurs } });
     revalidatePath("/", "layout");

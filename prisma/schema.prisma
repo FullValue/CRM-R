@@ -89,6 +89,20 @@ model Session {
   @@index([utilisateurId])
 }
 
+/// Espace déverrouillé par code PIN pour un navigateur (cookie crm_verrou,
+/// dont seule l'empreinte est stockée). Un seul espace à la fois : passer à
+/// un autre redemande son code.
+model Deverrouillage {
+  id            String   @id @default(cuid())
+  jetonHash     String   @unique
+  utilisateurId String
+  zone          String // direction | pm | maya | amari
+  expireLe      DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([utilisateurId])
+}
+
 model TentativeConnexion {
   id        String   @id @default(cuid())
   email     String

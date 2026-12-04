@@ -15,6 +15,7 @@ import { ESPACES, LISTE_ESPACES } from "@/lib/domaine";
 import { actionShopify, basculerActivation, enregistrerBoutique, enregistrerReglages, enregistrerUtilisateur, lierFormat, resoudreOperation } from "@/app/actions/admin";
 import type { Resultat } from "@/lib/services/resultat";
 import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
+import { enregistrerPin } from "@/app/actions/pin";
 
 type U = { id: string; nom: string; email: string; role: string; gestionnaire: boolean; prixModifiable: boolean; espaces: string[] };
 
@@ -196,6 +197,43 @@ export function ResoudreOperation({ id }: { id: string }) {
     <div className="flex gap-1">
       <BoutonAction libelle="Appliquée" icone={<CheckIcon />} executer={() => resoudreOperation(id, "appliquee")} variante="ghost" />
       <BoutonAction libelle="Rejouer" icone={<RotateCcwIcon />} executer={() => resoudreOperation(id, "rejouer")} variante="ghost" />
+    </div>
+  );
+}
+
+/** Code PIN d'une partie (direction ou espace) : définir, changer ou retirer. */
+export function CodePin({ zone, nom, defini }: { zone: string; nom: string; defini: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+      <div>
+        <div className="font-medium">{nom}</div>
+        <div className={defini ? "text-xs text-muted-foreground" : "text-xs font-medium text-amber-700"}>
+          {defini ? "Protégée par un code PIN" : "Aucun code : ouverte à tout administrateur autorisé"}
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <DialogueFormulaire
+          declencheur={<Button variant={defini ? "outline" : "default"} size="sm">{defini ? "Changer le code" : "Définir un code"}</Button>}
+          titre={`Code PIN · ${nom}`}
+          description="De 4 à 8 chiffres. Il est demandé à chaque arrivée dans cette partie depuis une autre. Transmettez-le de vive voix : il n'est jamais réaffiché."
+          action={(fd) => enregistrerPin(zone, fd)}
+        >
+          <ChampTexte nom="pin" libelle="Nouveau code" type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} required />
+          <ChampTexte nom="confirmation" libelle="Confirmer le code" type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} required />
+        </DialogueFormulaire>
+        {defini && (
+          <DialogueFormulaire
+            declencheur={<Button variant="ghost" size="sm">Retirer</Button>}
+            titre={`Retirer le code · ${nom}`}
+            description="La partie ne sera plus protégée par un code : seuls les comptes autorisés y accéderont, sans code."
+            action={(fd) => { fd.set("retirer", "1"); return enregistrerPin(zone, fd); }}
+            libelleEnvoi="Retirer le code"
+            varianteEnvoi="destructive"
+          >
+            <span />
+          </DialogueFormulaire>
+        )}
+      </div>
     </div>
   );
 }

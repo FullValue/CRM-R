@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { exigerGestionnaire } from "@/lib/auth/acces";
 import { lireReglages } from "@/lib/reglages";
 import { EntetePage } from "@/components/entete-page";
-import { FormulaireReglages } from "@/components/admin";
+import { CodePin, FormulaireReglages } from "@/components/admin";
+import { LISTE_ZONES_PIN, ZONES_PIN, zonesProtegees } from "@/lib/auth/pin";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -26,10 +27,21 @@ const DECISIONS = [
 
 export default async function Reglages() {
   await exigerGestionnaire();
-  const valeurs = await lireReglages();
+  const [valeurs, proteges] = await Promise.all([lireReglages(), zonesProtegees()]);
   return (
     <div className="space-y-6">
       <EntetePage titre="Réglages métier" description="Paramètres qui traduisent les décisions de lancement. Chaque modification est journalisée avec l'état précédent." />
+      <Card>
+        <CardHeader>
+          <CardTitle>Codes PIN</CardTitle>
+          <CardDescription>
+            Un code par partie du CRM. Une seule partie est ouverte à la fois : passer de la direction à un espace, ou d&apos;un espace à l&apos;autre, redemande son code. Le déverrouillage dure jusqu&apos;à la déconnexion (12 h au plus) ; 5 erreurs bloquent la partie 15 minutes. Les vendeurs ne sont pas concernés.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="divide-y">
+          {LISTE_ZONES_PIN.map((z) => <CodePin key={z} zone={z} nom={`${ZONES_PIN[z].nom}${z === "direction" ? " (vue d'ensemble, administration)" : ""}`} defini={proteges[z]} />)}
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Règles appliquées</CardTitle>

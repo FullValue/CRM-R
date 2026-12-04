@@ -8,7 +8,6 @@ import { euros } from "@/lib/argent";
 import { dateCourte } from "@/lib/dates";
 import { estClientDePassage } from "@/lib/calcul/clients";
 import type { ClientTrouve } from "@/lib/requetes/clients";
-import { cn } from "@/lib/utils";
 
 /**
  * Champ « Client » des ventes : en tapant, les fiches existantes sont

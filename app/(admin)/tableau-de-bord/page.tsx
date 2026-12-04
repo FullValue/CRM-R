@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowUpRightIcon, PlusIcon, ReceiptIcon, ShoppingBagIcon, TruckIcon } from "lucide-react";
 import { exigerAdmin } from "@/lib/auth/acces";
+import { exigerDeverrouille } from "@/lib/auth/pin";
 import { prisma } from "@/lib/db";
 import { euros } from "@/lib/argent";
 import { ajouterJours, aujourdhui, horodatage, jourMois, resoudrePeriode } from "@/lib/dates";
@@ -56,6 +57,8 @@ const RACCOURCIS: Record<EspaceId, { titre: string; href: string }[]> = {
  */
 export default async function VueEnsemble({ searchParams }: { searchParams: Promise<{ periode?: string; du?: string; au?: string; activite?: string }> }) {
   const u = await exigerAdmin();
+  // La vue d'ensemble relève de la direction : son code PIN.
+  await exigerDeverrouille("direction", u.id);
   const sp = await searchParams;
   const periode = resoudrePeriode(sp);
   const filtre = sp.activite && estEspace(sp.activite) && u.espaces.includes(sp.activite) ? [sp.activite] : u.espaces;
