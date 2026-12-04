@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AnnulerVente, ReglerVente } from "@/components/vente/actions-vente";
 
-/** Journal des ventes de Maison Maya ou d'Atelier Amari, tous canaux. */
+/** Journal des ventes de Maison Maya ou d'Amari, tous canaux. */
 export async function JournalMarque({ espace, periode }: { espace: EspaceId; periode: Periode }) {
   const ventes = await prisma.vente.findMany({
     where: { activiteId: espace, dateVente: { gte: periode.debut, lte: periode.fin } },

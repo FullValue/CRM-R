@@ -144,7 +144,7 @@ export async function livraisonAction(venteId: string, fd: FormData): Promise<Re
 }
 
 /**
- * Vente saisie pour Maison Maya ou Atelier Amari (salon, boutique, revendeur,
+ * Vente saisie pour Maison Maya ou Amari (salon, boutique, revendeur,
  * Shopify hors import…). Mêmes règles que la Parfumerie Mobile, sans zone ni
  * livraison. Idempotente.
  */

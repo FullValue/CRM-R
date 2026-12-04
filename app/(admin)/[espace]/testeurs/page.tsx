@@ -98,7 +98,7 @@ export default async function Testeurs({ params }: { params: Promise<{ espace: s
     <div className="space-y-6">
       <EntetePage
         titre="Testeurs"
-        description="Un testeur est une unité sortie du stock. Son coût est calculé automatiquement : prix d'achat pour la Parfumerie Mobile, coût de production du produit fini pour Maison Maya et Atelier Amari. Il est amorti par la marge des ventes de la même référence à partir de sa mise en place ; une fois couvert, il passe dans « Testeurs amortis »."
+        description="Un testeur est une unité sortie du stock. Son coût est calculé automatiquement : prix d'achat pour la Parfumerie Mobile, coût de production du produit fini pour Maison Maya et Amari. Il est amorti par la marge des ventes de la même référence à partir de sa mise en place ; une fois couvert, il passe dans « Testeurs amortis »."
         actions={<NouveauTesteur espace={espace} options={options} aujourdhui={auj} />}
       />
       <div className="crm-kpi-grid">

@@ -4,7 +4,7 @@ export type LigneLotSaisie = {
   quantite: number;
   /** Produit fini acheté (Parfumerie Mobile). */
   coutAchatCents?: number | null;
-  /** Série de production (Maison Maya, Atelier Amari), coûts unitaires. */
+  /** Série de production (Maison Maya, Amari), coûts unitaires. */
   coutJusCents?: number | null;
   coutFlaconnageCents?: number | null;
   coutAutresCents?: number | null;

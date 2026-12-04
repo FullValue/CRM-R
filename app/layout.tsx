@@ -11,7 +11,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: { default: "CRM centralisé", template: "%s · CRM centralisé" },
-  description: "Maison Maya · Atelier Amari · Parfumerie Mobile",
+  description: "Maison Maya · Amari · Parfumerie Mobile",
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "CRM", statusBarStyle: "default" },
   formatDetection: { telephone: false },

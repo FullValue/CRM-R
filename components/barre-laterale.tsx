@@ -163,7 +163,7 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
   const livraisonPossible = espaces.includes("pm");
   // L'interrupteur est visible partout ; le mode livraison, lui, est celui de la
   // Parfumerie Mobile : il s'applique à son espace et aux pages hors espace,
-  // pas à Maison Maya ni à Atelier Amari (on y revient en gestion).
+  // pas à Maison Maya ni à Amari (on y revient en gestion).
   const zoneLivraison = livraisonPossible && (espace === "pm" || espace === null);
   const [mode, setMode] = useState<ModeApp>(livraisonPossible ? modeInitial : "gestion");
   const enLivraison = mode === "livraison" && zoneLivraison;

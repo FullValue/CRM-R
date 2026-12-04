@@ -4,7 +4,7 @@
  *  - Parfumerie Mobile : rapprochement par nom avec le fichier fournisseur
  *    prisma/donnees/vanora-parfums.csv (notes réelles du fichier) ;
  *  - Maison Maya : notes réelles du site (prisma/catalogue-maya.ts) ;
- *  - Atelier Amari : notes FICTIVES de démonstration, par code
+ *  - Amari : notes FICTIVES de démonstration, par code
  *    (y compris leurs parfums transférés dans le catalogue de la Parfumerie).
  *
  * Ne remplit qu'une fiche sans aucune note : une fiche saisie ou corrigée à la
@@ -20,14 +20,14 @@ import { PARFUMS_MAYA } from "./catalogue-maya";
 type Fiche = { marque: string; tete: string; coeur: string; fond: string; accords?: string; description: string; famille?: string };
 
 const MAYA = "Maison Maya";
-const AMARI = "Atelier Amari";
+const AMARI = "Amari";
 
 // Maison Maya : fiches réelles du site (prisma/catalogue-maya.ts). Les autres
 // pyramides des marques maison restent des données de démonstration.
 const MAISON: Record<string, Fiche> = {
   ...Object.fromEntries(PARFUMS_MAYA.map((m) => [m.code, { marque: MAYA, tete: m.tete, coeur: m.coeur, fond: m.fond, accords: m.accords, famille: m.famille, description: m.description }])),
   "MM-JAS": { marque: MAYA, tete: "Mandarine, Poivre noir", coeur: "Jasmin sambac, Tubéreuse", fond: "Vanille, Benjoin", description: "Le jasmin à la nuit tombée : solaire, capiteux, enveloppé de vanille." },
-  "AA-BOU": { marque: AMARI, famille: "Bougie", tete: "Bergamote", coeur: "Thé noir, Cuir", fond: "Bois de cèdre, Fumée", description: "La bougie de l'atelier : cire de soja, mèche coton, notes de thé fumé et de cèdre." },
+  "AA-BOU": { marque: AMARI, famille: "Bougie", tete: "Bergamote", coeur: "Thé noir, Cuir", fond: "Bois de cèdre, Fumée", description: "La bougie Amari : cire de soja, mèche coton, notes de thé fumé et de cèdre." },
   "AA-DIF": { marque: AMARI, famille: "Diffuseur", tete: "Pin, Eucalyptus", coeur: "Cyprès", fond: "Cèdre de l'Atlas, Vétiver", description: "Diffuseur à bâtonnets : une forêt de cèdre pour la pièce à vivre." },
   "AA-SAV": { marque: AMARI, famille: "Soin", tete: "Petitgrain", coeur: "Fleur d'oranger, Néroli", fond: "Musc blanc", description: "Savon saponifié à froid, huile d'olive et beurre de karité, parfumé à la fleur d'oranger." },
   "AA-FIG": { marque: AMARI, famille: "Bougie", tete: "Feuille de figuier, Bergamote", coeur: "Figue, Lait de coco", fond: "Bois de santal, Cèdre", description: "La figue verte et son lait, sur un fond boisé crémeux." },

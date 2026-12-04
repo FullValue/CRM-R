@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "CRM centralisé",
     short_name: "CRM",
-    description: "Maison Maya · Atelier Amari · Parfumerie Mobile",
+    description: "Maison Maya · Amari · Parfumerie Mobile",
     start_url: "/",
     display: "standalone",
     orientation: "portrait",

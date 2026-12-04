@@ -17,7 +17,7 @@ export const ZONES_PIN = {
   direction: { nom: "Direction", accueil: "/tableau-de-bord" },
   pm: { nom: "Parfumerie Mobile", accueil: "/pm/tableau-de-bord" },
   maya: { nom: "Maison Maya", accueil: "/maya/catalogue" },
-  amari: { nom: "Atelier Amari", accueil: "/amari/finances" },
+  amari: { nom: "Amari", accueil: "/amari/finances" },
 } as const;
 export type ZonePin = keyof typeof ZONES_PIN;
 export const LISTE_ZONES_PIN = Object.keys(ZONES_PIN) as ZonePin[];

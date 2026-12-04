@@ -1,4 +1,4 @@
-// CRM centralisé — Maison Maya · Atelier Amari · Parfumerie Mobile
+// CRM centralisé — Maison Maya · Amari · Parfumerie Mobile
 //
 // Conventions (DAT-01) :
 // - Montants monétaires en centimes entiers (suffixe `Cents`). Aucun flottant.
@@ -439,7 +439,7 @@ model MouvementTresorerie {
 }
 
 // ---------------------------------------------------------------------------
-// Atelier Amari : dépenses, postes, coûts fixes, parts (AMA-01..04)
+// Amari : dépenses, postes, coûts fixes, parts (AMA-01..04)
 // ---------------------------------------------------------------------------
 
 model Poste {
@@ -636,7 +636,7 @@ model WebhookRecu {
 
 // ---------------------------------------------------------------------------
 // Lots : commandes de produits finis (Parfumerie Mobile), séries de production
-// (Maison Maya, Atelier Amari) et transferts d'une marque maison vers la
+// (Maison Maya, Amari) et transferts d'une marque maison vers la
 // Parfumerie Mobile. Les sorties puisent dans le lot le plus ancien (FIFO).
 // ---------------------------------------------------------------------------
 

@@ -26,7 +26,7 @@ function vente(p: Partial<SaisieVente> & { lignes: SaisieVente["lignes"] }): Sai
 beforeAll(async () => {
   // Base partagée avec les autres fichiers de test, dans un ordre variable :
   // les activités peuvent déjà exister.
-  for (const [id, nom] of [["pm", "Parfumerie Mobile"], ["amari", "Atelier Amari"], ["maya", "Maison Maya"]]) {
+  for (const [id, nom] of [["pm", "Parfumerie Mobile"], ["amari", "Amari"], ["maya", "Maison Maya"]]) {
     await prisma.activite.upsert({ where: { id }, create: { id, nom }, update: {} });
   }
   const a = await prisma.utilisateur.create({ data: { email: "a@test", nom: "Admin", role: "ADMIN", motDePasseHash: "x", habilitations: { create: [{ activiteId: "pm" }, { activiteId: "amari" }] } } });
@@ -168,7 +168,7 @@ describe("R11 · fonds de roulement et vente impayée", () => {
   });
 });
 
-describe("R06 / R07 · Atelier Amari", () => {
+describe("R06 / R07 · Amari", () => {
   it("120 € fixes à 60/40 et 30 € ponctuels, puis annulation et clé incomplète", async () => {
     const poste = await prisma.poste.create({ data: { activiteId: "amari", libelle: "Loyer" } });
     const n = await prisma.participant.create({ data: { activiteId: "amari", nom: "Nadia" } });

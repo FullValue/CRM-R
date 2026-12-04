@@ -27,7 +27,7 @@ const restants = async (formatId: string) =>
   (await prisma.ligneLot.findMany({ where: { formatId }, include: { lot: true }, orderBy: { lot: { dateLot: "asc" } } })).map((l) => l.restant);
 
 beforeAll(async () => {
-  for (const [id, nom] of [["pm", "Parfumerie Mobile"], ["maya", "Maison Maya"], ["amari", "Atelier Amari"]]) {
+  for (const [id, nom] of [["pm", "Parfumerie Mobile"], ["maya", "Maison Maya"], ["amari", "Amari"]]) {
     await prisma.activite.upsert({ where: { id }, create: { id, nom }, update: {} });
   }
   const a = await prisma.utilisateur.upsert({

@@ -21,7 +21,7 @@ type Ligne = { cle: number; formatId: string; quantite: string; prix: string };
 
 const CANAUX_MARQUE = ["BOUTIQUE", "SALON", "B2B", "WHATSAPP", "AUTRE"] as const;
 
-/** Vente Maison Maya / Atelier Amari : client, canal, articles et règlement. */
+/** Vente Maison Maya / Amari : client, canal, articles et règlement. */
 export function FormulaireVenteMarque({ espace, options, aujourdhui }: { espace: string; options: OptionPrix[]; aujourdhui: string }) {
   const router = useRouter();
   const [cle] = useState(() => crypto.randomUUID());

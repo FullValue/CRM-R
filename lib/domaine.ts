@@ -2,7 +2,7 @@
 
 export const ESPACES = {
   maya: { id: "maya", nom: "Maison Maya", court: "Maya" },
-  amari: { id: "amari", nom: "Atelier Amari", court: "Amari" },
+  amari: { id: "amari", nom: "Amari", court: "Amari" },
   pm: { id: "pm", nom: "Parfumerie Mobile", court: "Parfumerie" },
 } as const;
 

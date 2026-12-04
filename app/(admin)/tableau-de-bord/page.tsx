@@ -78,7 +78,7 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
     caParEspace.set(v.activiteId, e);
   }
   const caTotal = ventesPeriode.reduce((a, v) => a + v.montantCents, 0);
-  // Produits Maison Maya / Atelier Amari revendus par la Parfumerie Mobile (lots de transfert).
+  // Produits Maison Maya / Amari revendus par la Parfumerie Mobile (lots de transfert).
   const maisonParPm = filtre.includes("pm")
     ? await prisma.consommationLot.findMany({
         where: { ligneLot: { lot: { type: "TRANSFERT" } }, ligneVente: { vente: { activiteId: "pm", statut: "CONFIRMEE", dateVente: { gte: periode.debut, lte: periode.fin } } } },

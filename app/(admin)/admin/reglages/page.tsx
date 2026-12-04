@@ -14,7 +14,7 @@ const DECISIONS = [
   ["D01", "Écrans et historiques Maison Maya à reprendre, stratégie de bascule", "Voir l'inventaire dans Reprise et import"],
   ["D02", "Boutiques, emplacements, sens d'échange et délai de synchronisation", "Liaisons Shopify"],
   ["D03", "Règle de stock insuffisant et mode dégradé", "Réglable ci-dessus"],
-  ["D04", "Sens des parts, participants, clés, postes", "Atelier Amari · Postes et participants"],
+  ["D04", "Sens des parts, participants, clés, postes", "Amari · Postes et participants"],
   ["D05", "Vendeurs, champs requis, multi-lignes, prix modifiable", "Multi-lignes actif · prix modifiable par compte"],
   ["D06", "Prix de touche : sens, priorité, HT/TTC", "Commande prioritaire · base réglable"],
   ["D07", "Définition du fonds de roulement", "Trésorerie opérationnelle proposée"],

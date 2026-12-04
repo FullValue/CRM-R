@@ -9,10 +9,10 @@ export type CoutTesteur = { cents: number | null; source: string };
  * Coût à amortir d'un testeur, calculé automatiquement pour chaque format :
  *  1. l'unité qui sortira du stock, au coût de son lot (le plus ancien encore
  *     disponible) : prix d'achat pour la Parfumerie Mobile, coût de série
- *     (jus, flaconnage, façonnage…) pour Maison Maya et Atelier Amari ;
+ *     (jus, flaconnage, façonnage…) pour Maison Maya et Amari ;
  *  2. sinon, Parfumerie Mobile : prix de touche du format, puis de la référence ;
  *  3. sinon, Maison Maya : coût de revient complet du moteur Maya OS ;
- *  4. sinon, Atelier Amari : prix de touche, puis coût de la dernière série.
+ *  4. sinon, Amari : prix de touche, puis coût de la dernière série.
  */
 export async function coutsTesteurs(espace: EspaceId, formatIds: string[]): Promise<Map<string, CoutTesteur>> {
   const res = new Map<string, CoutTesteur>();

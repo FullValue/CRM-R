@@ -11,7 +11,7 @@ export function IntroCRM() {
       <div className="crm-intro-centre">
         <span className="crm-intro-nom">CRM centralisé</span>
         <span className="crm-intro-ligne"><i /></span>
-        <span className="crm-intro-espaces">Maison Maya · Atelier Amari · Parfumerie Mobile</span>
+        <span className="crm-intro-espaces">Maison Maya · Amari · Parfumerie Mobile</span>
       </div>
     </div>
   );

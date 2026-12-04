@@ -55,7 +55,7 @@ export async function remplirDemo({ production = false }: { production?: boolean
 
   for (const a of [
     { id: "maya", nom: "Maison Maya", description: "Reprise du CRM existant : références, formats, prix, stocks et coûts de revient.", ordre: 1 },
-    { id: "amari", nom: "Atelier Amari", description: "Catalogue, dépenses, coûts fixes, postes et parts.", ordre: 2 },
+    { id: "amari", nom: "Amari", description: "Catalogue, dépenses, coûts fixes, postes et parts.", ordre: 2 },
     { id: "pm", nom: "Parfumerie Mobile", description: "Ventes terrain, rentabilité, fonds de roulement, zones et livraisons.", ordre: 3 },
   ]) {
     await prisma.activite.upsert({ where: { id: a.id }, create: a, update: { description: a.description } });
@@ -101,7 +101,7 @@ export async function remplirDemo({ production = false }: { production?: boolean
 
   for (const a of ["maya", "amari", "pm"]) {
     if (await prisma.boutique.findFirst({ where: { activiteId: a } })) continue;
-    await prisma.boutique.create({ data: { activiteId: a, nom: a === "maya" ? "Boutique Maison Maya" : a === "amari" ? "Boutique Atelier Amari" : "Boutique Parfumerie Mobile" } });
+    await prisma.boutique.create({ data: { activiteId: a, nom: a === "maya" ? "Boutique Maison Maya" : a === "amari" ? "Boutique Amari" : "Boutique Parfumerie Mobile" } });
   }
 
   // ---------------------------------------------------------------- Maya
@@ -148,7 +148,7 @@ export async function remplirDemo({ production = false }: { production?: boolean
 
   // ---------------------------------------------------------------- Amari
   const amariRefs = [
-    { code: "AA-BOU", libelle: "Bougie Atelier", formats: [["180 g", 2800, 30]] },
+    { code: "AA-BOU", libelle: "Bougie Amari", formats: [["180 g", 2800, 30]] },
     { code: "AA-DIF", libelle: "Diffuseur Cèdre", formats: [["100 ml", 3400, 16], ["250 ml", 5900, 8]] },
     { code: "AA-SAV", libelle: "Savon Fleur d'oranger", formats: [["120 g", 900, 60]] },
   ] as const;

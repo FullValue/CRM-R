@@ -22,7 +22,7 @@ export default async function Parametres({ params }: { params: Promise<{ espace:
   const sommeDefaut = participants.filter((p) => p.actif).reduce((a, p) => a + (p.partDefautBp ?? 0), 0);
   return (
     <div className="space-y-6">
-      <EntetePage titre="Postes et participants" description="Paramétrage de l'Atelier Amari (décision D04 : sens des parts, participants, clés et postes)." />
+      <EntetePage titre="Postes et participants" description="Paramétrage d'Amari (décision D04 : sens des parts, participants, clés et postes)." />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>

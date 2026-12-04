@@ -178,8 +178,8 @@ export async function transfererVersPm(
   if (!estDateIso(s.dateLot) || s.dateLot > aujourdhui()) throw new ErreurMetier("Date de transfert invalide.", { dateLot: "Date invalide." });
   return prisma.$transaction(async (tx) => {
     const source = await tx.format.findUnique({ where: { id: s.formatSourceId }, include: { reference: true } });
-    if (!source || !estEspace(source.activiteId) || source.activiteId === "pm") throw new ErreurMetier("Choisissez un format de Maison Maya ou d'Atelier Amari.");
-    const marque = source.activiteId === "maya" ? "Maison Maya" : "Atelier Amari";
+    if (!source || !estEspace(source.activiteId) || source.activiteId === "pm") throw new ErreurMetier("Choisissez un format de Maison Maya ou d'Amari.");
+    const marque = source.activiteId === "maya" ? "Maison Maya" : "Amari";
 
     let ref = await tx.reference.findUnique({ where: { activiteId_code: { activiteId: "pm", code: source.reference.code } } });
     const s0 = source.reference;

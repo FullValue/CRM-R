@@ -66,7 +66,7 @@ export default async function Finances({ params, searchParams }: { params: Promi
   return (
     <div className="space-y-8">
       <EntetePage
-        titre="Tableau de bord Atelier Amari"
+        titre="Tableau de bord Amari"
         description="Ventes, amortissements et dépenses de la marque. La période s’applique à la date de rattachement. Les coûts fixes paramétrés sont des modèles : ils ne s’ajoutent jamais aux totaux."
         actions={<Button asChild><Link href={lien({})}>Voir les dépenses <ArrowUpRightIcon /></Link></Button>}
       />

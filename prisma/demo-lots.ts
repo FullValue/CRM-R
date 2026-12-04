@@ -3,11 +3,11 @@
  *  - Parfumerie Mobile : deux commandes de produits finis par marque, à des
  *    prix d'achat différents ; les ventes existantes sont rattachées à leurs
  *    lots dans l'ordre chronologique (FIFO) ;
- *  - Maison Maya et Atelier Amari : une série de production par format (jus,
+ *  - Maison Maya et Amari : une série de production par format (jus,
  *    flaconnage, autres), puis des ventes tous canaux (Shopify, boutique,
  *    salons, revendeurs) et deux transferts vers la Parfumerie Mobile ;
  *  - testeurs sur les références les plus vendues ;
- *  - amortissements Atelier Amari (rénovation du camion…).
+ *  - amortissements Amari (rénovation du camion…).
  *
  * Additif et idempotent : repère « demo.lots » dans les réglages.
  * Usage : npx tsx prisma/demo-lots.ts   (appelé par le seed et en production)
@@ -96,7 +96,7 @@ export async function enrichirLots() {
   const parMarque = new Map<string, typeof formatsPm>();
   for (const f of formatsPm) {
     const m = f.reference.marque ?? f.reference.famille ?? "Divers";
-    if (m === "Maison Maya" || m === "Atelier Amari") continue;
+    if (m === "Maison Maya" || m === "Amari") continue;
     parMarque.set(m, [...(parMarque.get(m) ?? []), f]);
   }
   for (const [marque, formats] of parMarque) {
@@ -154,7 +154,7 @@ export async function enrichirLots() {
         numero: await numeroLot(espace, date),
         type: "PRODUCTION",
         dateLot: date,
-        fournisseur: espace === "maya" ? "Atelier de Grasse" : "Atelier Amari (fabrication maison)",
+        fournisseur: espace === "maya" ? "Atelier de Grasse" : "Amari (fabrication maison)",
         fraisCents: frais,
         note: "Série de démonstration (stock existant rattaché)",
         auteurNom: "Démo",
@@ -232,7 +232,7 @@ export async function enrichirLots() {
     }
   }
 
-  // 5. Amortissements Atelier Amari.
+  // 5. Amortissements Amari.
   for (const a of [
     { libelle: "Machine à couler la cire", montantCents: 30000, dateDebut: ajouterJours(auj, -90), note: "Achat d'occasion" },
     { libelle: "Rénovation du camion", montantCents: 480000, dateDebut: ajouterJours(auj, -60), note: "Carrosserie, aménagement intérieur et éclairage du stand" },

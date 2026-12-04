@@ -1,4 +1,4 @@
-# CRM centralisé — Maison Maya · Atelier Amari · Parfumerie Mobile
+# CRM centralisé — Maison Maya · Amari · Parfumerie Mobile
 
 Réalisation du cahier des charges v1.0 (25 novembre 2026). Trois espaces dans une
 même interface, une vue d'ensemble administrateur et un parcours vendeur mobile.
@@ -24,7 +24,7 @@ Réinitialiser la base locale : `npm run db:reset` (efface tout puis rejoue le s
 |---|---|---|
 | direction@crm.test | demo-direction-2026 | Administrateur désigné, 3 espaces |
 | maya@crm.test | demo-maya-2026 | Administrateur Maison Maya |
-| amari@crm.test | demo-amari-2026 | Administrateur Atelier Amari |
+| amari@crm.test | demo-amari-2026 | Administrateur Amari |
 | parfumerie@crm.test | demo-parfumerie-2026 | Administrateur Parfumerie Mobile |
 | vendeur@crm.test | demo-vendeur-2026 | Vendeur |
 | vendeuse@crm.test | demo-vendeuse-2026 | Vendeur, prix modifiable |

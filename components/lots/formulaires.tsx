@@ -134,7 +134,7 @@ export function TransfertMarque({ options, aujourdhui }: { options: OptionFormat
     <DialogueFormulaire
       declencheur={<Button variant="outline"><ArrowRightLeftIcon /> Transfert Maya / Amari</Button>}
       titre="Transfert depuis une marque maison"
-      description="Les unités sortent du stock de Maison Maya ou d'Atelier Amari et entrent dans celui de la Parfumerie Mobile au coût de revient de leur série (le plus ancien d'abord). Le parfum est ajouté au catalogue au premier transfert."
+      description="Les unités sortent du stock de Maison Maya ou d'Amari et entrent dans celui de la Parfumerie Mobile au coût de revient de leur série (le plus ancien d'abord). Le parfum est ajouté au catalogue au premier transfert."
       action={transfererAction}
       libelleEnvoi="Transférer"
     >

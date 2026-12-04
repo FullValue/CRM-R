@@ -31,7 +31,7 @@ export default async function Depenses({ params, searchParams }: { params: Promi
   return (
     <div className="space-y-6">
       <EntetePage
-        titre="Dépenses · Atelier Amari"
+        titre="Dépenses · Amari"
         description="Dépenses enregistrées, fixes ou ponctuelles, avec leur répartition. Une dépense corrigée garde la trace de la modification ; une dépense annulée reste identifiable et sort des totaux actifs."
         actions={<NouvelleDepense refs={refs} aujourdhui={auj} />}
       />
