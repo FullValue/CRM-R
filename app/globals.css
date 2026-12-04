@@ -1790,7 +1790,7 @@ html[data-mode="livraison"] .crm-logo { color: #0b0b0c; }
 [data-niveau="vide"] .crm-camion-alerte { background: color-mix(in srgb, #ff3b30 14%, transparent); color: #c4281f; }
 .crm-camion-stocks { display: flex; gap: 14px; }
 .crm-camion-stocks > div { display: grid; justify-items: center; gap: 2px; min-width: 52px; }
-.crm-camion-stocks dt { color: var(--muted-foreground); font: 500 .62rem/1.2 var(--crm-mono, ui-monospace, monospace); letter-spacing: .06em; text-transform: uppercase; }
+.crm-camion-stocks dt { color: var(--muted-foreground); font: 500 .62rem/1.2 var(--crm-mono, ui-monospace, monospace); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .crm-camion-stocks dd { font: 700 1.05rem/1.2 var(--crm-display); font-variant-numeric: tabular-nums; }
 .crm-camion-stocks dd s { color: var(--muted-foreground); font-size: .75rem; font-weight: 500; }
 .crm-camion-stocks [data-niveau="bas"] dd { color: #c26a00; }
