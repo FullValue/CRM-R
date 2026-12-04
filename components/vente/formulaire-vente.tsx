@@ -24,6 +24,7 @@ import { ControleSegmente } from "@/components/mobile/controle-segmente";
 import type { IssueVente } from "@/lib/services/ventes";
 import { SelecteurReference } from "@/components/vente/selecteur-reference";
 import { SelecteurTesteur } from "@/components/vente/selecteur-testeur";
+import { TesteurFini } from "@/components/vente/testeur-fini";
 import type { TypeVente } from "@/lib/services/ventes";
 import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
@@ -363,6 +364,15 @@ export function FormulaireVente({
                         <SelecteurTesteur id={`testeur-${l.cle}`} testeurs={donnees.testeurs} valeur={l.testeurId} invalide={!!erreurs[`ligne-${i}-format`]} onChoisir={(v) => majLigne(l.cle, { testeurId: v })} />
                         <FieldDescription>Aucune sortie de stock : la recette de la décante entre dans le chiffre d&apos;affaires et amortit ce testeur.</FieldDescription>
                         {erreurs[`ligne-${i}-format`] && <FieldError>{erreurs[`ligne-${i}-format`]}</FieldError>}
+                        {testeurs.get(l.testeurId) && (
+                          <TesteurFini
+                            key={l.testeurId}
+                            testeurId={l.testeurId}
+                            libelle={testeurs.get(l.testeurId)!.libelle}
+                            vide={testeurs.get(l.testeurId)!.resteMl === 0}
+                            onRemplace={(neufId) => majLigne(l.cle, { testeurId: neufId ?? "" })}
+                          />
+                        )}
                       </Field>
                       <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2">
                         <Field data-invalid={!!erreurs[`ligne-${i}-quantite`] || undefined}>

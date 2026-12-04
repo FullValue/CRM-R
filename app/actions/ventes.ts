@@ -6,6 +6,8 @@ import { verifierEspaceAdmin, verifierSaisieVente } from "@/lib/auth/acces";
 import { annulerVente, corrigerVente, enregistrerVente, majLivraison, reglerVente, type IssueVente } from "@/lib/services/ventes";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
 import { saisieVersCents } from "@/lib/argent";
+import { aujourdhui } from "@/lib/dates";
+import { retirerTesteur } from "@/lib/services/lots";
 
 const schemaVente = z.object({
   cleIdempotence: z.string().min(8).max(80),
@@ -156,5 +158,24 @@ export async function declarerVenteMarque(espace: string, donnees: unknown): Pro
     revalidatePath(`/${u.espace}`, "layout");
     revalidatePath("/tableau-de-bord");
     return { ok: true, message: issue.statut === "deja" ? `Vente ${issue.numero} déjà enregistrée : aucun doublon créé.` : `Vente ${issue.numero} enregistrée.`, donnees: issue };
+  });
+}
+
+/**
+ * Testeur fini, déclaré depuis l'écran de vente (vendeur ou administrateur de
+ * la Parfumerie Mobile). Avec `remettre`, un testeur neuf du même parfum est
+ * posé au même emplacement : il sort du camion s'il y en a à bord.
+ */
+export async function testeurFiniAction(testeurId: string, remettre: boolean): Promise<Resultat<{ neufId: string | null }>> {
+  return executer(async () => {
+    const u = await verifierSaisieVente();
+    const { neuf } = await retirerTesteur("pm", testeurId, aujourdhui(), u, { remettre, origine: u.role === "VENDEUR" ? "VENDEUR" : "CRM" });
+    revalidatePath("/pm", "layout");
+    revalidatePath("/vendeur", "layout");
+    return {
+      ok: true,
+      message: neuf ? "Testeur remplacé : le neuf est prêt pour les décantes." : "Testeur déclaré fini.",
+      donnees: { neufId: neuf?.id ?? null },
+    };
   });
 }

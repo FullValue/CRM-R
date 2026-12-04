@@ -5,7 +5,7 @@ import { affecterFifo, coutMoyen, coutsUnitaires, type LigneLotSaisie } from "@/
 import { estEspace, type EspaceId, type TypeLot } from "@/lib/domaine";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
 import { coutsTesteurs } from "@/lib/requetes/couts-testeurs";
-import { appliquerMouvement } from "./stock";
+import { appliquerMouvement, planifierAjustementShopify } from "./stock";
 import { ErreurMetier } from "./resultat";
 
 type Auteur = Pick<UtilisateurCourant, "id" | "nom">;
@@ -217,6 +217,7 @@ export async function mettreEnPlaceTesteur(
   espace: EspaceId,
   s: { formatId: string; date: string; emplacement: string | null; note: string | null },
   auteur: Auteur,
+  options: { origine?: "CRM" | "VENDEUR" } = {},
 ) {
   if (!estDateIso(s.date) || s.date > aujourdhui()) throw new ErreurMetier("Date de mise en place invalide.", { date: "Date invalide." });
   const repli = (await coutsTesteurs(espace, [s.formatId])).get(s.formatId);
@@ -226,7 +227,12 @@ export async function mettreEnPlaceTesteur(
     const testeur = await tx.testeur.create({
       data: { activiteId: espace, referenceId: f.referenceId, formatId: f.id, coutCents: 0, dateMiseEnPlace: s.date, emplacement: s.emplacement, note: s.note, auteurNom: auteur.nom },
     });
-    await appliquerMouvement(tx, { formatId: f.id, quantite: -1, type: "TESTEUR", origine: "CRM", auteur, motif: `Testeur ${f.reference.libelle}${s.emplacement ? ` · ${s.emplacement}` : ""}`, cleUnique: `testeur:${testeur.id}` });
+    // Un testeur posé dans le camion sort du stock du camion s'il y en a à
+    // bord ; sinon (ou ailleurs) il sort du dépôt.
+    const duCamion = espace === "pm" && /camion/i.test(s.emplacement ?? "") && f.quantiteCamion > 0;
+    await appliquerMouvement(tx, { formatId: f.id, quantite: -1, type: "TESTEUR", origine: options.origine ?? "CRM", auteur, motif: `Testeur ${f.reference.libelle}${s.emplacement ? ` · ${s.emplacement}` : ""}`, cleUnique: `testeur:${testeur.id}`, emplacement: duCamion ? "CAMION" : "DEPOT" });
+    // Shopify suit le dépôt : une unité qui en sort comme testeur y est décomptée.
+    if (!duCamion) await planifierAjustementShopify(tx, { formatId: f.id, delta: -1, cle: `testeur:${testeur.id}` });
     const conso = await consommerFifo(tx, f.id, 1, { testeurId: testeur.id }, repli?.cents ?? null);
     const cout = conso.coutUnitaireCents;
     if (cout === null)
@@ -247,13 +253,13 @@ export async function mettreEnPlaceTesteur(
  * même format est mis en place dans la foulée, au même emplacement : une unité
  * sort du stock. Le neuf est posé d'abord, si le stock manque rien ne change.
  */
-export async function retirerTesteur(espace: EspaceId, id: string, date: string, auteur: Auteur, options: { remettre?: boolean } = {}) {
+export async function retirerTesteur(espace: EspaceId, id: string, date: string, auteur: Auteur, options: { remettre?: boolean; origine?: "CRM" | "VENDEUR" } = {}) {
   if (!estDateIso(date) || date > aujourdhui()) throw new ErreurMetier("Date invalide.", { date: "Date invalide." });
   const t = await prisma.testeur.findFirst({ where: { id, activiteId: espace }, include: { reference: true } });
   if (!t) throw new ErreurMetier("Testeur introuvable.");
   if (t.statut === "RETIRE") throw new ErreurMetier("Ce testeur est déjà fini.");
   if (date < t.dateMiseEnPlace) throw new ErreurMetier("Un testeur ne peut pas être fini avant sa mise en place.", { date: "Date antérieure à la mise en place." });
-  const neuf = options.remettre ? await mettreEnPlaceTesteur(espace, { formatId: t.formatId, date, emplacement: t.emplacement, note: null }, auteur) : null;
+  const neuf = options.remettre ? await mettreEnPlaceTesteur(espace, { formatId: t.formatId, date, emplacement: t.emplacement, note: null }, auteur, { origine: options.origine }) : null;
   await prisma.testeur.update({ where: { id }, data: { statut: "RETIRE", dateRetrait: date } });
   await journaliser({ activiteId: espace, auteur, action: "testeur.retrait", entite: "Testeur", entiteId: id, resume: `Testeur ${t.reference.libelle} fini${neuf ? ", remplacé par un neuf" : ""}` });
   return { neuf };

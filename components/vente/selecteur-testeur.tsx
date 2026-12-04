@@ -74,10 +74,8 @@ export function SelecteurTesteur({ id, testeurs, valeur, onChoisir, invalide }: 
               <CommandPrimitive.Item
                 key={t.id}
                 value={`${t.libelle} ${t.code} ${t.marque ?? ""} ${t.id}`}
-                // Un testeur vide (toutes ses décantes vendues) attend d'être remplacé.
-                disabled={t.resteMl === 0}
                 onSelect={() => { onChoisir(t.id); setOuvert(false); }}
-                className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 data-[selected=true]:bg-accent data-[disabled=true]:cursor-not-allowed data-[disabled=true]:opacity-55"
+                className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 data-[selected=true]:bg-accent"
               >
                 <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl text-xs font-bold", t.id === valeur ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground")}>
                   {t.libelle.slice(0, 2).toUpperCase()}
@@ -89,7 +87,7 @@ export function SelecteurTesteur({ id, testeurs, valeur, onChoisir, invalide }: 
                   </span>
                 </span>
                 <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
-                  {t.resteMl === null ? euros(t.coutCents) : t.resteMl === 0 ? "Vide" : `${t.resteMl} ml`}
+                  {t.resteMl === null ? euros(t.coutCents) : t.resteMl === 0 ? "Vide · à remplacer" : `${t.resteMl} ml`}
                 </span>
               </CommandPrimitive.Item>
             ))}

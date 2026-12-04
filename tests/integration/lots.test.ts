@@ -188,6 +188,18 @@ describe("Testeurs et marques maison", () => {
     expect((await prisma.testeur.findUniqueOrThrow({ where: { id: neuf!.id } })).statut).toBe("ACTIF");
   });
 
+  it("un testeur posé dans le camion sort du stock camion s'il y en a à bord, sinon du dépôt", async () => {
+    const ref = await prisma.reference.create({ data: { activiteId: "pm", code: "LOT-P8", libelle: "Testeur camion" } });
+    const f = await prisma.format.create({ data: { activiteId: "pm", referenceId: ref.id, sku: "LOT-P8-50", libelle: "50 ml", contenanceMl: 50, prixVenteCents: 9000, quantite: 4, quantiteCamion: 1 } });
+    await prisma.prixTouche.create({ data: { referenceId: ref.id, coutCents: 3000, dateEffet: new Date(Date.now() - 1000) } });
+    const t = await mettreEnPlaceTesteur("pm", { formatId: f.id, date: auj, emplacement: "Camion", note: null }, admin);
+    expect(await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).toMatchObject({ quantite: 3, quantiteCamion: 0 });
+    // Camion vide : le neuf vient du dépôt.
+    await retirerTesteur("pm", t.id, auj, admin, { remettre: true, origine: "VENDEUR" });
+    expect(await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).toMatchObject({ quantite: 2, quantiteCamion: 0 });
+    expect(await prisma.mouvementStock.findMany({ where: { formatId: f.id, type: "TESTEUR" }, orderBy: { createdAt: "asc" } })).toMatchObject([{ emplacement: "CAMION", origine: "CRM" }, { emplacement: "DEPOT", origine: "VENDEUR" }]);
+  });
+
   it("une vente blister sort le stock comme un flacon complet et le signale dans le libellé", async () => {
     const r = await enregistrerVente(vente({ lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null, type: "BLISTER" }] }), admin);
     const l = await prisma.ligneVente.findFirstOrThrow({ where: { venteId: r.venteId } });
