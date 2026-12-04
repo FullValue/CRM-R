@@ -17,6 +17,11 @@ export type LigneCommande = {
   coutJusCents: number | null;
   coutFlaconnageCents: number | null;
   coutAutresCents: number | null;
+  /** Frais annexes de chaque poste, en total pour la ligne. */
+  fraisAchatCents: number | null;
+  fraisJusCents: number | null;
+  fraisFlaconnageCents: number | null;
+  fraisAutresCents: number | null;
   prixVenteCents: number;
   enCours: boolean;
 };
@@ -110,12 +115,15 @@ export function IntercalairesCommandes({ commandes }: { commandes: Commande[] })
               {c.lignes.map((l) => {
                 const postes = production
                   ? [
-                      { nom: "Jus", v: l.coutJusCents },
-                      { nom: "Flaconnage", v: l.coutFlaconnageCents },
-                      { nom: "Étiquette, boîte…", v: l.coutAutresCents },
+                      { nom: "Jus", v: l.coutJusCents, frais: l.fraisJusCents },
+                      { nom: "Flaconnage", v: l.coutFlaconnageCents, frais: l.fraisFlaconnageCents },
+                      { nom: "Étiquette, boîte…", v: l.coutAutresCents, frais: l.fraisAutresCents },
                     ]
-                  : [{ nom: "Prix d'achat", v: l.coutAchatCents }];
-                const frais = l.coutUnitaireCents - postes.reduce((a, p) => a + (p.v ?? 0), 0);
+                  : [{ nom: "Prix d'achat", v: l.coutAchatCents, frais: l.fraisAchatCents }];
+                // Frais annexes ramenés à l'unité ; le reste est la part des frais communs.
+                const parUnite = (c: number | null) => (c && l.quantite > 0 ? c / l.quantite : 0);
+                const annexes = postes.reduce((a, p) => a + parUnite(p.frais), 0);
+                const frais = Math.round(l.coutUnitaireCents - postes.reduce((a, p) => a + (p.v ?? 0), 0) - annexes);
                 return (
                   <article key={l.id} className="crm-ligne-commande" role="listitem">
                     <header>
@@ -127,7 +135,13 @@ export function IntercalairesCommandes({ commandes }: { commandes: Commande[] })
                       {postes.map((p) => (
                         <div key={p.nom}><dt>{p.nom}</dt><dd>{p.v === null ? "—" : euros(p.v)}</dd></div>
                       ))}
-                      {frais > 0 && <div><dt>Part des frais</dt><dd>{euros(frais)}</dd></div>}
+                      {postes.filter((p) => p.frais).map((p) => (
+                        <div key={`frais-${p.nom}`} title={`${euros(p.frais!)} pour ${l.quantite} unité(s)`}>
+                          <dt>Frais {production ? p.nom.toLowerCase() : "sur l'achat"}</dt>
+                          <dd>{euros(Math.round(parUnite(p.frais)))}</dd>
+                        </div>
+                      ))}
+                      {frais > 0 && <div><dt>Part des frais communs</dt><dd>{euros(frais)}</dd></div>}
                       <div data-total><dt>Coût unitaire</dt><dd>{euros(l.coutUnitaireCents)}</dd></div>
                       <div><dt>Prix de vente</dt><dd>{euros(l.prixVenteCents)}</dd></div>
                       <div><dt>Coût / prix</dt><dd>{l.prixVenteCents > 0 ? pourcent(l.coutUnitaireCents / l.prixVenteCents) : "—"}</dd></div>

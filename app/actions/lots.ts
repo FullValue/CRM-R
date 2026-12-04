@@ -15,12 +15,17 @@ import {
   transfererVersPm,
 } from "@/lib/services/lots";
 
-function centsOptionnels(fd: FormData, nom: string, i: number): number | null {
+function centsOptionnels(fd: FormData, nom: string, i: number, erreur = "cout"): number | null {
   const v = String(fd.getAll(nom)[i] ?? "").trim();
   if (v === "") return null;
   const c = saisieVersCents(v);
-  if (c === null) throw new ErreurMetier("Montant invalide.", { [`ligne-${i}-cout`]: "Montant invalide." });
+  if (c === null) throw new ErreurMetier("Montant invalide.", { [`ligne-${i}-${erreur}`]: "Montant invalide." });
   return c;
+}
+
+/** Frais annexe d'un poste : vide ou zéro signifie « pas de frais ». */
+function fraisOptionnels(fd: FormData, nom: string, i: number): number | null {
+  return centsOptionnels(fd, nom, i, "frais") || null;
 }
 
 function rafraichir(espace: string) {
@@ -41,6 +46,10 @@ export async function creerLotAction(espace: string, fd: FormData): Promise<Resu
         coutJusCents: type === "PRODUCTION" ? centsOptionnels(fd, "ligneJus", i) : null,
         coutFlaconnageCents: type === "PRODUCTION" ? centsOptionnels(fd, "ligneFlaconnage", i) : null,
         coutAutresCents: type === "PRODUCTION" ? centsOptionnels(fd, "ligneAutres", i) : null,
+        fraisAchatCents: type === "ACHAT" ? fraisOptionnels(fd, "ligneFraisAchat", i) : null,
+        fraisJusCents: type === "PRODUCTION" ? fraisOptionnels(fd, "ligneFraisJus", i) : null,
+        fraisFlaconnageCents: type === "PRODUCTION" ? fraisOptionnels(fd, "ligneFraisFlaconnage", i) : null,
+        fraisAutresCents: type === "PRODUCTION" ? fraisOptionnels(fd, "ligneFraisAutres", i) : null,
       }))
       .filter((l) => l.formatId);
     const fraisTxt = champ(fd, "frais");

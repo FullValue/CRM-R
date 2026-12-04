@@ -79,6 +79,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
       id: l.id, format: l.format.libelle, formatId: l.formatId, quantite: l.quantite, restant: l.restant,
       coutUnitaireCents: l.coutUnitaireCents, coutAchatCents: l.coutAchatCents, coutJusCents: l.coutJusCents,
       coutFlaconnageCents: l.coutFlaconnageCents, coutAutresCents: l.coutAutresCents,
+      fraisAchatCents: l.fraisAchatCents, fraisJusCents: l.fraisJusCents, fraisFlaconnageCents: l.fraisFlaconnageCents, fraisAutresCents: l.fraisAutresCents,
       prixVenteCents: l.format.prixVenteCents, enCours: enCours.get(l.formatId) === l.id,
     });
   }

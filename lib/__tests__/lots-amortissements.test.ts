@@ -14,6 +14,13 @@ describe("Lots", () => {
     expect(coutsUnitaires([{ quantite: 100, coutJusCents: 610, coutFlaconnageCents: 106, coutAutresCents: 168 }], 42000)).toEqual([1304]);
   });
 
+  it("ajoute les frais annexes de chaque poste, ramenés à l'unité", () => {
+    // 100 unités : 30 € de port sur le jus et 12 € sur les flacons → +0,42 €/u.
+    expect(coutsUnitaires([{ quantite: 100, coutJusCents: 610, coutFlaconnageCents: 106, coutAutresCents: 168, fraisJusCents: 3000, fraisFlaconnageCents: 1200 }], 0)).toEqual([926]);
+    // Achat : 10 × 70 € + 25 € de douane sur la ligne, et 80 € de frais communs (seule ligne).
+    expect(coutsUnitaires([{ quantite: 10, coutAchatCents: 7000, fraisAchatCents: 2500 }], 8000)).toEqual([8050]);
+  });
+
   it("puise dans le lot le plus ancien, puis le suivant", () => {
     const r = affecterFifo(
       [

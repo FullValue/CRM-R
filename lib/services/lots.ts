@@ -1,7 +1,7 @@
 import { prisma, type Tx } from "@/lib/db";
 import { journaliser } from "@/lib/audit";
 import { aujourdhui, estDateIso } from "@/lib/dates";
-import { affecterFifo, coutMoyen, coutsUnitaires, type LigneLotSaisie } from "@/lib/calcul/lots";
+import { affecterFifo, coutMoyen, coutsUnitaires, fraisAnnexes, type LigneLotSaisie } from "@/lib/calcul/lots";
 import { estEspace, type EspaceId, type TypeLot } from "@/lib/domaine";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
 import { coutsTesteurs } from "@/lib/requetes/couts-testeurs";
@@ -100,6 +100,8 @@ function validerLot(s: SaisieLot) {
     if (!Number.isInteger(l.quantite) || l.quantite < 1 || l.quantite > 100000) champs[`ligne-${i}-quantite`] = "Quantité entière positive.";
     const couts = [l.coutAchatCents, l.coutJusCents, l.coutFlaconnageCents, l.coutAutresCents];
     if (couts.some((c) => c !== null && c !== undefined && (!Number.isInteger(c) || c < 0))) champs[`ligne-${i}-cout`] = "Coût invalide.";
+    const frais = [l.fraisAchatCents, l.fraisJusCents, l.fraisFlaconnageCents, l.fraisAutresCents];
+    if (frais.some((c) => c !== null && c !== undefined && (!Number.isInteger(c) || c < 0))) champs[`ligne-${i}-frais`] = "Frais annexes invalides.";
     if (s.type === "ACHAT" && (l.coutAchatCents === null || l.coutAchatCents === undefined)) champs[`ligne-${i}-cout`] = "Prix d'achat unitaire obligatoire.";
   });
   if (Object.keys(champs).length) throw new ErreurMetier("Certains champs sont à corriger.", champs);
@@ -134,6 +136,10 @@ export async function creerLot(espace: EspaceId, s: SaisieLot, auteur: Auteur) {
             coutJusCents: s.type === "PRODUCTION" ? (l.coutJusCents ?? null) : null,
             coutFlaconnageCents: s.type === "PRODUCTION" ? (l.coutFlaconnageCents ?? null) : null,
             coutAutresCents: s.type === "PRODUCTION" ? (l.coutAutresCents ?? null) : null,
+            fraisAchatCents: s.type === "ACHAT" ? l.fraisAchatCents || null : null,
+            fraisJusCents: s.type === "PRODUCTION" ? l.fraisJusCents || null : null,
+            fraisFlaconnageCents: s.type === "PRODUCTION" ? l.fraisFlaconnageCents || null : null,
+            fraisAutresCents: s.type === "PRODUCTION" ? l.fraisAutresCents || null : null,
           })),
         },
       },
@@ -142,7 +148,7 @@ export async function creerLot(espace: EspaceId, s: SaisieLot, auteur: Auteur) {
     for (const l of lot.lignes) {
       await appliquerMouvement(tx, { formatId: l.formatId, quantite: l.quantite, type: "ENTREE", origine: "CRM", auteur, motif: `Lot ${numero}`, cleUnique: `lot:${l.id}:entree` });
     }
-    await journaliser({ activiteId: espace, auteur, action: "lot.creation", entite: "Lot", entiteId: lot.id, resume: `Lot ${numero} réceptionné (${lot.lignes.length} ligne(s))`, details: { fraisCents: s.fraisCents } }, tx);
+    await journaliser({ activiteId: espace, auteur, action: "lot.creation", entite: "Lot", entiteId: lot.id, resume: `Lot ${numero} réceptionné (${lot.lignes.length} ligne(s))`, details: { fraisCents: s.fraisCents, fraisAnnexesCents: s.lignes.reduce((a, l) => a + fraisAnnexes(l), 0) } }, tx);
     return lot;
   });
 }

@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Jauge } from "@/components/jauge";
+import { fraisAnnexes } from "@/lib/calcul/lots";
 import { AnnulerLot, NouveauLot, TransfertMarque } from "@/components/lots/formulaires";
 import type { OptionFormat } from "@/components/lots/choix-format";
 
@@ -129,9 +130,13 @@ export default async function Lots({ params }: { params: Promise<{ espace: strin
                           {production ? (
                             <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
                               {lot.type === "TRANSFERT" ? "—" : `${euros(l.coutJusCents ?? 0)} · ${euros(l.coutFlaconnageCents ?? 0)} · ${euros(l.coutAutresCents ?? 0)}`}
+                              <FraisAnnexes cents={fraisAnnexes(l)} />
                             </TableCell>
                           ) : (
-                            <TableCell className="text-right tabular-nums">{lot.type === "TRANSFERT" ? <span className="text-muted-foreground">coût de série</span> : euros(l.coutAchatCents)}</TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {lot.type === "TRANSFERT" ? <span className="text-muted-foreground">coût de série</span> : euros(l.coutAchatCents)}
+                              <FraisAnnexes cents={fraisAnnexes(l)} />
+                            </TableCell>
                           )}
                           <TableCell className="text-right font-medium tabular-nums">{euros(l.coutUnitaireCents)}</TableCell>
                         </TableRow>
@@ -146,4 +151,10 @@ export default async function Lots({ params }: { params: Promise<{ espace: strin
       )}
     </div>
   );
+}
+
+/** Frais annexes des postes d'une ligne, déjà inclus dans le coût unitaire. */
+function FraisAnnexes({ cents }: { cents: number }) {
+  if (cents <= 0) return null;
+  return <span className="block text-xs text-muted-foreground">+ {euros(cents)} de frais annexes</span>;
 }

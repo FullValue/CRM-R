@@ -8,18 +8,29 @@ export type LigneLotSaisie = {
   coutJusCents?: number | null;
   coutFlaconnageCents?: number | null;
   coutAutresCents?: number | null;
+  /** Frais annexes facultatifs de chaque poste, en total pour la ligne. */
+  fraisAchatCents?: number | null;
+  fraisJusCents?: number | null;
+  fraisFlaconnageCents?: number | null;
+  fraisAutresCents?: number | null;
 };
 
-/** Coût unitaire de base d'une ligne, hors frais communs du lot. */
+/** Coût unitaire de base d'une ligne, hors frais annexes et frais communs. */
 export function coutBase(l: LigneLotSaisie): number {
   if (l.coutAchatCents !== undefined && l.coutAchatCents !== null) return l.coutAchatCents;
   return (l.coutJusCents ?? 0) + (l.coutFlaconnageCents ?? 0) + (l.coutAutresCents ?? 0);
 }
 
+/** Total des frais annexes des postes d'une ligne (pour toute la ligne). */
+export function fraisAnnexes(l: LigneLotSaisie): number {
+  return (l.fraisAchatCents ?? 0) + (l.fraisJusCents ?? 0) + (l.fraisFlaconnageCents ?? 0) + (l.fraisAutresCents ?? 0);
+}
+
 /**
- * Répartit les frais communs du lot au prorata de la valeur de chaque ligne
- * (quantité × coût de base), ou des quantités si toutes les valeurs sont
- * nulles. Renvoie le coût unitaire tout compris, arrondi au centime.
+ * Coût unitaire tout compris : coût de base, plus les frais annexes des
+ * postes divisés par la quantité, plus la part des frais communs du lot,
+ * répartis au prorata de la valeur de chaque ligne (quantité × coût de base),
+ * ou des quantités si toutes les valeurs sont nulles. Arrondi au centime.
  */
 export function coutsUnitaires(lignes: LigneLotSaisie[], fraisCents: number): number[] {
   const bases = lignes.map(coutBase);
@@ -30,7 +41,7 @@ export function coutsUnitaires(lignes: LigneLotSaisie[], fraisCents: number): nu
   return lignes.map((l, i) => {
     if (l.quantite <= 0) return bases[i];
     const part = totalPoids > 0 ? (fraisCents * poids[i]) / totalPoids : 0;
-    return Math.round(bases[i] + part / l.quantite);
+    return Math.round(bases[i] + (fraisAnnexes(l) + part) / l.quantite);
   });
 }
 

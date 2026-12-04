@@ -661,22 +661,28 @@ model Lot {
 }
 
 model LigneLot {
-  id                  String            @id @default(cuid())
-  lotId               String
-  formatId            String
-  quantite            Int
-  restant             Int
+  id                   String            @id @default(cuid())
+  lotId                String
+  formatId             String
+  quantite             Int
+  restant              Int
   // Coût de revient unitaire tout compris (base + part des frais du lot).
-  coutUnitaireCents   Int
+  coutUnitaireCents    Int
   // Détail unitaire : achat (produit fini) ou jus / flaconnage / autres (production).
-  coutAchatCents      Int?
-  coutJusCents        Int?
-  coutFlaconnageCents Int?
-  coutAutresCents     Int?
-  lot                 Lot               @relation(fields: [lotId], references: [id], onDelete: Cascade)
-  format              Format            @relation(fields: [formatId], references: [id])
-  consommations       ConsommationLot[] @relation("ConsommationSource")
-  issuesDeTransfert   ConsommationLot[] @relation("ConsommationCible")
+  coutAchatCents       Int?
+  coutJusCents         Int?
+  coutFlaconnageCents  Int?
+  coutAutresCents      Int?
+  // Frais annexes facultatifs de chaque poste (port, douane, frais de
+  // paiement…), en montant total pour la ligne : ajoutés au coût unitaire.
+  fraisAchatCents      Int?
+  fraisJusCents        Int?
+  fraisFlaconnageCents Int?
+  fraisAutresCents     Int?
+  lot                  Lot               @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  format               Format            @relation(fields: [formatId], references: [id])
+  consommations        ConsommationLot[] @relation("ConsommationSource")
+  issuesDeTransfert    ConsommationLot[] @relation("ConsommationCible")
 
   @@index([formatId, restant])
 }

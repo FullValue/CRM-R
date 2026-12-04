@@ -20,10 +20,39 @@ import {
   transfererAction,
 } from "@/app/actions/lots";
 
-type Ligne = { cle: number; formatId: string };
+type Ligne = { cle: number; formatId: string; frais: boolean };
+
+/**
+ * Frais annexes facultatifs des postes d'une ligne (port, douane…), en
+ * montant total pour la ligne. Toujours rendus (masqués tant qu'ils ne sont
+ * pas ouverts) pour garder l'alignement des champs entre les lignes.
+ */
+function FraisAnnexesLigne({ production, ouvert, invalide }: { production: boolean; ouvert: boolean; invalide: boolean }) {
+  const postes = production
+    ? [
+        { nom: "ligneFraisJus", libelle: "Frais sur le jus", aide: "Port, analyse…" },
+        { nom: "ligneFraisFlaconnage", libelle: "Frais sur le flaconnage", aide: "Port, casse…" },
+        { nom: "ligneFraisAutres", libelle: "Frais étiquette, boîte…", aide: "Port, impression…" },
+      ]
+    : [{ nom: "ligneFraisAchat", libelle: "Frais sur l'achat", aide: "Port, douane, frais de paiement…" }];
+  return (
+    <div hidden={!ouvert} className="space-y-2 rounded-lg bg-muted/50 p-2">
+      <p className="text-xs text-muted-foreground">Montant total pour cette ligne : il est réparti sur la quantité et ajouté au coût unitaire.</p>
+      <div className={production ? "grid grid-cols-1 gap-2 sm:grid-cols-3" : "grid grid-cols-1 gap-2 sm:grid-cols-2"}>
+        {postes.map((p) => (
+          <label key={p.nom} className="space-y-1 text-xs text-muted-foreground">
+            {p.libelle}
+            <Input name={p.nom} inputMode="decimal" placeholder="0,00" aria-invalid={invalide || undefined} />
+            <span className="block text-[11px]">{p.aide}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function LignesLot({ options, production }: { options: OptionFormat[]; production: boolean }) {
-  const [lignes, setLignes] = useState<Ligne[]>([{ cle: 0, formatId: "" }]);
+  const [lignes, setLignes] = useState<Ligne[]>([{ cle: 0, formatId: "", frais: false }]);
   const { champs } = useFormulaire();
   return (
     <div className="space-y-3">
@@ -76,12 +105,19 @@ function LignesLot({ options, production }: { options: OptionFormat[]; productio
               </label>
             )}
           </div>
+          {!l.frais && !champs[`ligne-${i}-frais`] && (
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setLignes((ls) => ls.map((x) => (x.cle === l.cle ? { ...x, frais: true } : x)))}>
+              <PlusIcon /> Frais annexes
+            </Button>
+          )}
+          <FraisAnnexesLigne production={production} ouvert={l.frais || !!champs[`ligne-${i}-frais`]} invalide={!!champs[`ligne-${i}-frais`]} />
           <ErreurChamp nom={`ligne-${i}-format`} />
           <ErreurChamp nom={`ligne-${i}-quantite`} />
           <ErreurChamp nom={`ligne-${i}-cout`} />
+          <ErreurChamp nom={`ligne-${i}-frais`} />
         </div>
       ))}
-      <Button type="button" variant="outline" size="sm" onClick={() => setLignes((ls) => [...ls, { cle: Date.now(), formatId: "" }])}>
+      <Button type="button" variant="outline" size="sm" onClick={() => setLignes((ls) => [...ls, { cle: Date.now(), formatId: "", frais: false }])}>
         <PlusIcon /> Ajouter une ligne
       </Button>
     </div>
@@ -97,8 +133,8 @@ export function NouveauLot({ espace, options, aujourdhui }: { espace: string; op
       titre={production ? "Nouvelle série de production" : "Nouvelle commande de produits finis"}
       description={
         production
-          ? "Coûts unitaires de la série : jus, flaconnage, étiquettes et boîtes. Les frais communs (façonnage de série, transport) sont répartis sur les lignes au prorata de leur valeur."
-          : "Produits finis achetés : prix d'achat unitaire par format. Les frais communs (transport, douane) sont répartis sur les lignes au prorata de leur valeur."
+          ? "Coûts unitaires de la série : jus, flaconnage, étiquettes et boîtes, avec si besoin les frais annexes de chaque poste. Les frais communs (façonnage de série, transport) sont répartis sur les lignes au prorata de leur valeur."
+          : "Produits finis achetés : prix d'achat unitaire par format, avec si besoin ses frais annexes. Les frais communs (transport, douane) sont répartis sur les lignes au prorata de leur valeur."
       }
       action={(fd) => creerLotAction(espace, fd)}
       libelleEnvoi="Réceptionner le lot"
