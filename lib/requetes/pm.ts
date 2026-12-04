@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import type { Periode } from "@/lib/dates";
 import { lireReglages } from "@/lib/reglages";
+import { resteDecantableMl, volumeTesteurMl } from "@/lib/calcul/decantes";
+import { mlPreleves } from "@/lib/requetes/decantes";
 
 export type FiltresVentes = {
   reference?: string;
@@ -76,8 +78,10 @@ export async function donneesFormulaireVente() {
       orderBy: [{ reference: { libelle: "asc" } }, { dateMiseEnPlace: "asc" }],
     }),
   ]);
+  const preleves = await mlPreleves(testeurs.map((t) => t.id));
   return {
-    // Testeurs en place : on peut y prélever des décantes.
+    // Testeurs en place : on peut y prélever des décantes, dans la limite de
+    // leur volume (seules les décantes vendues sont décomptées).
     testeurs: testeurs.map((t) => ({
       id: t.id,
       referenceId: t.referenceId,
@@ -88,6 +92,8 @@ export async function donneesFormulaireVente() {
       emplacement: t.emplacement,
       dateMiseEnPlace: t.dateMiseEnPlace,
       coutCents: t.coutCents,
+      volumeMl: volumeTesteurMl(t.format),
+      resteMl: resteDecantableMl(volumeTesteurMl(t.format), preleves.get(t.id) ?? 0),
     })),
     catalogue: refs
       .filter((r) => r.formats.length > 0)

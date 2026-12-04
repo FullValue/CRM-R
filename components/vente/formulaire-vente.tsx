@@ -173,11 +173,20 @@ export function FormulaireVente({
     if (client.trim().length < 2) e.client = "Indiquez le nom ou le libellé du client.";
     if (!dateVente) e.dateVente = "Date obligatoire.";
     else if (dateVente > aujourdhui) e.dateVente = "La date de vente ne peut pas être dans le futur.";
+    // Millilitres demandés par testeur, cumulés sur les lignes de la vente.
+    const demandes = new Map<string, number>();
     lignes.forEach((l, i) => {
       if (l.type === "DECANTE") {
-        if (!testeurs.has(l.testeurId)) e[`ligne-${i}-format`] = "Choisissez le testeur prélevé.";
+        const t = testeurs.get(l.testeurId);
+        if (!t) e[`ligne-${i}-format`] = "Choisissez le testeur prélevé.";
         const ml = Number(l.ml);
         if (!Number.isInteger(ml) || ml < 1 || ml > 500) e[`ligne-${i}-quantite`] = "Quantité en ml (entier).";
+        else if (t && t.resteMl !== null) {
+          const cumul = (demandes.get(t.id) ?? 0) + ml;
+          demandes.set(t.id, cumul);
+          if (cumul > t.resteMl)
+            e[`ligne-${i}-quantite`] = t.resteMl === 0 ? "Testeur vide : il faut le remplacer." : `Il reste ${Math.max(t.resteMl - cumul + ml, 0)} ml dans ce testeur.`;
+        }
         const pu = saisieVersCents(l.prix);
         if (l.prix === "" || pu === null || pu < 0) e[`ligne-${i}-prix`] = "Indiquez le prix de la décante.";
         return;

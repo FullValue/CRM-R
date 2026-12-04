@@ -11,6 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Jauge } from "@/components/jauge";
 import { NouveauTesteur, RetirerTesteur, type OptionTesteur } from "@/components/lots/formulaires";
 import { coutsTesteurs } from "@/lib/requetes/couts-testeurs";
+import { mlPreleves } from "@/lib/requetes/decantes";
+import { resteDecantableMl, volumeTesteurMl } from "@/lib/calcul/decantes";
 
 export const metadata: Metadata = { title: "Testeurs" };
 
@@ -23,7 +25,7 @@ export default async function Testeurs({ params }: { params: Promise<{ espace: s
     couvertureEspace(espace),
     prisma.format.findMany({ where: { activiteId: espace, etat: "ACTIF", quantite: { gt: 0 }, reference: { etat: "ACTIF" } }, include: { reference: true }, orderBy: [{ reference: { libelle: "asc" } }, { contenanceMl: "asc" }] }),
   ]);
-  const couts = await coutsTesteurs(espace, formats.map((f) => f.id));
+  const [couts, preleves] = await Promise.all([coutsTesteurs(espace, formats.map((f) => f.id)), mlPreleves(c.testeurs.map((x) => x.id))]);
   const options: OptionTesteur[] = formats.map((f) => {
     const c = couts.get(f.id);
     return { id: f.id, reference: f.reference.libelle, code: f.reference.code, format: f.libelle, groupe: f.reference.marque ?? f.reference.famille ?? undefined, detail: c?.cents == null ? "coût inconnu" : euros(c.cents), coutCents: c?.cents ?? null, coutSource: c?.source ?? "" };
@@ -43,7 +45,7 @@ export default async function Testeurs({ params }: { params: Promise<{ espace: s
             <TableHead>Mise en place</TableHead>
             <TableHead className="text-right">Coût</TableHead>
             <TableHead className="min-w-48">Amortissement</TableHead>
-            <TableHead className="w-10" />
+            <TableHead className="w-24" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -58,8 +60,21 @@ export default async function Testeurs({ params }: { params: Promise<{ espace: s
                 <span className="font-medium">{x.reference.libelle}</span> <span className="text-muted-foreground">· {x.format.libelle}</span>
                 <div className="text-xs text-muted-foreground">
                   {x.emplacement ?? "Emplacement non précisé"}
-                  {x.statut === "RETIRE" && <> · retiré le {dateCourte(x.dateRetrait)}</>}
+                  {x.statut === "RETIRE" && <> · fini le {dateCourte(x.dateRetrait)}</>}
                 </div>
+                {(() => {
+                  // Seules les décantes vendues sont décomptées ; les essais des clients ne se tracent pas.
+                  const ml = preleves.get(x.id) ?? 0;
+                  const volume = volumeTesteurMl(x.format);
+                  if (!ml && x.statut !== "ACTIF") return null;
+                  const reste = resteDecantableMl(volume, ml);
+                  return (
+                    <div className={reste === 0 && x.statut === "ACTIF" ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"}>
+                      {ml} ml vendus en décantes{volume ? ` sur ${volume} ml` : ""}
+                      {x.statut === "ACTIF" && reste === 0 ? " · vide, à remplacer" : ""}
+                    </div>
+                  );
+                })()}
               </TableCell>
               <TableCell className="text-sm">{dateCourte(x.dateMiseEnPlace)}</TableCell>
               <TableCell className="text-right tabular-nums">{euros(x.coutCents)}</TableCell>
@@ -67,7 +82,11 @@ export default async function Testeurs({ params }: { params: Promise<{ espace: s
                 <Jauge couvertCents={x.couverture.couvertCents} totalCents={x.coutCents} libelle={`Amortissement du testeur ${x.reference.libelle}`} />
                 {x.couverture.amortiLe && <p className="mt-1 text-xs text-muted-foreground">Amorti le {dateCourte(x.couverture.amortiLe)}</p>}
               </TableCell>
-              <TableCell>{x.statut === "ACTIF" && <RetirerTesteur espace={espace} id={x.id} aujourdhui={auj} depuis={x.dateMiseEnPlace} />}</TableCell>
+              <TableCell>
+                {x.statut === "ACTIF" && (
+                  <RetirerTesteur espace={espace} id={x.id} libelle={x.reference.libelle} aujourdhui={auj} depuis={x.dateMiseEnPlace} vide={resteDecantableMl(volumeTesteurMl(x.format), preleves.get(x.id) ?? 0) === 0} />
+                )}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -83,7 +102,7 @@ export default async function Testeurs({ params }: { params: Promise<{ espace: s
         actions={<NouveauTesteur espace={espace} options={options} aujourdhui={auj} />}
       />
       <div className="crm-kpi-grid">
-        <Indicateur titre="Testeurs en place" vedette valeur={nombre(t.filter((x) => x.statut === "ACTIF").length)} detail={`${nombre(t.length)} au total, retirés compris`} />
+        <Indicateur titre="Testeurs en place" vedette valeur={nombre(t.filter((x) => x.statut === "ACTIF").length)} detail={`${nombre(t.length)} au total, finis compris`} />
         <Indicateur titre="Coût des testeurs" valeur={euros(cout)} detail={`${euros(couvert)} déjà couverts par les ventes`} />
         <Indicateur titre="Reste à amortir" valeur={euros(cout - couvert)} detail={`${aAmortir.length} testeur(s) en cours · ${amortis.length} amorti(s)`} />
       </div>

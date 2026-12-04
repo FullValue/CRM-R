@@ -88,9 +88,9 @@ export async function testeurAction(espace: string, fd: FormData): Promise<Resul
 export async function retirerTesteurAction(espace: string, id: string, fd: FormData): Promise<Resultat> {
   return executer(async () => {
     const u = await verifierEspaceAdmin(espace);
-    await retirerTesteur(u.espace, id, champ(fd, "date"), u);
+    const { neuf } = await retirerTesteur(u.espace, id, champ(fd, "date"), u, { remettre: fd.get("remettre") === "on" });
     rafraichir(u.espace);
-    return { ok: true, message: "Testeur retiré. Son coût reste à couvrir s'il n'est pas encore amorti." };
+    return { ok: true, message: neuf ? "Testeur fini et remplacé : une unité neuve est sortie du stock." : "Testeur fini. Son coût reste à couvrir s'il n'est pas encore amorti." };
   });
 }
 

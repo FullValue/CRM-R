@@ -41,7 +41,11 @@ export function SelecteurTesteur({ id, testeurs, valeur, onChoisir, invalide }: 
           {choisi ? (
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{choisi.libelle}</span>
-              <span className="block truncate text-xs text-muted-foreground">Testeur {choisi.format}{choisi.emplacement ? ` · ${choisi.emplacement}` : ""}</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                Testeur {choisi.format}
+                {choisi.resteMl !== null ? ` · reste ${choisi.resteMl} ml` : ""}
+                {choisi.emplacement ? ` · ${choisi.emplacement}` : ""}
+              </span>
             </span>
           ) : (
             <span className="flex-1 text-muted-foreground">{testeurs.length ? "Rechercher un testeur…" : "Aucun testeur en place"}</span>
@@ -70,8 +74,10 @@ export function SelecteurTesteur({ id, testeurs, valeur, onChoisir, invalide }: 
               <CommandPrimitive.Item
                 key={t.id}
                 value={`${t.libelle} ${t.code} ${t.marque ?? ""} ${t.id}`}
+                // Un testeur vide (toutes ses décantes vendues) attend d'être remplacé.
+                disabled={t.resteMl === 0}
                 onSelect={() => { onChoisir(t.id); setOuvert(false); }}
-                className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 data-[selected=true]:bg-accent"
+                className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 data-[selected=true]:bg-accent data-[disabled=true]:cursor-not-allowed data-[disabled=true]:opacity-55"
               >
                 <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl text-xs font-bold", t.id === valeur ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground")}>
                   {t.libelle.slice(0, 2).toUpperCase()}
@@ -82,7 +88,9 @@ export function SelecteurTesteur({ id, testeurs, valeur, onChoisir, invalide }: 
                     {t.format} · en place depuis le {dateCourte(t.dateMiseEnPlace)}{t.emplacement ? ` · ${t.emplacement}` : ""}
                   </span>
                 </span>
-                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">{euros(t.coutCents)}</span>
+                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
+                  {t.resteMl === null ? euros(t.coutCents) : t.resteMl === 0 ? "Vide" : `${t.resteMl} ml`}
+                </span>
               </CommandPrimitive.Item>
             ))}
           </CommandPrimitive.List>

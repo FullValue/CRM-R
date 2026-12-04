@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { annulerVente, corrigerVente, enregistrerVente, type SaisieVente } from "@/lib/services/ventes";
-import { annulerLot, creerLot, mettreEnPlaceTesteur, transfererVersPm } from "@/lib/services/lots";
+import { annulerLot, creerLot, mettreEnPlaceTesteur, retirerTesteur, transfererVersPm } from "@/lib/services/lots";
 import { importerCommande } from "@/lib/shopify/commandes";
 import { couvertureEspace } from "@/lib/requetes/couverture";
 import { ajouterJours, aujourdhui } from "@/lib/dates";
@@ -165,6 +165,27 @@ describe("Testeurs et marques maison", () => {
     await enregistrerVente(vente({ lignes: [dec(25)] }), admin);
     await expect(enregistrerVente(vente({ lignes: [dec(10)] }), admin)).rejects.toThrow(/ne reste que 5 ml/);
     await expect(enregistrerVente(vente({ lignes: [dec(4), dec(2)] }), admin)).rejects.toThrow(/ne reste que 1 ml/);
+  });
+
+  it("un testeur fini est remplacé par un neuf du même format, avec un volume tout neuf", async () => {
+    const ref = await prisma.reference.create({ data: { activiteId: "pm", code: "LOT-P7", libelle: "À remplacer" } });
+    const f = await prisma.format.create({ data: { activiteId: "pm", referenceId: ref.id, sku: "LOT-P7-10", libelle: "10 ml", contenanceMl: 10, prixVenteCents: 3000, quantite: 3 } });
+    await prisma.prixTouche.create({ data: { referenceId: ref.id, coutCents: 1000, dateEffet: new Date(Date.now() - 1000) } });
+    const ancien = await mettreEnPlaceTesteur("pm", { formatId: f.id, date: auj, emplacement: "Camion", note: null }, admin);
+    const dec = (testeurId: string) => ({ formatId: "", quantite: 1, prixUnitaireCents: 800, type: "DECANTE" as const, testeurId, decanteMl: 10 });
+    await enregistrerVente(vente({ lignes: [dec(ancien.id)] }), admin);
+
+    const { neuf } = await retirerTesteur("pm", ancien.id, auj, admin, { remettre: true });
+    expect(await prisma.testeur.findUniqueOrThrow({ where: { id: ancien.id } })).toMatchObject({ statut: "RETIRE", dateRetrait: auj });
+    expect(neuf).toMatchObject({ formatId: f.id, emplacement: "Camion", statut: "ACTIF" });
+    expect((await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).quantite).toBe(1); // 3 − 2 testeurs
+    await expect(enregistrerVente(vente({ lignes: [dec(ancien.id)] }), admin)).rejects.toThrow(/fini/);
+    await enregistrerVente(vente({ lignes: [dec(neuf!.id)] }), admin);
+
+    // Sans stock pour le neuf, rien ne change : l'ancien reste en place.
+    await prisma.format.update({ where: { id: f.id }, data: { quantite: 0 } });
+    await expect(retirerTesteur("pm", neuf!.id, auj, admin, { remettre: true })).rejects.toThrow(/insuffisant/);
+    expect((await prisma.testeur.findUniqueOrThrow({ where: { id: neuf!.id } })).statut).toBe("ACTIF");
   });
 
   it("une vente blister sort le stock comme un flacon complet et le signale dans le libellé", async () => {

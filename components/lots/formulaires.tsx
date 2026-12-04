@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { euros } from "@/lib/argent";
 import { DialogueFormulaire } from "@/components/dialogue-formulaire";
-import { ChampSelect, ChampTexte, ChampZoneTexte } from "@/components/champs";
+import { ChampCase, ChampSelect, ChampTexte, ChampZoneTexte } from "@/components/champs";
 import { ErreurChamp, useFormulaire } from "@/components/formulaire";
 import { ChoixFormat, type OptionFormat } from "@/components/lots/choix-format";
 import {
@@ -193,16 +193,21 @@ export function NouveauTesteur({ espace, options, aujourdhui }: { espace: string
   );
 }
 
-export function RetirerTesteur({ espace, id, aujourdhui, depuis }: { espace: string; id: string; aujourdhui: string; depuis: string }) {
+export function RetirerTesteur({ espace, id, libelle, aujourdhui, depuis, vide }: { espace: string; id: string; libelle: string; aujourdhui: string; depuis: string; vide?: boolean }) {
   return (
     <DialogueFormulaire
-      declencheur={<Button variant="ghost" size="icon" aria-label="Retirer le testeur"><UndoIcon /></Button>}
-      titre="Retirer le testeur"
-      description="Le testeur vide ou abîmé est retiré. Son coût reste à couvrir par les ventes de la référence s'il n'est pas encore amorti."
+      declencheur={
+        <Button variant={vide ? "default" : "outline"} size="sm" aria-label={`Testeur ${libelle} fini`}>
+          <UndoIcon /> Fini
+        </Button>
+      }
+      titre={`Testeur ${libelle} fini`}
+      description="Le testeur est vide (décantes et essais des clients) ou abîmé. Son coût reste à couvrir par les ventes de la référence s'il n'est pas encore amorti."
       action={(fd) => retirerTesteurAction(espace, id, fd)}
-      libelleEnvoi="Retirer"
+      libelleEnvoi="Valider"
     >
-      <ChampTexte nom="date" libelle="Retiré le" type="date" defaultValue={aujourdhui} min={depuis} max={aujourdhui} required />
+      <ChampTexte nom="date" libelle="Fini le" type="date" defaultValue={aujourdhui} min={depuis} max={aujourdhui} required />
+      <ChampCase nom="remettre" libelle="En mettre un neuf du même parfum" aide="Une unité sort du stock et devient le nouveau testeur, au même emplacement." defaut />
     </DialogueFormulaire>
   );
 }

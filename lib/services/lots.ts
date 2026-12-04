@@ -242,14 +242,21 @@ export async function mettreEnPlaceTesteur(
   });
 }
 
-export async function retirerTesteur(espace: EspaceId, id: string, date: string, auteur: Auteur) {
-  if (!estDateIso(date)) throw new ErreurMetier("Date de retrait invalide.");
+/**
+ * Déclare un testeur fini (vide ou abîmé). Avec `remettre`, un testeur neuf du
+ * même format est mis en place dans la foulée, au même emplacement : une unité
+ * sort du stock. Le neuf est posé d'abord, si le stock manque rien ne change.
+ */
+export async function retirerTesteur(espace: EspaceId, id: string, date: string, auteur: Auteur, options: { remettre?: boolean } = {}) {
+  if (!estDateIso(date) || date > aujourdhui()) throw new ErreurMetier("Date invalide.", { date: "Date invalide." });
   const t = await prisma.testeur.findFirst({ where: { id, activiteId: espace }, include: { reference: true } });
   if (!t) throw new ErreurMetier("Testeur introuvable.");
-  if (t.statut === "RETIRE") throw new ErreurMetier("Ce testeur est déjà retiré.");
-  if (date < t.dateMiseEnPlace) throw new ErreurMetier("Le retrait ne peut précéder la mise en place.");
+  if (t.statut === "RETIRE") throw new ErreurMetier("Ce testeur est déjà fini.");
+  if (date < t.dateMiseEnPlace) throw new ErreurMetier("Un testeur ne peut pas être fini avant sa mise en place.", { date: "Date antérieure à la mise en place." });
+  const neuf = options.remettre ? await mettreEnPlaceTesteur(espace, { formatId: t.formatId, date, emplacement: t.emplacement, note: null }, auteur) : null;
   await prisma.testeur.update({ where: { id }, data: { statut: "RETIRE", dateRetrait: date } });
-  await journaliser({ activiteId: espace, auteur, action: "testeur.retrait", entite: "Testeur", entiteId: id, resume: `Testeur ${t.reference.libelle} retiré` });
+  await journaliser({ activiteId: espace, auteur, action: "testeur.retrait", entite: "Testeur", entiteId: id, resume: `Testeur ${t.reference.libelle} fini${neuf ? ", remplacé par un neuf" : ""}` });
+  return { neuf };
 }
 
 // ---------------------------------------------------------------------------
