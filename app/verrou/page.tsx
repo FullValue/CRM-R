@@ -15,7 +15,7 @@ export default async function PageVerrou({ searchParams }: { searchParams: Promi
   if (u.role !== "ADMIN") redirect("/vendeur");
   const { zone } = await searchParams;
   if (!estZonePin(zone)) redirect("/tableau-de-bord");
-  if (await estDeverrouille(zone, u.id)) redirect(ZONES_PIN[zone].accueil);
+  if (await estDeverrouille(zone, u)) redirect(ZONES_PIN[zone].accueil);
   // Autres parties accessibles à ce compte, pour changer de destination.
   const autres = LISTE_ZONES_PIN.filter((z): z is ZonePin => z !== zone && (z === "direction" || u.espaces.includes(z)));
 

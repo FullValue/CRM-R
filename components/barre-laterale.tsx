@@ -105,7 +105,8 @@ const ONGLETS: Record<EspaceId, Onglet[]> = {
     PLANIFICATION_LIVRAISONS ? { titre: "Livraisons", href: "/pm/livraisons", icone: TruckIcon } : { titre: "Camion", href: "/pm/camion", icone: CarFrontIcon },
   ],
   maya: [
-    { titre: "Accueil", href: "/tableau-de-bord", icone: LayoutDashboardIcon },
+    // L'accueil de Maison Maya est son catalogue : rester dans l'espace.
+    { titre: "Catalogue", href: "/maya/catalogue", icone: BookOpenIcon },
     { titre: "Ventes", href: "/maya/ventes", icone: ShoppingBagIcon },
     { titre: "Vendre", href: "/maya/ventes/nouvelle", icone: PlusIcon, principal: true },
     { titre: "Séries", href: "/maya/lots", icone: PackageIcon },

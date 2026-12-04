@@ -10,6 +10,8 @@ import { hacherMotDePasse, verifierMotDePasse } from "./motdepasse";
  * tournée) et chaque espace. Un seul espace est déverrouillé à la fois pour un
  * navigateur : passer à une autre partie redemande son code. Sans code défini,
  * la partie reste ouverte (aux seuls comptes autorisés, comme avant).
+ * Le compte de direction (gestionnaire) passe d'une partie à l'autre sans code :
+ * les codes ne s'appliquent qu'aux comptes employés.
  */
 export const ZONES_PIN = {
   direction: { nom: "Direction", accueil: "/tableau-de-bord" },
@@ -60,14 +62,18 @@ const zoneOuverte = cache(async (utilisateurId: string): Promise<ZonePin | null>
   return d.zone;
 });
 
-export async function estDeverrouille(zone: ZonePin, utilisateurId: string): Promise<boolean> {
+/** Compte concerné par les codes : la direction (gestionnaire) en est dispensée. */
+export type PorteurPin = { id: string; gestionnaire: boolean };
+
+export async function estDeverrouille(zone: ZonePin, u: PorteurPin): Promise<boolean> {
+  if (u.gestionnaire) return true;
   if (!(await codes())[zone]) return true;
-  return (await zoneOuverte(utilisateurId)) === zone;
+  return (await zoneOuverte(u.id)) === zone;
 }
 
 /** Page : renvoie vers la saisie du code si la partie est verrouillée. */
-export async function exigerDeverrouille(zone: ZonePin, utilisateurId: string) {
-  if (!(await estDeverrouille(zone, utilisateurId))) redirect(`/verrou?zone=${zone}`);
+export async function exigerDeverrouille(zone: ZonePin, u: PorteurPin) {
+  if (!(await estDeverrouille(zone, u))) redirect(`/verrou?zone=${zone}`);
 }
 
 /** Marque une zone comme ouverte pour ce navigateur (remplace la précédente). */

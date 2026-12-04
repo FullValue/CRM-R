@@ -69,7 +69,7 @@ export async function exigerEspaceAdmin(espace: string): Promise<UtilisateurCour
   if (u.role !== "ADMIN") redirect("/acces-refuse");
   if (!u.espaces.includes(espace)) redirect(`/acces-refuse?espace=${espace}`);
   // Code PIN de l'espace : une seule partie déverrouillée à la fois.
-  await exigerDeverrouille(espace, u.id);
+  await exigerDeverrouille(espace, u);
   return { ...u, espace };
 }
 
@@ -78,7 +78,7 @@ export async function verifierEspaceAdmin(espace: string): Promise<UtilisateurCo
   const u = await utilisateurCourant();
   if (!u) throw new AccesRefuse("Session expirée : reconnectez-vous.");
   if (!estEspace(espace) || u.role !== "ADMIN" || !u.espaces.includes(espace)) throw new AccesRefuse();
-  if (!(await estDeverrouille(espace, u.id))) throw new AccesRefuse("Espace verrouillé : saisissez son code PIN.");
+  if (!(await estDeverrouille(espace, u))) throw new AccesRefuse("Espace verrouillé : saisissez son code PIN.");
   return { ...u, espace };
 }
 
@@ -92,7 +92,7 @@ export async function exigerAdmin() {
 export async function exigerGestionnaire() {
   const u = await exigerAdmin();
   if (!u.gestionnaire) redirect("/acces-refuse");
-  await exigerDeverrouille("direction", u.id);
+  await exigerDeverrouille("direction", u);
   return u;
 }
 
@@ -100,7 +100,7 @@ export async function verifierGestionnaire() {
   const u = await utilisateurCourant();
   if (!u) throw new AccesRefuse("Session expirée : reconnectez-vous.");
   if (u.role !== "ADMIN" || !u.gestionnaire) throw new AccesRefuse();
-  if (!(await estDeverrouille("direction", u.id))) throw new AccesRefuse("Direction verrouillée : saisissez son code PIN.");
+  if (!(await estDeverrouille("direction", u))) throw new AccesRefuse("Direction verrouillée : saisissez son code PIN.");
   return u;
 }
 
@@ -110,6 +110,6 @@ export async function verifierSaisieVente() {
   if (!u) throw new AccesRefuse("Session expirée : reconnectez-vous. Votre saisie est conservée.");
   if (!u.espaces.includes("pm")) throw new AccesRefuse("Vous n'êtes pas affecté à la Parfumerie Mobile.");
   // Un administrateur saisit depuis l'espace Parfumerie Mobile : il doit l'avoir déverrouillé.
-  if (u.role === "ADMIN" && !(await estDeverrouille("pm", u.id))) throw new AccesRefuse("Parfumerie Mobile verrouillée : saisissez son code PIN.");
+  if (u.role === "ADMIN" && !(await estDeverrouille("pm", u))) throw new AccesRefuse("Parfumerie Mobile verrouillée : saisissez son code PIN.");
   return u;
 }

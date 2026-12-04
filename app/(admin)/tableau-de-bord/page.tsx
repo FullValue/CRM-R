@@ -58,7 +58,7 @@ const RACCOURCIS: Record<EspaceId, { titre: string; href: string }[]> = {
 export default async function VueEnsemble({ searchParams }: { searchParams: Promise<{ periode?: string; du?: string; au?: string; activite?: string }> }) {
   const u = await exigerAdmin();
   // La vue d'ensemble relève de la direction : son code PIN.
-  await exigerDeverrouille("direction", u.id);
+  await exigerDeverrouille("direction", u);
   const sp = await searchParams;
   const periode = resoudrePeriode(sp);
   const filtre = sp.activite && estEspace(sp.activite) && u.espaces.includes(sp.activite) ? [sp.activite] : u.espaces;

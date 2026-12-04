@@ -35,7 +35,7 @@ export default async function Reglages() {
         <CardHeader>
           <CardTitle>Codes PIN</CardTitle>
           <CardDescription>
-            Un code par partie du CRM. Une seule partie est ouverte à la fois : passer de la direction à un espace, ou d&apos;un espace à l&apos;autre, redemande son code. Le déverrouillage dure jusqu&apos;à la déconnexion (12 h au plus) ; 5 erreurs bloquent la partie 15 minutes. Les vendeurs ne sont pas concernés.
+            Un code par partie du CRM, demandé aux comptes employés : le compte de direction passe d&apos;une partie à l&apos;autre sans code. Une seule partie est ouverte à la fois : passer de la direction à un espace, ou d&apos;un espace à l&apos;autre, redemande son code. Le déverrouillage dure jusqu&apos;à la déconnexion (12 h au plus) ; 5 erreurs bloquent la partie 15 minutes. Les vendeurs ne sont pas concernés.
           </CardDescription>
         </CardHeader>
         <CardContent className="divide-y">

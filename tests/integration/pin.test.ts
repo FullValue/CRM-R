@@ -1,7 +1,7 @@
 /** Codes PIN par partie : définition hachée, vérification, blocage après 5 erreurs. */
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { definirPin, pinInvalide, verifierPin } from "@/lib/auth/pin";
+import { definirPin, estDeverrouille, pinInvalide, verifierPin } from "@/lib/auth/pin";
 
 describe("Codes PIN", () => {
   it("stocke une empreinte, accepte le bon code et bloque après 5 erreurs", async () => {
@@ -18,6 +18,9 @@ describe("Codes PIN", () => {
     // Bloqué, même avec le bon code ; un autre utilisateur ne l'est pas.
     expect(await verifierPin("maya", "2468", "u-pin")).toMatchObject({ ok: false, message: expect.stringMatching(/15 minutes/) });
     expect(await verifierPin("maya", "2468", "u-autre")).toEqual({ ok: true });
+
+    // Le compte de direction passe sans code (l'employé, lui, est vérifié par cookie, hors test).
+    expect(await estDeverrouille("maya", { id: "u-pin", gestionnaire: true })).toBe(true);
 
     // Sans code défini, la partie est ouverte.
     await definirPin("maya", null);

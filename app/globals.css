@@ -1161,7 +1161,7 @@ a.crm-widget:active { transform: scale(.985); }
   .crm-tabbar a[data-principal] { color: #fff; }
   .crm-tabbar a[data-principal] .crm-tabbar-icone { background: var(--crm-accent); }
   .crm-tabbar a[data-principal][aria-current="page"] .crm-tabbar-icone { background: transparent; transform: rotate(90deg); }
-  .crm-tabbar-repere { top: 8px; bottom: auto; left: calc(8px + ((100% - 16px) / var(--n) - 52px) / 2); width: 52px; height: 52px; border-radius: 50%; background: #fff; box-shadow: 0 6px 16px -4px rgb(0 0 0 / 45%); transform: translateX(calc((100cqw - 16px) / var(--n) * var(--i))); }
+  .crm-tabbar-repere { top: 8px; bottom: auto; left: calc(8px + ((100% - 16px) / var(--n) - 52px) / 2); width: 52px; height: 52px; border-radius: 50%; background: #fff; box-shadow: 0 6px 16px -4px rgb(0 0 0 / 45%); transform: translateX(calc(100cqw / var(--n) * var(--i))); }
   .crm-tabbar-vendeur { container-type: normal; left: 50%; right: auto; width: max-content; grid-auto-columns: 60px; gap: 4px; transform: translateX(-50%); }
   .crm-tabbar-vendeur a[aria-current="page"] .crm-tabbar-icone { background: #fff; }
   @keyframes crm-tabbar-entree { from { opacity: 0; translate: 0 26px; scale: .94; } }
@@ -1819,8 +1819,12 @@ html[data-mode="livraison"] .crm-logo { color: #0b0b0c; }
   .crm-camion-stocks { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
   .crm-camion-pas { grid-column: 2; grid-row: 1; }
   .crm-camion-stocks { grid-column: 1 / 2; }
-  .crm-camion-barre { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .crm-camion-barre { gap: 4px; padding-left: 14px; }
+  .crm-camion-barre p span { white-space: nowrap; }
+  .crm-camion-barre-detail { display: none; }
 }
+/* Sur téléphone, la barre du camion se pose au-dessus des onglets flottants. */
+@media (max-width: 790px) { .crm-camion-barre { bottom: calc(var(--crm-tabbar-h) + 8px); } }
 
 /* Alerte « à recharger dans le camion » (tableau de bord, tournée). */
 .crm-alerte-camion { display: grid; gap: 12px; padding: 14px 16px; border-radius: var(--crm-rayon, 20px); background: color-mix(in srgb, #ff9f0a 9%, var(--crm-carte, #fff)); border: 1px solid color-mix(in srgb, #ff9f0a 35%, transparent); }

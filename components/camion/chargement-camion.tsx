@@ -248,7 +248,7 @@ export function ChargementCamion({ articles }: { articles: ArticleCamion[] }) {
           </p>
           <Button type="button" variant="ghost" onClick={() => setDeltas({})} disabled={enCours}>Annuler</Button>
           <Button type="button" onClick={valider} disabled={enCours}>
-            {enCours && <Spinner />} Valider ({lignes.length} article{lignes.length > 1 ? "s" : ""})
+            {enCours && <Spinner />} Valider<span className="crm-camion-barre-detail"> ({lignes.length} article{lignes.length > 1 ? "s" : ""})</span>
           </Button>
         </div>
       )}
