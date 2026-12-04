@@ -18,7 +18,7 @@ import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 type U = { id: string; nom: string; email: string; role: string; gestionnaire: boolean; prixModifiable: boolean; espaces: string[] };
 
-export function EditerUtilisateur({ u }: { u?: U }) {
+export function EditerUtilisateur({ u, variante = "default" }: { u?: U; variante?: "default" | "outline" }) {
   return (
     <DialogueFormulaire
       declencheur={
@@ -27,13 +27,13 @@ export function EditerUtilisateur({ u }: { u?: U }) {
             <PencilIcon />
           </Button>
         ) : (
-          <Button>
-            <PlusIcon /> Nouveau compte
+          <Button variant={variante}>
+            <PlusIcon /> Nouveau collaborateur
           </Button>
         )
       }
-      titre={u ? `Modifier ${u.nom}` : "Nouveau compte nominatif"}
-      description="Un vendeur n'accède qu'au formulaire de vente et à la confirmation de ses saisies. Toute modification ferme les sessions ouvertes du compte."
+      titre={u ? `Modifier ${u.nom}` : "Nouveau collaborateur"}
+      description="Le collaborateur se connecte avec son adresse e-mail et ce mot de passe. Un vendeur n'accède qu'au formulaire de vente et à ses saisies ; un administrateur, aux espaces cochés. Toute modification ferme les sessions ouvertes du compte."
       action={(fd) => enregistrerUtilisateur(u?.id ?? null, fd)}
     >
       <div className="grid gap-4 sm:grid-cols-2">

@@ -18,6 +18,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { MarqueMaya } from "@/components/marque-maya";
 import { WidgetStock, type ProduitStock } from "@/components/widget-stock";
+import { EditerUtilisateur } from "@/components/admin";
 import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
 export const metadata: Metadata = { title: "Vue d'ensemble" };
@@ -159,8 +160,12 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
         className="crm-entete-bureau"
         titre="Vue d’ensemble"
         description={`Bonjour ${u.nom.split(" ")[0]}. Dates de référence : date de vente pour les ventes, date de rattachement pour les dépenses.`}
-        actions={action && (
-          <Button asChild><Link href={action.href}>{u.espaces.includes("pm") && <PlusIcon />}{action.libelle}</Link></Button>
+        actions={(action || u.gestionnaire) && (
+          <div className="flex flex-wrap gap-2">
+            {/* Direction : créer un compte collaborateur sans quitter la vue d'ensemble. */}
+            {u.gestionnaire && <EditerUtilisateur variante="outline" />}
+            {action && <Button asChild><Link href={action.href}>{u.espaces.includes("pm") && <PlusIcon />}{action.libelle}</Link></Button>}
+          </div>
         )}
       />
       <BarreFiltres
