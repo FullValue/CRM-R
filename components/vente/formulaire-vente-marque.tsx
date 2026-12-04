@@ -13,7 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ChoixFormat, type OptionFormat } from "@/components/lots/choix-format";
 import { declarerVenteMarque } from "@/app/actions/ventes";
 import { euros, saisieVersCents } from "@/lib/argent";
-import { CANAUX, MOYENS_PAIEMENT } from "@/lib/domaine";
+import { CANAUX, MOYENS_PAIEMENT, MOYENS_PAIEMENT_PROPOSES } from "@/lib/domaine";
 
 type OptionPrix = OptionFormat & { prixCents: number };
 type Ligne = { cle: number; formatId: string; quantite: string; prix: string };
@@ -117,7 +117,7 @@ export function FormulaireVenteMarque({ espace, options, aujourdhui }: { espace:
           </label>
           {reglee && (
             <select aria-label="Moyen de paiement" className="h-9 rounded-md border bg-transparent px-3 text-sm" value={moyen} onChange={(e) => setMoyen(e.target.value)}>
-              {Object.entries(MOYENS_PAIEMENT).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {MOYENS_PAIEMENT_PROPOSES.map((v) => <option key={v} value={v}>{MOYENS_PAIEMENT[v]}</option>)}
             </select>
           )}
         </div>

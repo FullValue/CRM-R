@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BanknoteIcon, CheckCircle2Icon, CreditCardIcon, FileTextIcon, LandmarkIcon, LocateFixedIcon, MapPinIcon, MinusIcon, PlusIcon, RotateCwIcon, SmartphoneIcon, Trash2Icon, TriangleAlertIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
+import { BanknoteIcon, CheckCircle2Icon, CreditCardIcon, LandmarkIcon, LocateFixedIcon, MapPinIcon, MinusIcon, PlusIcon, RotateCwIcon, Trash2Icon, TriangleAlertIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,17 +19,18 @@ import { declarerVente } from "@/app/actions/ventes";
 import type { DonneesFormulaireVente } from "@/lib/requetes/pm";
 import { centsVersSaisie, euros, saisieVersCents } from "@/lib/argent";
 import { suggererZone } from "@/lib/calcul/geo";
-import { CANAUX, EMPLACEMENTS, MOYENS_PAIEMENT, emplacementParDefaut, type Emplacement, type MoyenPaiement } from "@/lib/domaine";
+import { CANAUX, EMPLACEMENTS, MOYENS_PAIEMENT, MOYENS_PAIEMENT_PROPOSES, emplacementParDefaut, type Emplacement, type MoyenPaiement } from "@/lib/domaine";
 import { ControleSegmente } from "@/components/mobile/controle-segmente";
 import type { IssueVente } from "@/lib/services/ventes";
 import { SelecteurReference } from "@/components/vente/selecteur-reference";
 import { SelecteurTesteur } from "@/components/vente/selecteur-testeur";
+import { cn } from "@/lib/utils";
 import { TesteurFini } from "@/components/vente/testeur-fini";
 import type { TypeVente } from "@/lib/services/ventes";
 import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
-const ICONES_PAIEMENT: Record<MoyenPaiement, LucideIcon> = { ESPECES: BanknoteIcon, CARTE: CreditCardIcon, VIREMENT: LandmarkIcon, LYDIA: SmartphoneIcon, CHEQUE: FileTextIcon };
-const COURTS_PAIEMENT: Record<MoyenPaiement, string> = { ESPECES: "Espèces", CARTE: "Carte", VIREMENT: "Virement", LYDIA: "Lydia", CHEQUE: "Chèque" };
+const ICONES_PAIEMENT: Record<(typeof MOYENS_PAIEMENT_PROPOSES)[number], LucideIcon> = { ESPECES: BanknoteIcon, CARTE: CreditCardIcon, VIREMENT: LandmarkIcon };
+const COURTS_PAIEMENT: Record<(typeof MOYENS_PAIEMENT_PROPOSES)[number], string> = { ESPECES: "Espèces", CARTE: "Carte", VIREMENT: "Virement" };
 const CLE_DEPART = "crm_dernier_depart";
 
 function lireDernierDepart() {
@@ -72,8 +73,10 @@ export function FormulaireVente({
   const [client, setClient] = useState("");
   const [commentaire, setCommentaire] = useState("");
   const [dateVente, setDateVente] = useState(aujourdhui);
-  const [zoneId, setZoneId] = useState<string>("");
-  const [provenance, setProvenance] = useState<Provenance>("NON_RENSEIGNEE");
+  // Un seul secteur (Île-de-France) : il est choisi d'office.
+  const zoneUnique = donnees.zones.length === 1 ? donnees.zones[0].id : "";
+  const [zoneId, setZoneId] = useState<string>(zoneUnique);
+  const [provenance, setProvenance] = useState<Provenance>(zoneUnique ? "SAISIE" : "NON_RENSEIGNEE");
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [geoEtat, setGeoEtat] = useState<"inactif" | "recherche" | "refus" | "indisponible" | "imprecise" | "ok">("inactif");
   const [reglee, setReglee] = useState(true);
@@ -374,16 +377,25 @@ export function FormulaireVente({
                           />
                         )}
                       </Field>
-                      <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3">
                         <Field data-invalid={!!erreurs[`ligne-${i}-quantite`] || undefined}>
                           <FieldLabel htmlFor={`ml-${l.cle}`}>Quantité (ml)</FieldLabel>
-                          <div className="flex flex-wrap gap-1.5">
-                            <Input id={`ml-${l.cle}`} inputMode="numeric" className="h-11 w-20 text-center text-base font-semibold tabular-nums" placeholder="ml" value={l.ml} onChange={(e) => majLigne(l.cle, { ml: e.target.value.replace(/[^\d]/g, "") })} />
-                            {["2", "5", "10"].map((v) => (
-                              <Button key={v} type="button" variant={l.ml === v ? "default" : "outline"} className="h-11 rounded-xl px-3" onClick={() => majLigne(l.cle, { ml: v })}>
+                          {/* 10 ml, 15 ml, ou une autre quantité saisie : tout tient sur une ligne. */}
+                          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Quantité de la décante">
+                            {["10", "15"].map((v) => (
+                              <Button key={v} type="button" variant={l.ml === v ? "default" : "outline"} className="h-11 rounded-xl px-2" aria-pressed={l.ml === v} onClick={() => majLigne(l.cle, { ml: v })}>
                                 {v} ml
                               </Button>
                             ))}
+                            <Input
+                              id={`ml-${l.cle}`}
+                              inputMode="numeric"
+                              aria-label="Autre quantité en ml"
+                              className={cn("h-11 min-w-0 text-center text-base font-semibold tabular-nums", l.ml !== "" && l.ml !== "10" && l.ml !== "15" && "shadow-[0_0_0_1px_var(--crm-accent)]")}
+                              placeholder="Autre ml"
+                              value={l.ml === "10" || l.ml === "15" ? "" : l.ml}
+                              onChange={(e) => majLigne(l.cle, { ml: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })}
+                            />
                           </div>
                           {erreurs[`ligne-${i}-quantite`] && <FieldError>{erreurs[`ligne-${i}-quantite`]}</FieldError>}
                         </Field>
@@ -529,7 +541,7 @@ export function FormulaireVente({
         <Field data-invalid={!!erreurs.moyenPaiement || undefined}>
           <FieldLabel>Moyen de paiement</FieldLabel>
           <div className="crm-paiements" role="radiogroup" aria-label="Moyen de paiement">
-            {(Object.keys(MOYENS_PAIEMENT) as MoyenPaiement[]).map((m) => {
+            {MOYENS_PAIEMENT_PROPOSES.map((m) => {
               const Icone = ICONES_PAIEMENT[m];
               return (
                 <button key={m} type="button" role="radio" aria-checked={moyenPaiement === m} aria-label={MOYENS_PAIEMENT[m]} className="crm-paiement" onClick={() => setMoyenPaiement(m)}>
@@ -566,7 +578,6 @@ export function FormulaireVente({
               </span>
             </label>
             <datalist id="crm-lieux">
-              <option value="Dépôt Lyon 7e" />
               {donnees.zones.map((z) => <option key={z.id} value={z.libelle} />)}
             </datalist>
           </div>

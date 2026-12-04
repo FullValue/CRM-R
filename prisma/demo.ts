@@ -45,7 +45,7 @@ const CLIENTS = [
   "Manon Lefèvre", "Karim Saïdi", "Julie Chevalier", "Nathan Girard", "Sofia Morel", "Lucas Faure",
 ] as const;
 // Pondération : la carte et les espèces dominent sur le terrain.
-const MOYENS = ["CARTE", "CARTE", "CARTE", "ESPECES", "ESPECES", "LYDIA", "VIREMENT", "CHEQUE"] as const;
+const MOYENS = ["CARTE", "CARTE", "CARTE", "ESPECES", "ESPECES", "VIREMENT", "CARTE", "ESPECES"] as const;
 
 async function utilisateur(email: string): Promise<UtilisateurCourant | null> {
   const u = await prisma.utilisateur.findUnique({ where: { email }, include: { habilitations: true } });

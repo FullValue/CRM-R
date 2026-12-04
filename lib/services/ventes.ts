@@ -5,7 +5,7 @@ import { rentabiliteVente } from "@/lib/calcul/vente";
 import { valeurAuJour } from "@/lib/calcul/valeurAuJour";
 import { coutDecanteCents, resteDecantableMl, volumeTesteurMl } from "@/lib/calcul/decantes";
 import { aujourdhui, estDateIso } from "@/lib/dates";
-import { CANAUX, emplacementParDefaut, estEmplacement, estMoyenPaiement, type Emplacement, type EspaceId } from "@/lib/domaine";
+import { CANAUX, emplacementParDefaut, estEmplacement, estMoyenPaiementPropose, type Emplacement, type EspaceId } from "@/lib/domaine";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
 import { appliquerMouvement, planifierAjustementShopify } from "./stock";
 import { consommerFifo, coutImpute, libererConsommations } from "./lots";
@@ -109,7 +109,7 @@ function valider(s: SaisieVente, reglages: Awaited<ReturnType<typeof lireReglage
   if (s.coutCommandeCents !== undefined && s.coutCommandeCents !== null && (s.coutCommandeCents < 0 || !Number.isInteger(s.coutCommandeCents)))
     champs.coutCommande = "Prix de touche de commande invalide.";
   if (s.regleeLe && !estDateIso(s.regleeLe)) champs.regleeLe = "Date de règlement invalide.";
-  if (s.moyenPaiement && !estMoyenPaiement(s.moyenPaiement)) champs.moyenPaiement = "Moyen de paiement inconnu.";
+  if (s.moyenPaiement && !estMoyenPaiementPropose(s.moyenPaiement)) champs.moyenPaiement = "Moyen de paiement non accepté : espèces, carte ou virement.";
   if ((s.lieuDepart ?? "").length > 160) champs.lieuDepart = "160 caractères au maximum.";
   if ((s.lieuArrivee ?? "").length > 160) champs.lieuArrivee = "160 caractères au maximum.";
   if (s.livraison?.date && !estDateIso(s.livraison.date)) champs.livraisonDate = "Date de livraison invalide.";

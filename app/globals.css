@@ -1089,7 +1089,7 @@ a.crm-widget:active { transform: scale(.985); }
 :root { --crm-noir: #121214; --crm-carte: #fff; }
 
 /* Choix du moyen de paiement et trajet : toutes tailles d'écran. */
-.crm-paiements { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.crm-paiements { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .crm-paiement { display: grid; justify-items: center; gap: 6px; min-width: 0; padding: 10px 2px 9px; border-radius: 22px; background: var(--crm-carte); box-shadow: var(--crm-ombre); color: var(--foreground); font-size: .72rem; font-weight: 600; transition: background-color .25s var(--crm-ease), color .2s, transform .15s var(--crm-ease); -webkit-user-select: none; user-select: none; }
 .crm-paiement span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--crm-fill); transition: background-color .25s var(--crm-ease), transform .4s var(--crm-ressort); }
 .crm-paiement svg { width: 19px; height: 19px; }

@@ -231,20 +231,13 @@ export async function remplirDemo({ production = false }: { production?: boolean
   const ambigu = await premierFormat("PM-001");
   if (ambigu) await prisma.format.update({ where: { id: ambigu.id }, data: { lienStatut: "AMBIGU", lienMessage: "2 variantes partagent ce SKU : choisir manuellement." } });
 
-  const zonesDef = [
-    ["Lyon Presqu'île", "Lyon", 45.7597, 4.8357, 1.5],
-    ["Lyon Part-Dieu", "Lyon", 45.7606, 4.8596, 1.5],
-    ["Villeurbanne Gratte-Ciel", "Villeurbanne", 45.7686, 4.8794, 2],
-    ["Vénissieux Centre", "Vénissieux", 45.6975, 4.8867, 2.5],
-    ["Bron", "Bron", 45.7386, 4.9131, 2.5],
-    ["Caluire-et-Cuire", "Caluire-et-Cuire", 45.7953, 4.8467, 2],
-    ["Oullins", "Oullins", 45.7144, 4.8075, 2],
-  ] as const;
+  // Toutes les ventes et livraisons se font en Île-de-France : un seul secteur.
+  const zonesDef = [["Île-de-France", "Paris", 48.8566, 2.3522, 80]] as const;
   const zones: { id: string }[] = [];
   for (const [libelle, ville, lat, lng, rayonKm] of zonesDef) {
-    const z = await prisma.zone.create({ data: { activiteId: "pm", libelle, ville, lat, lng, rayonKm, livraison: libelle !== "Lyon Part-Dieu" } });
+    const z = await prisma.zone.create({ data: { activiteId: "pm", libelle, ville, lat, lng, rayonKm, livraison: true } });
     zones.push(z);
-    const jours = ville === "Lyon" ? [3, 4, 6] : ville === "Villeurbanne" ? [2, 5] : [4];
+    const jours = [2, 3, 4, 5, 6];
     for (const j of jours) {
       await prisma.creneau.createMany({
         data: [

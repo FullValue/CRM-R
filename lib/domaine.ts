@@ -34,6 +34,14 @@ export const MOYENS_PAIEMENT = {
   CHEQUE: "Chèque",
 } as const;
 export type MoyenPaiement = keyof typeof MOYENS_PAIEMENT;
+/**
+ * Moyens proposés à la saisie. Lydia et le chèque ne sont plus acceptés ; ils
+ * restent connus pour afficher les ventes passées.
+ */
+export const MOYENS_PAIEMENT_PROPOSES = ["ESPECES", "CARTE", "VIREMENT"] as const satisfies readonly MoyenPaiement[];
+export function estMoyenPaiementPropose(x: string | null | undefined): boolean {
+  return !!x && (MOYENS_PAIEMENT_PROPOSES as readonly string[]).includes(x);
+}
 export function estMoyenPaiement(x: string | null | undefined): x is MoyenPaiement {
   return !!x && Object.hasOwn(MOYENS_PAIEMENT, x);
 }

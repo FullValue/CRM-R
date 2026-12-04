@@ -222,6 +222,11 @@ describe("Testeurs et marques maison", () => {
     await expect(saisirStockLieu({ formatId: f.id, emplacement: "DEPOT", valeur: -1, auteur: admin })).rejects.toThrow(/positif/);
   });
 
+  it("seuls espèces, carte et virement sont acceptés comme moyen de paiement", async () => {
+    await expect(enregistrerVente(vente({ moyenPaiement: "LYDIA", lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null }] }), admin)).rejects.toThrow(/corriger/);
+    await expect(enregistrerVente(vente({ moyenPaiement: "CHEQUE", lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null }] }), admin)).rejects.toThrow(/corriger/);
+  });
+
   it("une vente blister sort le stock comme un flacon complet et le signale dans le libellé", async () => {
     const r = await enregistrerVente(vente({ lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null, type: "BLISTER" }] }), admin);
     const l = await prisma.ligneVente.findFirstOrThrow({ where: { venteId: r.venteId } });
