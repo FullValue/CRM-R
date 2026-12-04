@@ -79,6 +79,6 @@ export async function annulerCommande(activiteId: string, c: CommandeShopify): P
   const auteur = await auteurSysteme();
   if (!auteur) return "Aucun administrateur actif pour porter l'import";
   // Le stock des articles liés suit l'inventaire Shopify : pas de remise en stock locale.
-  await annulerVente(vente.id, { motif: `Commande ${c.name ?? c.id} annulée sur Shopify`, retourStock: false, rembourse: true }, auteur, activiteId);
+  await annulerVente(vente.id, { motif: `Commande ${c.name ?? c.id} annulée sur Shopify`, retourStock: false }, auteur, activiteId);
   return `Vente ${vente.numero} annulée`;
 }

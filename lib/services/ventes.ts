@@ -413,12 +413,13 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
 
 /**
  * Annulation (PM-03) : la remise en stock n'a lieu que si l'article a été
- * restitué ou n'est jamais sorti. Un encaissement déjà réglé donne lieu à un
- * décaissement de remboursement si celui-ci est effectué.
+ * restitué ou n'est jamais sorti. Une vente annulée équivaut à une vente
+ * remboursée : un encaissement déjà réglé donne toujours lieu à un
+ * décaissement de remboursement, daté du jour de l'annulation.
  */
 export async function annulerVente(
   venteId: string,
-  p: { motif: string; retourStock: boolean; rembourse: boolean },
+  p: { motif: string; retourStock: boolean },
   auteur: UtilisateurCourant,
   espace: EspaceId = ESPACE_VENTES,
 ) {
@@ -448,7 +449,7 @@ export async function annulerVente(
       }
     }
     const encaissement = await tx.mouvementTresorerie.findUnique({ where: { venteId } });
-    if (encaissement && !encaissement.annule && p.rembourse) {
+    if (encaissement && !encaissement.annule) {
       await tx.mouvementTresorerie.create({
         data: {
           activiteId: espace,
@@ -472,7 +473,7 @@ export async function annulerVente(
         type: "ANNULATION",
         motif: p.motif,
         avant: JSON.stringify({ statut: v.statut }),
-        apres: JSON.stringify({ statut: "ANNULEE", retourStock: p.retourStock, rembourse: p.rembourse }),
+        apres: JSON.stringify({ statut: "ANNULEE", retourStock: p.retourStock, rembourse: !!encaissement && !encaissement.annule }),
         effetStock: p.retourStock,
         auteurNom: auteur.nom,
       },

@@ -67,7 +67,7 @@ describe("Lots de produits finis (FIFO)", () => {
   it("une annulation avec retour en stock rend les unités aux lots", async () => {
     const r = await enregistrerVente(vente({ lignes: [{ formatId: formatPm, quantite: 1, prixUnitaireCents: null }] }), admin);
     expect(await restants(formatPm)).toEqual([0, 7]);
-    await annulerVente(r.venteId, { motif: "Restitué", retourStock: true, rembourse: false }, admin);
+    await annulerVente(r.venteId, { motif: "Restitué", retourStock: true }, admin);
     expect(await restants(formatPm)).toEqual([0, 8]);
   });
 
@@ -121,7 +121,7 @@ describe("Testeurs et marques maison", () => {
     expect(c.testeurs.find((x) => x.id === t.id)?.couverture.couvertCents).toBe(2500);
 
     // Annulation avec « retour en stock » : la décante ne remet rien en stock.
-    await annulerVente(r.venteId, { motif: "Erreur de saisie", retourStock: true, rembourse: false }, admin);
+    await annulerVente(r.venteId, { motif: "Erreur de saisie", retourStock: true }, admin);
     expect((await prisma.format.findUniqueOrThrow({ where: { id: f.id } })).quantite).toBe(stockAvant);
     expect((await couvertureEspace("pm")).testeurs.find((x) => x.id === t.id)?.couverture.couvertCents).toBe(0);
   });

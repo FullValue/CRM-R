@@ -111,7 +111,7 @@ export async function corrigerVenteAction(venteId: string, fd: FormData): Promis
 export async function annulerVenteAction(venteId: string, fd: FormData, espace: string = "pm"): Promise<Resultat> {
   return executer(async () => {
     const u = await verifierEspaceAdmin(espace);
-    await annulerVente(venteId, { motif: champ(fd, "motif"), retourStock: fd.get("retourStock") === "on", rembourse: fd.get("rembourse") === "on" }, u, u.espace);
+    await annulerVente(venteId, { motif: champ(fd, "motif"), retourStock: fd.get("retourStock") === "on" }, u, u.espace);
     revalidatePath(`/${u.espace}`, "layout");
     revalidatePath("/tableau-de-bord");
     return { ok: true, message: "Vente annulée." };

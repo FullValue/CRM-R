@@ -98,9 +98,10 @@ export function AnnulerVente({ venteId, reglee, montantCents, espace = "pm", com
       <ChampCase nom="retourStock" libelle="Remettre les articles en stock" aide="Cochez seulement en cas de restitution physique ou si l'article n'est jamais sorti." />
       {reglee && (
         <>
-          <ChampCase nom="rembourse" libelle={`Client remboursé (${euros(montantCents)})`} aide="Crée un décaissement daté d'aujourd'hui dans le fonds de roulement." defaut />
           <Alert>
-            <AlertDescription>Cette vente était réglée : l&apos;encaissement d&apos;origine reste à sa date ; le remboursement est un flux distinct.</AlertDescription>
+            <AlertDescription>
+              Cette vente était réglée : l&apos;annuler la rembourse ({euros(montantCents)}). Le remboursement entre dans le fonds de roulement à la date d&apos;aujourd&apos;hui ; l&apos;encaissement d&apos;origine reste à sa date.
+            </AlertDescription>
           </Alert>
         </>
       )}

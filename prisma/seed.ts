@@ -315,8 +315,8 @@ export async function remplirDemo({ production = false }: { production?: boolean
   // Une annulation avec retour physique, une sans, une correction (scénario R09).
   const pmAdmin = users["parfumerie@crm.test"];
   if (ventes.length > 10) {
-    await annulerVente(ventes[3], { motif: "Article restitué par le client", retourStock: true, rembourse: true }, pmAdmin);
-    await annulerVente(ventes[8], { motif: "Erreur de saisie : vente en double", retourStock: true, rembourse: false }, pmAdmin);
+    await annulerVente(ventes[3], { motif: "Article restitué par le client", retourStock: true }, pmAdmin);
+    await annulerVente(ventes[8], { motif: "Erreur de saisie : vente en double", retourStock: true }, pmAdmin);
     const v = await prisma.vente.findUniqueOrThrow({ where: { id: ventes[12] }, include: { lignes: true } });
     if (v.statut !== "ANNULEE") {
       await corrigerVente(

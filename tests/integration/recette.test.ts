@@ -120,18 +120,26 @@ describe("R09 · correction et annulation", () => {
     expect(v.corrigee).toBe(true);
     expect((await prisma.mouvementTresorerie.findUniqueOrThrow({ where: { venteId: r.venteId } })).montantCents).toBe(8000);
 
-    await annulerVente(r.venteId, { motif: "Client parti", retourStock: false, rembourse: true }, admin);
+    await annulerVente(r.venteId, { motif: "Client parti", retourStock: false }, admin);
     expect(await stock()).toBe(s0 + 1); // pas de retour physique : stock inchangé
     expect((await prisma.vente.findUniqueOrThrow({ where: { id: r.venteId } })).statut).toBe("ANNULEE");
-    expect(await prisma.mouvementTresorerie.count({ where: { libelle: { contains: "Remboursement" }, type: "DECAISSEMENT" } })).toBe(1);
-    await expect(annulerVente(r.venteId, { motif: "Encore", retourStock: true, rembourse: false }, admin)).rejects.toThrow("déjà annulée");
+    // Annuler une vente réglée la rembourse : un décaissement du montant corrigé.
+    expect(await prisma.mouvementTresorerie.findMany({ where: { libelle: `Remboursement ${v.numero}` } })).toMatchObject([{ type: "DECAISSEMENT", montantCents: 8000, annule: false }]);
+    await expect(annulerVente(r.venteId, { motif: "Encore", retourStock: true }, admin)).rejects.toThrow("déjà annulée");
   });
 
-  it("annulation avec retour physique : remise en stock", async () => {
+  it("annulation avec retour physique : remise en stock, et remboursement", async () => {
     const r = await enregistrerVente(vente({ lignes: [{ formatId, quantite: 2, prixUnitaireCents: null }] }), admin);
     const s0 = await stock();
-    await annulerVente(r.venteId, { motif: "Article restitué", retourStock: true, rembourse: false }, admin);
+    await annulerVente(r.venteId, { motif: "Article restitué", retourStock: true }, admin);
     expect(await stock()).toBe(s0 + 2);
+    expect(await prisma.mouvementTresorerie.count({ where: { libelle: `Remboursement ${r.numero}`, type: "DECAISSEMENT" } })).toBe(1);
+  });
+
+  it("annuler une vente non réglée ne crée aucun remboursement", async () => {
+    const r = await enregistrerVente(vente({ regleeLe: null, lignes: [{ formatId, quantite: 1, prixUnitaireCents: null }] }), admin);
+    await annulerVente(r.venteId, { motif: "Erreur de saisie", retourStock: true }, admin);
+    expect(await prisma.mouvementTresorerie.count({ where: { libelle: `Remboursement ${r.numero}` } })).toBe(0);
   });
 });
 
