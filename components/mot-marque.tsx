@@ -31,3 +31,8 @@ export function NomMarque({ nom, className }: { nom: string; className?: string 
 export function EmblemeAmari({ className }: { className?: string }) {
   return <span aria-hidden="true" className={cn("crm-embleme", className)} />;
 }
+
+/** Sigle « RDM » de la Parfumerie Mobile, utilisé comme pictogramme. */
+export function SigleRdm({ className }: { className?: string }) {
+  return <span aria-hidden="true" data-marque="pm" className={cn("crm-mot crm-sigle", className)} />;
+}

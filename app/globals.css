@@ -1580,6 +1580,9 @@ html[data-mode="livraison"] .crm-logo { background: var(--crm-accent); color: #0
 .crm-activity-title strong .crm-mot[data-marque="pm"] { --mot-h: 17px; }
 .crm-login-brands .crm-mot[data-marque="pm"] { --mot-h: 13px; }
 .crm-shell[data-replie="true"] .crm-sidebar .crm-brand-sous { display: none; }
+.crm-sigle { -webkit-mask-position: center; mask-position: center; }
+.crm-rond > span .crm-sigle { --mot-h: 15px; }
+.crm-activity-title > i .crm-sigle { --mot-h: 9px; }
 .crm-embleme { display: inline-block; flex: 0 0 auto; width: 1.5em; aspect-ratio: 1; background: currentColor; -webkit-mask: url("/marques/amari-embleme.png") center / contain no-repeat; mask: url("/marques/amari-embleme.png") center / contain no-repeat; }
 .crm-logo .crm-embleme { width: 24px; }
 .crm-rond > span .crm-embleme { width: 34px; }

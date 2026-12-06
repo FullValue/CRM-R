@@ -1,7 +1,7 @@
-import { EmblemeAmari, NomMarque } from "@/components/mot-marque";
+import { EmblemeAmari, NomMarque, SigleRdm } from "@/components/mot-marque";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowUpRightIcon, PlusIcon, ShoppingBagIcon, TruckIcon } from "lucide-react";
+import { ArrowUpRightIcon, PlusIcon, TruckIcon } from "lucide-react";
 import { exigerAdmin } from "@/lib/auth/acces";
 import { exigerDeverrouille } from "@/lib/auth/pin";
 import { prisma } from "@/lib/db";
@@ -28,7 +28,7 @@ export const metadata: Metadata = { title: "Vue d'ensemble" };
 const ESPACES_NAV = {
   maya: { href: "/maya/catalogue", icone: MarqueMaya },
   amari: { href: "/amari/finances", icone: EmblemeAmari },
-  pm: { href: "/pm/tableau-de-bord", icone: ShoppingBagIcon },
+  pm: { href: "/pm/tableau-de-bord", icone: SigleRdm },
 };
 
 const RACCOURCIS: Record<EspaceId, { titre: string; href: string }[]> = {
