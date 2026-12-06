@@ -235,7 +235,7 @@ export async function enrichirLots() {
 
   // 5. Investissements de la Parfumerie Mobile, amortis par la marge d'Amari.
   for (const a of [
-    { libelle: "Création du CRM", montantCents: 30000, dateDebut: ajouterJours(auj, -90), note: "Outil de gestion des trois activités" },
+    { libelle: "Création du CRM et du site", montantCents: 240000, dateDebut: ajouterJours(auj, -90), note: "2 000 € en espèces + 400 € réglés en parfums" },
     { libelle: "Achat du camion", montantCents: 480000, dateDebut: ajouterJours(auj, -60), note: "Camion de la Parfumerie Mobile, acheté d'occasion" },
     { libelle: "Aménagement du camion", montantCents: 65000, dateDebut: ajouterJours(auj, -40), note: "Étagères, éclairage et présentoirs" },
   ]) {

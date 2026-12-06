@@ -19,6 +19,7 @@ import { convertirCatalogueAmari } from "./catalogue-amari";
 import { creerComptesEquipe } from "./comptes-equipe";
 import { poserCoutsMayaRdm } from "./couts-maya-rdm";
 import { passerEnIdfOise } from "./zones-idf-oise";
+import { corrigerAmortissementCrm } from "./amortissement-crm";
 import { fusionnerByron, importerCommandePm, rattacherByron } from "./commande-pm";
 
 const REPERE = "demo.prod";
@@ -57,6 +58,8 @@ principal()
   .then(() => poserCoutsMayaRdm())
   // Zone de chalandise Île-de-France et Oise : ventes de démonstration déplacées une fois.
   .then(() => passerEnIdfOise())
+  // Investissement CRM et site : 2 400 € (une fois).
+  .then(() => corrigerAmortissementCrm())
   .catch((e) => {
     console.error(e);
     process.exit(1);
