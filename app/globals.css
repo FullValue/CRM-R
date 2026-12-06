@@ -1929,7 +1929,9 @@ html:not([data-intro="vu"]) .crm-auth .crm-login { animation-delay: .7s; }
   html:not([data-intro="vu"]) .crm-page > * > * { animation-delay: 0s; }
   :is([data-slot="dialog-overlay"], [data-slot="sheet-overlay"], [data-slot="alert-dialog-overlay"]) { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(0 0 0 / 36%) !important; }
   [data-slot="sheet-content"] { background: #fafafc; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .crm-barre-action { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .crm-barre-action { background: var(--crm-carte); color: var(--foreground); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 0 0 1px var(--crm-filet), 0 16px 36px -14px rgb(0 0 0 / 35%); }
+  .crm-barre-action strong { color: var(--foreground); }
+  .crm-barre-action small { color: var(--muted-foreground); }
   .crm-topbar { transition: background-color .2s, border-color .2s; }
   /* Dialogues, feuilles et bulles sont rendus hors du contenu : mêmes cibles tactiles de 44 px. */
   :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="popover-content"]) :is([data-slot="input"], [data-slot="select-trigger"]) { min-height: 44px; }
