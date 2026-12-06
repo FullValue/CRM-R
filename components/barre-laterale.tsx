@@ -264,8 +264,8 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
         <a href="#contenu-crm" className="crm-skip">Aller au contenu</a>
         <aside className="crm-sidebar">
           <Link href={VUE_ENSEMBLE.href} className="crm-brand" aria-label="CRM centralisé" title="Vue d’ensemble">
-            {espace === "maya" ? <span className="crm-logo crm-logo-maya" aria-hidden="true"><MarqueMaya /></span> : espace === "amari" ? <span className="crm-logo" aria-hidden="true"><EmblemeAmari /></span> : <Logo />}
-            {!enLivraison && (espace === "maya" || espace === "amari") ? <MotMarque marque={espace} /> : <span className="crm-brand-long">CRM centralisé</span>}<span className="crm-brand-court" aria-hidden="true">CRM</span>
+            {espace === "maya" ? <span className="crm-logo crm-logo-maya" aria-hidden="true"><MarqueMaya /></span> : espace === "amari" ? <span className="crm-logo" aria-hidden="true"><EmblemeAmari /></span> : espace === "pm" ? <MotMarque marque="pm" /> : <Logo />}
+            {espace === "pm" ? <span className="crm-brand-sous">Parfumerie</span> : !enLivraison && (espace === "maya" || espace === "amari") ? <MotMarque marque={espace} /> : <span className="crm-brand-long">CRM centralisé</span>}<span className="crm-brand-court" aria-hidden="true">CRM</span>
           </Link>
           {navigation()}
           <button type="button" className="crm-nav-link crm-collapse" aria-label={replie ? "Déplier le menu" : "Réduire le menu"} onClick={() => setReplie(!replie)} aria-expanded={!replie}>

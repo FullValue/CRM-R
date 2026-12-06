@@ -1574,6 +1574,12 @@ html[data-mode="livraison"] .crm-logo { background: var(--crm-accent); color: #0
 .crm-mot { display: inline-block; flex: 0 0 auto; height: var(--mot-h, .78em); max-width: 100%; background: currentColor; vertical-align: -.02em; -webkit-mask: var(--mot) left center / contain no-repeat; mask: var(--mot) left center / contain no-repeat; }
 .crm-mot[data-marque="maya"] { --mot: url("/marques/maya-mot.png"); aspect-ratio: 1183 / 120; }
 .crm-mot[data-marque="amari"] { --mot: url("/marques/amari-mot.png"); aspect-ratio: 1003 / 96; }
+.crm-mot[data-marque="pm"] { --mot: url("/marques/rdm-sigle.png"); aspect-ratio: 484 / 160; height: var(--mot-h, 1em); }
+.crm-brand .crm-mot[data-marque="pm"] { --mot-h: 20px; }
+.crm-brand-sous { font-size: .62rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; opacity: .7; }
+.crm-activity-title strong .crm-mot[data-marque="pm"] { --mot-h: 17px; }
+.crm-login-brands .crm-mot[data-marque="pm"] { --mot-h: 13px; }
+.crm-shell[data-replie="true"] .crm-sidebar .crm-brand-sous { display: none; }
 .crm-embleme { display: inline-block; flex: 0 0 auto; width: 1.5em; aspect-ratio: 1; background: currentColor; -webkit-mask: url("/marques/amari-embleme.png") center / contain no-repeat; mask: url("/marques/amari-embleme.png") center / contain no-repeat; }
 .crm-logo .crm-embleme { width: 24px; }
 .crm-rond > span .crm-embleme { width: 34px; }
@@ -1708,7 +1714,8 @@ html[data-mode="livraison"] .crm-avatar { background: var(--crm-accent); color: 
   .crm-sidebar .crm-nav-link[aria-current="page"] { background: #fff; color: var(--crm-noir); font-weight: 600; box-shadow: none; }
   .crm-sidebar .crm-nav-link[aria-current="page"] svg { color: var(--crm-noir); transform: none; }
   .crm-shell[data-replie="true"] .crm-sidebar .crm-brand { padding-inline: 0; }
-  .crm-shell[data-replie="true"] .crm-sidebar .crm-brand .crm-mot { display: none; }
+  .crm-shell[data-replie="true"] .crm-sidebar .crm-brand .crm-mot:not([data-marque="pm"]) { display: none; }
+  .crm-shell[data-replie="true"] .crm-sidebar .crm-brand .crm-mot[data-marque="pm"] { --mot-h: 16px; }
   .crm-workspaces, .crm-topbar :is(.crm-compte, .crm-icon-button), .crm-bascule, .crm-vendeur-nav { box-shadow: 0 0 0 1px var(--crm-filet), 0 1px 2px rgb(0 0 0 / 3%); }
   .crm-workspace-link { border-radius: 999px; }
   .crm-compte .crm-avatar { background: var(--foreground); color: var(--background); }

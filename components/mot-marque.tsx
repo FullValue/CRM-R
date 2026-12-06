@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 /** Marques qui ont un logo en toutes lettres (fichiers dans public/marques). */
-const MOTS = { maya: "Maison Maya", amari: "Atelier Amari" } as const;
+const MOTS = { maya: "Maison Maya", amari: "Atelier Amari", pm: "RDM Parfumerie" } as const;
 export type MarqueAvecMot = keyof typeof MOTS;
 
 /** Reconnaît une marque maison à partir d'un nom saisi (« Maison Maya », « Amari », « Atelier Amari »). */
@@ -9,6 +9,7 @@ export function marqueAvecMot(nom: string | null | undefined): MarqueAvecMot | n
   const n = (nom ?? "").trim().toLowerCase();
   if (n === "maison maya" || n === "maya") return "maya";
   if (n === "amari" || n === "atelier amari") return "amari";
+  if (n === "parfumerie mobile" || n === "rdm" || n === "rdm parfumerie") return "pm";
   return null;
 }
 
