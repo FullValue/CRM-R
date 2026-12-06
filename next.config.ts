@@ -28,7 +28,9 @@ const nextConfig: NextConfig = {
     // Une page déjà vue reste affichée instantanément pendant 30 s (retour,
     // allers-retours entre onglets). Toute action qui modifie les données
     // invalide ce cache (revalidatePath), l'écran ne montre donc rien de périmé.
-    staleTimes: { dynamic: 30 },
+    // Même durée pour une page préchargée au survol (static) : sans cela elle
+    // resterait affichée telle quelle pendant 5 minutes.
+    staleTimes: { dynamic: 30, static: 30 },
   },
   turbopack: {
     root: racine(),

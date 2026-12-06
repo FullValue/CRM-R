@@ -62,44 +62,62 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const periode = resoudrePeriode(sp);
   const filtre = sp.activite && estEspace(sp.activite) && u.espaces.includes(sp.activite) ? [sp.activite] : u.espaces;
-  const reglages = await lireReglages();
-
-  // Chiffre d'affaires de chaque marque, tous canaux (terrain, WhatsApp, Shopify, salons, revendeurs…).
-  const ventesPeriode = await prisma.vente.findMany({
-    where: { activiteId: { in: filtre }, statut: "CONFIRMEE", dateVente: { gte: periode.debut, lte: periode.fin } },
-    select: { activiteId: true, canal: true, montantCents: true },
-  });
+  const auj = aujourdhui();
+  // Toutes les lectures partent ensemble : un seul aller-retour d'attente vers la base.
+  const [reglages, ventesParCanal, maisonParPm, changements, syncKO, references, livraisons] = await Promise.all([
+    lireReglages(),
+    // Chiffre d'affaires de chaque marque, tous canaux (terrain, WhatsApp, Shopify, salons, revendeurs…).
+    prisma.vente.groupBy({
+      by: ["activiteId", "canal"],
+      where: { activiteId: { in: filtre }, statut: "CONFIRMEE", dateVente: { gte: periode.debut, lte: periode.fin } },
+      _sum: { montantCents: true },
+      _count: { _all: true },
+    }),
+    // Produits Maison Maya / Amari revendus par la Parfumerie Mobile (lots de transfert).
+    filtre.includes("pm")
+      ? prisma.consommationLot.findMany({
+          where: { ligneLot: { lot: { type: "TRANSFERT" } }, ligneVente: { vente: { activiteId: "pm", statut: "CONFIRMEE", dateVente: { gte: periode.debut, lte: periode.fin } } } },
+          select: { quantite: true, ligneVente: { select: { prixUnitaireCents: true } } },
+        })
+      : [],
+    prisma.journalAudit.findMany({
+      where: { activiteId: { in: filtre }, NOT: { action: { startsWith: "connexion." } } },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
+    prisma.operationSync.count({ where: { statut: { in: ["ERREUR", "INCERTAIN"] }, format: { activiteId: { in: filtre } } } }),
+    // Widget de stock : tous les espaces autorisés, indépendamment du filtre.
+    prisma.reference.findMany({
+      where: { activiteId: { in: u.espaces }, etat: "ACTIF" },
+      select: {
+        id: true, activiteId: true, code: true, libelle: true, famille: true,
+        formats: { where: { etat: "ACTIF" }, orderBy: [{ contenanceMl: "asc" }, { libelle: "asc" }], select: { id: true, libelle: true, sku: true, quantite: true, prixVenteCents: true } },
+      },
+      orderBy: [{ libelle: "asc" }],
+    }),
+    PLANIFICATION_LIVRAISONS && u.espaces.includes("pm")
+      ? prisma.vente.findMany({
+          where: { activiteId: "pm", statut: "CONFIRMEE", livraisonEtat: { in: ["PREFERENCE", "CONFIRMEE"] }, livraisonDate: { gte: ajouterJours(auj, -14) } },
+          select: { id: true, client: true, livraisonDate: true, livraisonCreneau: true, livraisonVille: true, livraisonEtat: true },
+          orderBy: [{ livraisonDate: "asc" }, { livraisonCreneau: "asc" }],
+          take: 100,
+        })
+      : null,
+  ]);
   const caParEspace = new Map<string, { ca: number; nb: number; canaux: Map<string, number> }>();
-  for (const v of ventesPeriode) {
-    const e = caParEspace.get(v.activiteId) ?? { ca: 0, nb: 0, canaux: new Map<string, number>() };
-    e.ca += v.montantCents;
-    e.nb += 1;
-    e.canaux.set(v.canal, (e.canaux.get(v.canal) ?? 0) + v.montantCents);
-    caParEspace.set(v.activiteId, e);
+  for (const g of ventesParCanal) {
+    const e = caParEspace.get(g.activiteId) ?? { ca: 0, nb: 0, canaux: new Map<string, number>() };
+    const montant = g._sum.montantCents ?? 0;
+    e.ca += montant;
+    e.nb += g._count._all;
+    e.canaux.set(g.canal, (e.canaux.get(g.canal) ?? 0) + montant);
+    caParEspace.set(g.activiteId, e);
   }
-  const caTotal = ventesPeriode.reduce((a, v) => a + v.montantCents, 0);
-  // Produits Maison Maya / Amari revendus par la Parfumerie Mobile (lots de transfert).
-  const maisonParPm = filtre.includes("pm")
-    ? await prisma.consommationLot.findMany({
-        where: { ligneLot: { lot: { type: "TRANSFERT" } }, ligneVente: { vente: { activiteId: "pm", statut: "CONFIRMEE", dateVente: { gte: periode.debut, lte: periode.fin } } } },
-        select: { quantite: true, ligneLot: { select: { lot: { select: { fournisseur: true } } } }, ligneVente: { select: { prixUnitaireCents: true } } },
-      })
-    : [];
+  const caTotal = [...caParEspace.values()].reduce((a, e) => a + e.ca, 0);
+  const nbVentes = [...caParEspace.values()].reduce((a, e) => a + e.nb, 0);
   const maisonCents = maisonParPm.reduce((a, c) => a + c.quantite * (c.ligneVente?.prixUnitaireCents ?? 0), 0);
   const detailCanaux = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([c, v]) => `${CANAUX[c as keyof typeof CANAUX] ?? c} ${euros(v)}`).join(" · ");
   const lienVentes: Record<EspaceId, string> = { pm: "/pm/ventes", maya: "/maya/ventes", amari: "/amari/ventes" };
-  const changements = await prisma.journalAudit.findMany({
-    where: { activiteId: { in: filtre }, NOT: { action: { startsWith: "connexion." } } },
-    orderBy: { createdAt: "desc" },
-    take: 10,
-  });
-  const syncKO = await prisma.operationSync.count({ where: { statut: { in: ["ERREUR", "INCERTAIN"] }, format: { activiteId: { in: filtre } } } });
-  // Widget de stock : tous les projets autorisés, indépendamment du filtre d'activité.
-  const references = await prisma.reference.findMany({
-    where: { activiteId: { in: u.espaces }, etat: "ACTIF" },
-    include: { formats: { where: { etat: "ACTIF" }, orderBy: [{ contenanceMl: "asc" }, { libelle: "asc" }] } },
-    orderBy: [{ libelle: "asc" }],
-  });
   const produits: ProduitStock[] = references
     .filter((r) => r.formats.length > 0 && estEspace(r.activiteId))
     .map((r) => ({
@@ -110,15 +128,6 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
       famille: r.famille,
       variantes: r.formats.map((f) => ({ id: f.id, libelle: f.libelle, sku: f.sku, quantite: f.quantite, prixCents: f.prixVenteCents })),
     }));
-  const auj = aujourdhui();
-  const livraisons = PLANIFICATION_LIVRAISONS && u.espaces.includes("pm")
-    ? await prisma.vente.findMany({
-        where: { activiteId: "pm", statut: "CONFIRMEE", livraisonEtat: { in: ["PREFERENCE", "CONFIRMEE"] }, livraisonDate: { gte: ajouterJours(auj, -14) } },
-        select: { id: true, client: true, livraisonDate: true, livraisonCreneau: true, livraisonVille: true, livraisonEtat: true },
-        orderBy: [{ livraisonDate: "asc" }, { livraisonCreneau: "asc" }],
-        take: 100,
-      })
-    : null;
   const prochaine = livraisons?.find((l) => l.livraisonDate! >= auj);
   const action = u.espaces.includes("pm")
     ? { href: "/pm/ventes/nouvelle", libelle: "Nouvelle vente" }
@@ -184,7 +193,7 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
           titre="Chiffre d'affaires total"
           vedette
           valeur={euros(caTotal)}
-          detail={`${ventesPeriode.length} vente(s), tous canaux`}
+          detail={`${nbVentes} vente(s), tous canaux`}
           definition="Somme des ventes confirmées de chaque marque sur la période, tous canaux confondus : terrain, WhatsApp, boutique, salons, revendeurs et commandes Shopify importées."
         />
         {filtre.map((e) => {

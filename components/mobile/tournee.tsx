@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CheckIcon, ChevronDownIcon, ClockIcon, MapPinIcon, PackageIcon, RotateCcwIcon, ThumbsUpIcon } from "lucide-react";
 import { livraisonAction } from "@/app/actions/ventes";
@@ -31,7 +30,6 @@ export type ArretTournee = {
 type Vue = "afaire" | "livrees";
 
 export function Tournee({ arrets, aujourdhui, demain }: { arrets: ArretTournee[]; aujourdhui: string; demain: string }) {
-  const router = useRouter();
   const [vue, setVue] = useState<Vue>("afaire");
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [enCours, demarrer] = useTransition();
@@ -67,7 +65,6 @@ export function Tournee({ arrets, aujourdhui, demain }: { arrets: ArretTournee[]
         navigator.vibrate?.(etat === "LIVREE" ? [10, 40, 10] : 8);
         toast.success(etat === "LIVREE" ? `${a.client} : livrée` : etat === "CONFIRMEE" ? `${a.client} : créneau confirmé` : "Livraison remise à faire");
         setOuvert(null);
-        router.refresh();
       } else toast.error(r.message);
     });
   }

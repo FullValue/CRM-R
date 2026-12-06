@@ -44,9 +44,9 @@ export function CorrigerVente({
       <FieldSeparator>Lignes</FieldSeparator>
       <div className="space-y-3">
         {vente.lignes.map((l) => (
-          <div key={l.id} className="grid grid-cols-[1fr_70px_90px_90px] items-end gap-2 text-sm">
+          <div key={l.id} className="grid grid-cols-3 items-end gap-2 text-sm sm:grid-cols-[1fr_70px_90px_90px]">
             <input type="hidden" name="ligneId" value={l.id} />
-            <div className="pb-2">
+            <div className="col-span-3 sm:col-span-1 sm:pb-2">
               {l.referenceLibelle} <span className="text-muted-foreground">{l.formatLibelle}</span>
             </div>
             <label className="space-y-1">

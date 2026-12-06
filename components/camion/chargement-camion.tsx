@@ -1,7 +1,6 @@
 "use client";
 
 import { useDeferredValue, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowDownToLineIcon, ArrowUpFromLineIcon, BellRingIcon, MinusIcon, PlusIcon, SearchIcon, SparklesIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,7 +33,6 @@ export function reassort(a: ArticleCamion) {
  * modifient directement sur la ligne : on touche le chiffre, on tape.
  */
 export function ChargementCamion({ articles }: { articles: ArticleCamion[] }) {
-  const router = useRouter();
   const [enCours, demarrer] = useTransition();
   const [deltas, setDeltas] = useState<Record<string, number>>({});
   const [seuils, setSeuils] = useState<Record<string, string>>({});
@@ -84,7 +82,6 @@ export function ChargementCamion({ articles }: { articles: ArticleCamion[] }) {
       if (r.ok) {
         toast.success(r.message ?? "Chargement enregistré.");
         setDeltas({});
-        router.refresh();
       } else toast.error(r.message);
     });
   }
@@ -101,7 +98,6 @@ export function ChargementCamion({ articles }: { articles: ArticleCamion[] }) {
       const r = await majSeuilCamion(a.id, v);
       if (r.ok) {
         toast.success(`${a.reference} ${a.format} : ${r.message}`);
-        router.refresh();
       } else toast.error(r.message);
       setSeuils((s) => sansCle(s, a.id));
     });
@@ -121,7 +117,6 @@ export function ChargementCamion({ articles }: { articles: ArticleCamion[] }) {
       const r = await fixerStockLieu(a.id, lieu, v);
       if (r.ok) {
         toast.success(`${a.reference} ${a.format} · ${r.message}`);
-        router.refresh();
       } else toast.error(r.message);
       setStocks((s) => sansCle(s, cle));
     });

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { RefreshCwIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,7 +17,6 @@ export function TesteurFini({ testeurId, libelle, vide, onRemplace }: {
   vide: boolean;
   onRemplace: (neufId: string | null) => void;
 }) {
-  const router = useRouter();
   const [ouvert, setOuvert] = useState(false);
   const [enCours, demarrer] = useTransition();
   const visible = vide || ouvert;
@@ -33,7 +31,6 @@ export function TesteurFini({ testeurId, libelle, vide, onRemplace }: {
       toast.success(r.message ?? "Testeur mis à jour.");
       setOuvert(false);
       onRemplace(r.donnees?.neufId ?? null);
-      router.refresh();
     });
 
   if (!visible)

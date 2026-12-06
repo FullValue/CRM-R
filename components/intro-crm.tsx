@@ -1,9 +1,10 @@
 /**
- * Animation d'entrée du CRM, jouée une seule fois par session de navigateur.
+ * Animation d'entrée du CRM, jouée une seule fois par jour et par appareil
+ * (pas à chaque nouvel onglet ni à chaque relance de l'app installée).
  * Entièrement en CSS : le script en tête de page marque la session avant le
  * premier affichage, donc aucun flash lors des navigations suivantes.
  */
-export const SCRIPT_INTRO = `try{if(sessionStorage.getItem("crm-intro")||matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.dataset.intro="vu"}else{sessionStorage.setItem("crm-intro","1")}}catch(e){document.documentElement.dataset.intro="vu"}`;
+export const SCRIPT_INTRO = `try{var j=new Date().toDateString();if(localStorage.getItem("crm-intro")===j||matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.dataset.intro="vu"}else{localStorage.setItem("crm-intro",j)}}catch(e){document.documentElement.dataset.intro="vu"}`;
 
 export function IntroCRM() {
   return (

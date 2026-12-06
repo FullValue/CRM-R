@@ -67,8 +67,8 @@ export type PorteurPin = { id: string; gestionnaire: boolean };
 
 export async function estDeverrouille(zone: ZonePin, u: PorteurPin): Promise<boolean> {
   if (u.gestionnaire) return true;
-  if (!(await codes())[zone]) return true;
-  return (await zoneOuverte(u.id)) === zone;
+  const [c, ouverte] = await Promise.all([codes(), zoneOuverte(u.id)]);
+  return !c[zone] || ouverte === zone;
 }
 
 /** Page : renvoie vers la saisie du code si la partie est verrouillée. */

@@ -1,7 +1,6 @@
 "use client";
 
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { PencilIcon, PlusIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -89,7 +88,6 @@ export function NouvelleFermeture({ zones, aujourdhui }: { zones: { id: string; 
 }
 
 export function BoutonRetirer({ id, type, libelle }: { id: string; type: "creneau" | "fermeture"; libelle: string }) {
-  const router = useRouter();
   const [enCours, demarrer] = useTransition();
   return (
     <Button
@@ -102,7 +100,6 @@ export function BoutonRetirer({ id, type, libelle }: { id: string; type: "crenea
           const r = type === "creneau" ? await supprimerCreneau(id) : await supprimerFermeture(id);
           if (r.ok) toast.success(r.message);
           else toast.error(r.message);
-          router.refresh();
         })
       }
     >

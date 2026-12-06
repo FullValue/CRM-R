@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DownloadIcon, FlaskConicalIcon, UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,7 +19,6 @@ import type { MarqueId } from "@/lib/domaine";
 
 /** Migration contrôlée (MAY-02) : essai sans écriture, relevé des écarts, puis application. */
 export function AssistantImport({ espace }: { espace: MarqueId }) {
-  const router = useRouter();
   const ref = useRef<HTMLFormElement>(null);
   const [essai, setEssai] = useState<ResultatEssai | null>(null);
   const [enCours, demarrer] = useTransition();
@@ -44,7 +42,6 @@ export function AssistantImport({ espace }: { espace: MarqueId }) {
           ref.current?.reset();
         } else toast.error(r.message);
       }
-      router.refresh();
     });
   };
 

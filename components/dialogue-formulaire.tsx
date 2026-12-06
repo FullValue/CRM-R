@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Slot } from "radix-ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { BoutonEnvoi, Formulaire } from "@/components/formulaire";
@@ -30,7 +31,17 @@ export function DialogueFormulaire<T>({
   large?: boolean;
 }) {
   const [ouvert, setOuvert] = useState(false);
+  // Le dialogue n'est monté qu'au premier clic : un tableau de plusieurs
+  // centaines de lignes n'hydrate pas autant de dialogues à l'ouverture.
+  const [monte, setMonte] = useState(false);
   const router = useRouter();
+  if (!monte) {
+    return (
+      <Slot.Root aria-haspopup="dialog" onClick={() => { setMonte(true); setOuvert(true); }}>
+        {declencheur}
+      </Slot.Root>
+    );
+  }
   return (
     <Dialog open={ouvert} onOpenChange={setOuvert}>
       <DialogTrigger asChild>{declencheur}</DialogTrigger>
@@ -44,9 +55,10 @@ export function DialogueFormulaire<T>({
           className="space-y-4"
           surSucces={(r) => {
             setOuvert(false);
+            // L'action a déjà invalidé les écrans (revalidatePath) : sa réponse
+            // contient la page à jour, inutile de la redemander au serveur.
             const cible = redirection?.(r);
             if (cible) router.push(cible);
-            else router.refresh();
           }}
         >
           <div className="max-h-[65vh] space-y-4 overflow-y-auto px-0.5">{children}</div>

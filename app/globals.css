@@ -1851,3 +1851,37 @@ html[data-mode="livraison"] .crm-alerte-camion li, html[data-mode="livraison"] .
   .crm-alerte-camion ul { grid-template-columns: 1fr 1fr; }
 }
 
+
+/* ═════════════════════════ Fluidité ═════════════════════════
+   Une page déjà en cache s'affiche tout de suite : l'entrée est un fondu bref,
+   sans cascade ni rejeu sur le squelette. L'intro ne retient l'écran qu'une
+   demi-seconde, une fois par jour. Sur téléphone, un seul flou reste actif. */
+.crm-page > * > * { animation-duration: .18s; animation-delay: 0s; }
+.crm-page > * > :nth-child(n) { animation-delay: 0s; }
+.crm-kpi-grid > *, .crm-kpi-grid > :nth-child(n) { animation: none; }
+.crm-page > [aria-busy="true"] > * { animation: none; }
+.crm-intro { animation-duration: .3s; animation-delay: .6s; }
+.crm-intro-nom { animation-duration: .5s; animation-delay: .05s; }
+.crm-intro-ligne i { animation-duration: .5s; animation-delay: .1s; }
+.crm-intro-espaces { animation-duration: .3s; animation-delay: .25s; }
+html:not([data-intro="vu"]) .crm-page > * > * { animation-delay: .7s; }
+html:not([data-intro="vu"]) .crm-auth .crm-login { animation-delay: .7s; }
+.crm-kpi[data-vedette="true"]::after { animation-duration: .9s; animation-delay: .15s; }
+/* Longues listes : le navigateur ne met en page que ce qui est à l'écran. */
+.crm-camion-liste > li { content-visibility: auto; contain-intrinsic-size: auto 96px; }
+@media (max-width: 790px) {
+  @keyframes crm-fondu-page { from { opacity: 0; } }
+  .crm-page { animation: crm-fondu-page .15s ease-out both; }
+  .crm-page > * > * { animation: none; }
+  html:not([data-intro="vu"]) .crm-page { animation-delay: .7s; }
+  html:not([data-intro="vu"]) .crm-page > * > * { animation-delay: 0s; }
+  :is([data-slot="dialog-overlay"], [data-slot="sheet-overlay"], [data-slot="alert-dialog-overlay"]) { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(0 0 0 / 36%) !important; }
+  [data-slot="sheet-content"] { background: #fafafc; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .crm-barre-action { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .crm-topbar { transition: background-color .2s, border-color .2s; }
+  /* Dialogues, feuilles et bulles sont rendus hors du contenu : mêmes cibles tactiles de 44 px. */
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="popover-content"]) :is([data-slot="input"], [data-slot="select-trigger"]) { min-height: 44px; }
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="popover-content"]) [data-slot="button"]:not([data-size^="icon"]) { min-height: 44px; }
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) { max-height: calc(100svh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+  .crm-shell[data-defile] .crm-topbar { background: rgb(245 245 247 / 96%); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}

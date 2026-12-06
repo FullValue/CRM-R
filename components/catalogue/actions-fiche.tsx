@@ -1,7 +1,6 @@
 "use client";
 
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon, PlusIcon, ArrowDownUpIcon, TagIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -62,7 +61,6 @@ export function ModifierReference({
 }
 
 export function ArchiverReference({ espace, id, etat, nbVentes }: { espace: string; id: string; etat: string; nbVentes: number }) {
-  const router = useRouter();
   const [enCours, demarrer] = useTransition();
   const archiver = etat === "ACTIF";
   return (
@@ -90,7 +88,6 @@ export function ArchiverReference({ espace, id, etat, nbVentes }: { espace: stri
                 const r = await basculerArchivageReference(espace, id);
                 if (r.ok) toast.success(r.message);
                 else toast.error(r.message);
-                router.refresh();
               })
             }
           >

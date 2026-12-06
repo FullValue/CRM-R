@@ -44,6 +44,8 @@ export function BasculeLivraison({ mode, onChange }: { mode: ModeApp; onChange: 
     // Le mode livraison appartient à la Parfumerie Mobile : on revient sur son tableau de bord.
     const destination = vers === "livraison" ? ROUTE_LIVRAISON : ROUTE_ACCUEIL_PM;
     cible.current = destination;
+    // La page se charge pendant que le voile se déroule.
+    router.prefetch(destination);
     const reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduit) {
       onChange(vers);

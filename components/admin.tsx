@@ -1,7 +1,6 @@
 "use client";
 
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { LinkIcon, PencilIcon, PlusIcon, PowerIcon, RefreshCwIcon, PlugZapIcon, SendIcon, CheckIcon, RotateCcwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -73,7 +72,6 @@ export function EditerUtilisateur({ u, variante = "default" }: { u?: U; variante
 }
 
 function BoutonAction({ libelle, icone, executer, variante = "outline" }: { libelle: string; icone: React.ReactNode; executer: () => Promise<Resultat>; variante?: React.ComponentProps<typeof Button>["variant"] }) {
-  const router = useRouter();
   const [enCours, demarrer] = useTransition();
   return (
     <Button
@@ -85,7 +83,6 @@ function BoutonAction({ libelle, icone, executer, variante = "outline" }: { libe
           const r = await executer();
           if (r.ok) toast.success(r.message ?? "Fait.");
           else toast.error(r.message);
-          router.refresh();
         })
       }
     >
@@ -100,9 +97,8 @@ export function ActivationUtilisateur({ id, actif }: { id: string; actif: boolea
 }
 
 export function FormulaireReglages({ valeurs }: { valeurs: Record<string, string> }) {
-  const router = useRouter();
   return (
-    <Formulaire action={enregistrerReglages} className="space-y-6" surSucces={() => router.refresh()}>
+    <Formulaire action={enregistrerReglages} className="space-y-6">
       <div className="grid gap-6 md:grid-cols-2">
         <ChampSelect
           nom="stock.politique"

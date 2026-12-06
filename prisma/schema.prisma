@@ -128,6 +128,7 @@ model JournalAudit {
 
   @@index([activiteId, createdAt])
   @@index([entite, entiteId])
+  @@index([createdAt])
 }
 
 model Reglage {
@@ -227,6 +228,7 @@ model MouvementStock {
 
   @@index([formatId, createdAt])
   @@index([venteId])
+  @@index([createdAt])
 }
 
 // ---------------------------------------------------------------------------
@@ -357,6 +359,8 @@ model LigneVente {
 
   @@index([formatId])
   @@index([testeurId])
+  @@index([venteId])
+  @@index([referenceId])
 }
 
 model CorrectionVente {
@@ -370,6 +374,8 @@ model CorrectionVente {
   auteurNom  String
   createdAt  DateTime @default(now())
   vente      Vente    @relation(fields: [venteId], references: [id], onDelete: Cascade)
+
+  @@index([venteId])
 }
 
 // ---------------------------------------------------------------------------
@@ -694,6 +700,7 @@ model LigneLot {
   issuesDeTransfert    ConsommationLot[] @relation("ConsommationCible")
 
   @@index([formatId, restant])
+  @@index([lotId])
 }
 
 // Une sortie (ligne de vente, testeur ou transfert) imputée à une ligne de lot.

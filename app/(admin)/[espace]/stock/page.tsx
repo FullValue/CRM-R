@@ -22,22 +22,21 @@ export default async function PageStock({ params, searchParams }: { params: Prom
   const pm = espace === "pm";
   const q = (sp.q ?? "").toLowerCase();
 
-  const formats = await prisma.format.findMany({
+  const [formats, mouvements, aSynchroniser] = await Promise.all([prisma.format.findMany({
     where: { activiteId: espace, etat: "ACTIF", reference: { etat: "ACTIF" } },
     include: { reference: true },
     orderBy: [{ reference: { code: "asc" } }, { contenanceMl: "asc" }],
-  });
-  const visibles = formats.filter(
-    (f) =>
-      (!q || f.sku.toLowerCase().includes(q) || f.reference.libelle.toLowerCase().includes(q)) &&
-      (sp.dispo === "rupture" ? f.quantite <= 0 : sp.dispo === "faible" ? f.quantite > 0 && f.quantite <= SEUIL_STOCK_FAIBLE : true),
-  );
-  const [mouvements, aSynchroniser] = await Promise.all([prisma.mouvementStock.findMany({
+  }), prisma.mouvementStock.findMany({
     where: { format: { activiteId: espace }, ...(sp.type && sp.type !== "tous" ? { type: sp.type } : {}) },
     include: { format: { include: { reference: true } } },
     orderBy: { createdAt: "desc" },
     take: 40,
   }), prisma.operationSync.count({ where: { format: { activiteId: espace }, statut: { not: "OK" } } })]);
+  const visibles = formats.filter(
+    (f) =>
+      (!q || f.sku.toLowerCase().includes(q) || f.reference.libelle.toLowerCase().includes(q)) &&
+      (sp.dispo === "rupture" ? f.quantite <= 0 : sp.dispo === "faible" ? f.quantite > 0 && f.quantite <= SEUIL_STOCK_FAIBLE : true),
+  );
   const unites = formats.reduce((a, f) => a + f.quantite, 0);
   const valeur = formats.reduce((a, f) => a + Math.max(0, f.quantite) * f.prixVenteCents, 0);
 

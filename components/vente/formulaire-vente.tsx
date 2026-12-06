@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { BanknoteIcon, CheckCircle2Icon, CreditCardIcon, LandmarkIcon, LocateFixedIcon, MapPinIcon, MinusIcon, PlusIcon, RotateCwIcon, Trash2Icon, TriangleAlertIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -67,7 +66,6 @@ export function FormulaireVente({
   prixModifiable: boolean;
   lienJournal: string;
 }) {
-  const router = useRouter();
   const admin = mode === "admin";
   const [cle, setCle] = useState(nouvelleCle);
   const [lignes, setLignes] = useState<Ligne[]>(() => [ligneVide("ligne-0")]);
@@ -248,7 +246,6 @@ export function FormulaireVente({
         if (r.ok && r.donnees) {
           try { if (lieuDepart.trim()) localStorage.setItem(CLE_DEPART, lieuDepart.trim()); } catch {}
           setSucces(r.donnees);
-          router.refresh();
         } else if (!r.ok) {
           setErreurs(r.champs ?? {});
           setMessage(r.message);
