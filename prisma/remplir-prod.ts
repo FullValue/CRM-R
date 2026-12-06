@@ -15,6 +15,7 @@ import { remplirDemo } from "./seed";
 import { enrichirLots } from "./demo-lots";
 import { completerFiches } from "./fiches-produits";
 import { synchroniserCatalogueMaya } from "./catalogue-maya";
+import { convertirCatalogueAmari } from "./catalogue-amari";
 import { fusionnerByron, importerCommandePm, rattacherByron } from "./commande-pm";
 
 const REPERE = "demo.prod";
@@ -41,6 +42,8 @@ async function principal() {
 principal()
   // Catalogue Maison Maya du site : appliqué une fois, quelle que soit la branche.
   .then(() => synchroniserCatalogueMaya())
+  // Démonstration Amari : bougies et savons convertis en parfums, une fois.
+  .then(() => convertirCatalogueAmari())
   // Commande Parfumerie Mobile du 02/12/2026 : appliquée une fois.
   .then(() => importerCommandePm())
   .then(() => fusionnerByron())
