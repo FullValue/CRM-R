@@ -1885,3 +1885,29 @@ html:not([data-intro="vu"]) .crm-auth .crm-login { animation-delay: .7s; }
   :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) { max-height: calc(100svh - 24px); overflow-y: auto; overscroll-behavior: contain; }
   .crm-shell[data-defile] .crm-topbar { background: rgb(245 245 247 / 96%); backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
+
+/* ═════════════════════════ Mode livraison : stock du camion ═════════════════════════ */
+.crm-a-bord { display: grid; gap: 12px; }
+.crm-a-bord-compte { color: var(--muted-foreground); font-size: .8rem; }
+.crm-a-bord .crm-liste-stock { margin: 0; padding: 4px 6px; border-radius: 22px; background: var(--crm-carte, #fff); box-shadow: var(--crm-ombre); }
+.crm-a-bord .crm-liste-stock > li { animation: none; content-visibility: auto; contain-intrinsic-size: auto 60px; }
+.crm-a-bord-ligne { grid-template-columns: auto minmax(0, 1fr) auto auto; min-height: 60px; }
+.crm-a-bord-ligne > .crm-produit-chevron { transform: none; }
+.crm-fiche-bord[data-slot="sheet-content"] { display: grid; gap: 16px; max-width: 560px; max-height: 88svh; margin-inline: auto; overflow-y: auto; padding: 10px 18px calc(22px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; overscroll-behavior: contain; }
+.crm-fiche-bord .crm-feuille-poignee { display: block; width: 38px; height: 5px; margin: 0 auto; border-radius: 3px; background: rgb(60 60 67 / 28%); }
+.crm-fiche-bord header p { color: var(--crm-accent); font-size: .86rem; font-weight: 600; }
+.crm-fiche-bord header h2 { font: 650 1.7rem/1.1 var(--crm-display); letter-spacing: -.035em; padding-right: 36px; }
+.crm-fiche-bord-formats { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: 16px; background: var(--crm-fill); font-size: .92rem; font-variant-numeric: tabular-nums; }
+.crm-fiche-bord-formats th { padding: 8px 12px 4px; color: var(--muted-foreground); font-size: .7rem; font-weight: 600; text-align: right; }
+.crm-fiche-bord-formats td { padding: 9px 12px; text-align: right; }
+.crm-fiche-bord-formats :is(th, td):first-child { text-align: left; font-weight: 600; }
+.crm-fiche-bord-formats tr + tr td { border-top: .5px solid var(--crm-hairline); }
+.crm-fiche-bord-formats td b { display: inline-grid; place-items: center; min-width: 30px; padding: 2px 8px; border-radius: 999px; background: #34c759; color: #fff; font-weight: 700; }
+.crm-fiche-bord-formats tr[data-vide] td b { background: rgb(118 118 128 / 22%); color: var(--muted-foreground); }
+.crm-fiche-bord-notes { display: grid; gap: 12px; }
+.crm-fiche-bord-notes > div { display: grid; gap: 6px; }
+.crm-fiche-bord-notes dt { color: var(--muted-foreground); font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.crm-fiche-bord-notes dd { display: flex; flex-wrap: wrap; gap: 6px; }
+.crm-fiche-bord-notes dd span { padding: 5px 11px; border-radius: 999px; background: var(--crm-wash, var(--crm-fill)); color: var(--crm-ink, inherit); font-size: .86rem; }
+.crm-fiche-bord-texte { color: var(--foreground); font-size: .93rem; line-height: 1.55; white-space: pre-line; }
+.crm-fiche-bord .crm-action-app { flex: none; }

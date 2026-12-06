@@ -18,7 +18,7 @@ import { PalettesContext, UtiliserPalette } from "@/components/palette-espace";
 import { Logo } from "@/components/logo";
 import { MarqueMaya } from "@/components/marque-maya";
 import { BasculeLivraison } from "@/components/mobile/bascule-livraison";
-import { PLANIFICATION_LIVRAISONS, type ModeApp } from "@/lib/mode";
+import { PLANIFICATION_LIVRAISONS, ROUTE_STOCK_CAMION, type ModeApp } from "@/lib/mode";
 import { ESPACE_AMORTISSEMENTS, ESPACES, estEspace, type EspaceId } from "@/lib/domaine";
 import { PALETTES, PALETTES_DEFAUT, cookiePalette, estPalette, type PalettesEspaces } from "@/lib/palettes";
 
@@ -134,12 +134,15 @@ const ONGLETS_LIVRAISON: Onglet[] = PLANIFICATION_LIVRAISONS
       { titre: "Ventes", href: "/pm/ventes", icone: ShoppingBagIcon },
     ]
   : [
-      { titre: "Camion", href: "/pm/camion", icone: CarFrontIcon },
-      { titre: "Stock", href: "/pm/stock", icone: BoxesIcon },
+      // En livraison, deux gestes seulement : voir ce qu'il y a à bord, vendre.
+      { titre: "Stock", href: ROUTE_STOCK_CAMION, icone: BoxesIcon },
       { titre: "Vendre", href: "/pm/ventes/nouvelle", icone: PlusIcon, principal: true },
-      { titre: "Ventes", href: "/pm/ventes", icone: ShoppingBagIcon },
-      { titre: "Zones", href: "/pm/zones", icone: MapIcon },
     ];
+/** Menu du mode livraison : les mêmes deux écrans, rien d'autre. */
+const MENU_LIVRAISON: Groupe[] = PLANIFICATION_LIVRAISONS ? MENUS.pm : [{ titre: "Livraison", liens: [
+  { titre: "Stock du camion", href: ROUTE_STOCK_CAMION, icone: BoxesIcon },
+  { titre: "Nouvelle vente", href: "/pm/ventes/nouvelle", icone: PlusIcon },
+] }];
 const TITRES_ONGLETS: Record<EspaceId, string> = { maya: ESPACES.maya.court, amari: ESPACES.amari.court, pm: ESPACES.pm.court };
 const ICONES_ESPACES: Record<EspaceId, LucideIcon> = { maya: BookOpenIcon, amari: BarChart3Icon, pm: ShoppingBagIcon };
 
@@ -177,8 +180,11 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
   const palette = espace ? palettes[espace] : PALETTES_DEFAUT.pm;
   // Les investissements amortis par Amari ne se consultent depuis la Parfumerie
   // Mobile qu'avec un accès aux deux espaces.
-  const groupes = (espace ? MENUS[espace] : enLivraison ? MENUS.pm : [])
+  const groupes = (enLivraison ? MENU_LIVRAISON : espace ? MENUS[espace] : [])
     .map((g) => ({ ...g, liens: g.liens.filter((l) => l.href !== "/pm/amortissements" || espaces.includes(ESPACE_AMORTISSEMENTS)) }));
+  // Mode livraison : deux écrans, sans menu ni retour vers la gestion (on en
+  // sort par l'interrupteur).
+  const menuReduit = enLivraison && !PLANIFICATION_LIVRAISONS;
   const afficherAdmin = gestionnaire && (segment === "admin" || (!espace && !enLivraison));
   const titre = enLivraison ? "Livraison" : espace ? ESPACES[espace].nom : segment === "admin" ? "Administration" : "Vue d’ensemble";
   const onglets = enLivraison ? ONGLETS_LIVRAISON : espace ? ONGLETS[espace] : ongletsHorsEspace(espaces);
@@ -233,14 +239,14 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
   function navigation(fermer?: () => void) {
     return (
       <nav className="crm-nav" aria-label="Navigation principale">
-        {lienNavigation(VUE_ENSEMBLE, fermer)}
+        {!menuReduit && lienNavigation(VUE_ENSEMBLE, fermer)}
         {[...groupes, ...(afficherAdmin ? [ADMIN] : [])].map((g) => (
           <div className="crm-nav-group" key={g.titre}>
             <p>{g.titre}</p>
             {g.liens.map((lien) => lienNavigation(lien, fermer))}
           </div>
         ))}
-        {gestionnaire && !afficherAdmin && (
+        {gestionnaire && !afficherAdmin && !menuReduit && (
           <div className="crm-nav-group">
             {lienNavigation({ titre: "Administration", href: "/admin/utilisateurs", icone: Settings2Icon }, fermer)}
           </div>
@@ -359,7 +365,7 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
           className="crm-tabbar"
           aria-label="Raccourcis"
           data-mode={enLivraison ? "livraison" : undefined}
-          style={{ "--n": onglets.length + 1, "--i": Math.max(indexActif, 0) } as React.CSSProperties}
+          style={{ "--n": onglets.length + (menuReduit ? 0 : 1), "--i": Math.max(indexActif, 0) } as React.CSSProperties}
         >
           <span className="crm-tabbar-repere" aria-hidden="true" data-visible={indexActif >= 0 || undefined} />
           {onglets.map((o) => (
@@ -368,10 +374,10 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
               <span>{o.titre}</span>
             </LienRapide>
           ))}
-          <button type="button" onClick={() => setMenuMobile(true)} aria-expanded={menuMobile} aria-label="Menu">
+          {!menuReduit && <button type="button" onClick={() => setMenuMobile(true)} aria-expanded={menuMobile} aria-label="Menu">
             <span className="crm-tabbar-icone"><MenuIcon aria-hidden="true" /></span>
             <span>Menu</span>
-          </button>
+          </button>}
         </nav>
       </div>
     </PalettesContext.Provider>
