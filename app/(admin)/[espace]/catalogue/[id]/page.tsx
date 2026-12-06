@@ -1,3 +1,4 @@
+import { NomMarque } from "@/components/mot-marque";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -125,7 +126,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
           titre={ref.libelle}
           description={
             <span className="flex flex-wrap items-center gap-2">
-              {ref.marque && <strong className="text-foreground">{ref.marque}</strong>}
+              {ref.marque && <strong className="text-foreground"><NomMarque nom={ref.marque} className="[--mot-h:11px]" /></strong>}
               {ref.famille && <Badge variant="secondary">{ref.famille}</Badge>}
               <span className="font-mono text-xs">{ref.code}</span>
               {ref.etat === "ARCHIVE" ? <Badge variant="outline">Archivée</Badge> : null}

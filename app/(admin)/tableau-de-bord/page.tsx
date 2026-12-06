@@ -1,6 +1,7 @@
+import { EmblemeAmari, NomMarque } from "@/components/mot-marque";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowUpRightIcon, PlusIcon, ReceiptIcon, ShoppingBagIcon, TruckIcon } from "lucide-react";
+import { ArrowUpRightIcon, PlusIcon, ShoppingBagIcon, TruckIcon } from "lucide-react";
 import { exigerAdmin } from "@/lib/auth/acces";
 import { exigerDeverrouille } from "@/lib/auth/pin";
 import { prisma } from "@/lib/db";
@@ -26,7 +27,7 @@ export const metadata: Metadata = { title: "Vue d'ensemble" };
 
 const ESPACES_NAV = {
   maya: { href: "/maya/catalogue", icone: MarqueMaya },
-  amari: { href: "/amari/finances", icone: ReceiptIcon },
+  amari: { href: "/amari/finances", icone: EmblemeAmari },
   pm: { href: "/pm/tableau-de-bord", icone: ShoppingBagIcon },
 };
 
@@ -267,7 +268,7 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
                 <CouleurEspace key={espace} espace={espace} className="crm-activity">
                   <Link href={href} className="crm-activity-title">
                     <i aria-hidden="true"><Icone /></i>
-                    <strong>{ESPACES[espace].nom}</strong>
+                    <strong><NomMarque nom={ESPACES[espace].nom} /></strong>
                     <ArrowUpRightIcon aria-hidden="true" />
                   </Link>
                   <div className="crm-activity-actions">

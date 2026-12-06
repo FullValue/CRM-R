@@ -1,3 +1,4 @@
+import { NomMarque } from "@/components/mot-marque";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
@@ -98,7 +99,7 @@ export default async function PageCatalogue({ params, searchParams }: { params: 
             <nav className="crm-index-groupes" aria-label={tri === "marque" ? "Aller à une marque" : "Aller à une famille"}>
               {ordre.map((g) => (
                 <Link key={g} href={`#${ancre(g)}`}>
-                  {g} <span>{groupes.get(g)!.length}</span>
+                  <NomMarque nom={g} /> <span>{groupes.get(g)!.length}</span>
                 </Link>
               ))}
             </nav>
@@ -108,7 +109,7 @@ export default async function PageCatalogue({ params, searchParams }: { params: 
               <section key={g || "tous"} id={g ? ancre(g) : undefined} className="scroll-mt-24 space-y-3" aria-label={g || undefined}>
                 {g && (
                   <h2 className="crm-groupe-titre">
-                    {g} <span>{groupes.get(g)!.length}</span>
+                    <NomMarque nom={g} /> <span>{groupes.get(g)!.length}</span>
                   </h2>
                 )}
                 <div className="crm-fiches">

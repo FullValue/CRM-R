@@ -1,3 +1,4 @@
+import { NomMarque } from "@/components/mot-marque";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { utilisateurCourant } from "@/lib/auth/acces";
@@ -18,7 +19,7 @@ export default async function PageConnexion() {
           <div className="crm-brand"><Logo />CRM centralisé</div>
           <ul className="crm-login-brands">
             {LISTE_ESPACES.map((espace) => (
-              <li key={espace}><i className="crm-palette-dot" data-palette={PALETTES_DEFAUT[espace]} aria-hidden="true" />{ESPACES[espace].nom}</li>
+              <li key={espace}><i className="crm-palette-dot" data-palette={PALETTES_DEFAUT[espace]} aria-hidden="true" /><NomMarque nom={ESPACES[espace].nom} /></li>
             ))}
           </ul>
         </section>

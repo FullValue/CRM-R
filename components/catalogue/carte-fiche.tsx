@@ -1,3 +1,4 @@
+import { NomMarque } from "@/components/mot-marque";
 import { SEUIL_STOCK_FAIBLE } from "@/lib/domaine";
 import { LienRapide } from "@/components/lien-rapide";
 import { ChevronRightIcon } from "lucide-react";
@@ -34,7 +35,7 @@ export function CarteFiche({ espace, f, recherche }: { espace: string; f: FicheC
     <LienRapide href={`/${espace}/catalogue/${f.id}`} className="crm-fiche" data-archive={f.etat === "ARCHIVE" || undefined}>
       <div className="crm-fiche-tete">
         <div className="min-w-0">
-          <p className="crm-fiche-marque">{f.marque ?? f.code}</p>
+          <p className="crm-fiche-marque"><NomMarque nom={f.marque ?? f.code} /></p>
           <h3>{f.libelle}</h3>
         </div>
         {f.formats.length > 1 ? (
