@@ -249,8 +249,8 @@ export async function remplirDemo({ production = false }: { production?: boolean
   const ambigu = await premierFormat("PM-001");
   if (ambigu) await prisma.format.update({ where: { id: ambigu.id }, data: { lienStatut: "AMBIGU", lienMessage: "2 variantes partagent ce SKU : choisir manuellement." } });
 
-  // Toutes les ventes et livraisons se font en Île-de-France : un seul secteur.
-  const zonesDef = [["Île-de-France", "Paris", 48.8566, 2.3522, 80]] as const;
+  // Zone de chalandise : Île-de-France et Oise.
+  const zonesDef = [["Île-de-France", "Paris", 48.8566, 2.3522, 80], ["Oise", "Creil", 49.2597, 2.4747, 45]] as const;
   const zones: { id: string }[] = [];
   for (const [libelle, ville, lat, lng, rayonKm] of zonesDef) {
     const z = await prisma.zone.create({ data: { activiteId: "pm", libelle, ville, lat, lng, rayonKm, livraison: true } });
@@ -311,7 +311,7 @@ export async function remplirDemo({ production = false }: { production?: boolean
           lignes,
           coutCommandeCents: alea() < 0.06 ? 1500 : null,
           regleeLe: regle ? date : null,
-          livraison: livraison ? { etat: jour > 3 ? "LIVREE" : "CONFIRMEE", date: ajouterJours(date, 2), creneau: "15:00-17:00", ville: "Lyon" } : null,
+          livraison: livraison ? { etat: jour > 3 ? "LIVREE" : "CONFIRMEE", date: ajouterJours(date, 2), creneau: "15:00-17:00", ville: "Paris" } : null,
         },
         vendeur,
       );

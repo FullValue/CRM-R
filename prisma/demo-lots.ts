@@ -176,7 +176,7 @@ export async function enrichirLots() {
 
     // Ventes de la marque, tous canaux, sur les 45 derniers jours.
     const clients = espace === "maya"
-      ? ["Boutique Les Senteurs", "Inès B.", "Concept store Lumière", "Julien R.", "Parfumerie du Vieux-Lyon", "Claire D.", "Hôtel Le Royal"]
+      ? ["Boutique Les Senteurs", "Inès B.", "Concept store Lumière", "Julien R.", "Parfumerie du Marais", "Claire D.", "Hôtel Le Royal"]
       : ["Marché de Noël Bellecour", "Léa F.", "Épicerie fine Tabac & Co", "Nicolas P.", "Salon Maison & Objet", "Sophie M."];
     for (let i = 0; i < (espace === "maya" ? 26 : 30); i++) {
       const dispo = await prisma.format.findMany({ where: { activiteId: espace, etat: "ACTIF", quantite: { gte: 3 } }, select: { id: true } });

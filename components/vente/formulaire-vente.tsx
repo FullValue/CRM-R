@@ -36,6 +36,10 @@ const CLE_DEPART = "crm_dernier_depart";
 function lireDernierDepart() {
   try { return localStorage.getItem(CLE_DEPART) ?? ""; } catch { return ""; }
 }
+const CLE_ZONE = "crm_derniere_zone";
+function lireDerniereZone() {
+  try { return localStorage.getItem(CLE_ZONE) ?? ""; } catch { return ""; }
+}
 const sansAbonnement = () => () => {};
 
 type Ligne = { cle: string; type: TypeVente; referenceId: string; formatId: string; quantite: string; prix: string; testeurId: string; ml: string };
@@ -73,10 +77,13 @@ export function FormulaireVente({
   const [clientId, setClientId] = useState<string | null>(null);
   const [commentaire, setCommentaire] = useState("");
   const [dateVente, setDateVente] = useState(aujourdhui);
-  // Un seul secteur (Île-de-France) : il est choisi d'office.
-  const zoneUnique = donnees.zones.length === 1 ? donnees.zones[0].id : "";
-  const [zoneId, setZoneId] = useState<string>(zoneUnique);
-  const [provenance, setProvenance] = useState<Provenance>(zoneUnique ? "SAISIE" : "NON_RENSEIGNEE");
+  // Zone proposée d'office : la seule zone, sinon la dernière utilisée sur l'appareil.
+  const derniereZone = useSyncExternalStore(sansAbonnement, lireDerniereZone, () => "");
+  const zoneDefaut = donnees.zones.length === 1 ? donnees.zones[0].id : donnees.zones.some((z) => z.id === derniereZone) ? derniereZone : "";
+  const [zoneSaisie, setZoneId] = useState<string | null>(null);
+  const zoneId = zoneSaisie ?? zoneDefaut;
+  const [provenanceSaisie, setProvenance] = useState<Provenance | null>(null);
+  const provenance: Provenance = provenanceSaisie ?? (zoneDefaut ? "SAISIE" : "NON_RENSEIGNEE");
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [geoEtat, setGeoEtat] = useState<"inactif" | "recherche" | "refus" | "indisponible" | "imprecise" | "ok">("inactif");
   const [reglee, setReglee] = useState(true);
@@ -244,7 +251,10 @@ export function FormulaireVente({
         const r = await declarerVente(payload);
         setIncertain(false);
         if (r.ok && r.donnees) {
-          try { if (lieuDepart.trim()) localStorage.setItem(CLE_DEPART, lieuDepart.trim()); } catch {}
+          try {
+            if (lieuDepart.trim()) localStorage.setItem(CLE_DEPART, lieuDepart.trim());
+            if (zoneId) localStorage.setItem(CLE_ZONE, zoneId);
+          } catch {}
           setSucces(r.donnees);
         } else if (!r.ok) {
           setErreurs(r.champs ?? {});

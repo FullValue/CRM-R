@@ -18,6 +18,7 @@ import { synchroniserCatalogueMaya } from "./catalogue-maya";
 import { convertirCatalogueAmari } from "./catalogue-amari";
 import { creerComptesEquipe } from "./comptes-equipe";
 import { poserCoutsMayaRdm } from "./couts-maya-rdm";
+import { passerEnIdfOise } from "./zones-idf-oise";
 import { fusionnerByron, importerCommandePm, rattacherByron } from "./commande-pm";
 
 const REPERE = "demo.prod";
@@ -54,6 +55,8 @@ principal()
   .then(() => creerComptesEquipe())
   // Coûts de production réels de Maison Maya (RDM Fragrances) : posés une fois.
   .then(() => poserCoutsMayaRdm())
+  // Zone de chalandise Île-de-France et Oise : ventes de démonstration déplacées une fois.
+  .then(() => passerEnIdfOise())
   .catch((e) => {
     console.error(e);
     process.exit(1);

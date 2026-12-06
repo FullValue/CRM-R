@@ -25,20 +25,20 @@ function choix<T>(t: readonly T[]): T {
   return t[Math.floor(alea() * t.length)];
 }
 
-const DEPARTS = ["Dépôt Lyon 7e", "Marché de la Croix-Rousse", "Camion · Place Bellecour", "Marché Saint-Antoine", "Dépôt Lyon 7e"] as const;
+const DEPARTS = ["Dépôt Saint-Denis", "Marché d'Aligre", "Camion · Place de la République", "Marché de Beauvais", "Dépôt Saint-Denis"] as const;
 const ADRESSES = [
-  "12 rue de la République, Lyon 2e",
-  "48 cours Vitton, Lyon 6e",
-  "5 place Sathonay, Lyon 1er",
-  "103 avenue Félix Faure, Lyon 3e",
-  "27 rue Paul Bert, Lyon 3e",
-  "9 avenue Henri Barbusse, Villeurbanne",
-  "61 grande rue de la Croix-Rousse, Lyon 4e",
-  "14 rue Victor Hugo, Oullins",
-  "2 place Jules Ferry, Lyon 6e",
-  "33 rue Marietton, Lyon 9e",
-  "18 avenue de Saxe, Lyon 6e",
-  "7 rue des Charmettes, Villeurbanne",
+  "12 rue de Rivoli, Paris 4e",
+  "48 avenue Victor Hugo, Paris 16e",
+  "5 rue des Abbesses, Paris 18e",
+  "103 avenue de Saint-Ouen, Paris 17e",
+  "27 rue de Paris, Montreuil",
+  "9 rue Carnot, Beauvais",
+  "61 rue Solférino, Compiègne",
+  "14 rue de la République, Creil",
+  "2 avenue Charles de Gaulle, Neuilly-sur-Seine",
+  "33 rue Jean Jaurès, Saint-Denis",
+  "18 rue Gambetta, Senlis",
+  "7 rue de la Gare, Chantilly",
 ] as const;
 const CLIENTS = [
   "Inès Benali", "Thomas Roux", "Chloé Garnier", "Yanis Haddad", "Léa Fontaine", "Hugo Mercier",
@@ -138,7 +138,7 @@ export async function enrichirDemo() {
           lignes: alea() < 0.35 ? [{ formatId: f1.id, quantite: 1, prixUnitaireCents: null }, { formatId: f2.id, quantite: 1, prixUnitaireCents: null }] : [{ formatId: f1.id, quantite: alea() < 0.7 ? 1 : 2, prixUnitaireCents: null }],
           regleeLe: livree && etat === "PREFERENCE" ? null : auj,
           moyenPaiement: choix(MOYENS),
-          lieuDepart: livree ? "Dépôt Lyon 7e" : choix(DEPARTS),
+          lieuDepart: livree ? "Dépôt Saint-Denis" : choix(DEPARTS),
           lieuArrivee: livree ? ADRESSES[i % ADRESSES.length] : zone.libelle,
           livraison: livree ? { etat, date: ajouterJours(auj, dans), creneau, ville: zone.ville } : null,
         },
