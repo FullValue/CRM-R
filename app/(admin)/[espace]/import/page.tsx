@@ -3,13 +3,14 @@ import type { Metadata } from "next";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { horodatage } from "@/lib/dates";
+import { ESPACES, estMarqueMaison } from "@/lib/domaine";
 import { EntetePage, Section } from "@/components/entete-page";
 import { AssistantImport } from "@/components/maya/import";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 
-export const metadata: Metadata = { title: "Reprise Maison Maya" };
+export const metadata: Metadata = { title: "Reprise et import" };
 
 /** Inventaire de l'existant Maya OS (MAY-01) — base de la décision D01. */
 const INVENTAIRE = [
@@ -23,20 +24,22 @@ const INVENTAIRE = [
   { ecran: "Réglages Shopify (webhook commandes)", etat: "Remplacé", note: "Liaisons Shopify centralisées, par boutique." },
 ];
 
-export default async function ImportMaya({ params }: { params: Promise<{ espace: string }> }) {
+/** Reprise du catalogue d'une marque maison : même assistant pour Maison Maya et Amari. */
+export default async function Import({ params }: { params: Promise<{ espace: string }> }) {
   const { espace } = await params;
-  if (espace !== "maya") notFound();
+  if (!estMarqueMaison(espace)) notFound();
   await exigerEspaceAdmin(espace);
-  const lots = await prisma.importLot.findMany({ where: { activiteId: "maya" }, orderBy: { createdAt: "desc" }, take: 20 });
+  const nom = ESPACES[espace].nom;
+  const lots = await prisma.importLot.findMany({ where: { activiteId: espace }, orderBy: { createdAt: "desc" }, take: 20 });
   return (
     <div className="space-y-8">
       <EntetePage
-        titre="Reprise et import · Maison Maya"
-        description="Migration contrôlée depuis une sauvegarde ou un export : mapping des références et formats, isolement des doublons et lignes non rapprochées, import d'essai, puis application. Les données importées restent rattachées à Maison Maya."
+        titre={`Reprise et import · ${nom}`}
+        description={`Migration contrôlée depuis une sauvegarde ou un export : mapping des références et formats, isolement des doublons et lignes non rapprochées, import d'essai, puis application. Les données importées restent rattachées à ${nom}.`}
       />
-      <AssistantImport />
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Card>
+      <AssistantImport espace={espace} />
+      <div className={espace === "maya" ? "grid gap-6 xl:grid-cols-2" : undefined}>
+        {espace === "maya" && <Card>
           <CardHeader>
             <CardTitle>Inventaire de l&apos;existant Maya OS</CardTitle>
             <CardDescription>Fonctions identifiées dans l&apos;outil actuel et leur sort dans le CRM (référence de recette, D01).</CardDescription>
@@ -58,7 +61,7 @@ export default async function ImportMaya({ params }: { params: Promise<{ espace:
               </TableBody>
             </Table>
           </CardContent>
-        </Card>
+        </Card>}
         <Section titre="Historique des imports">
           <Card className="p-0 overflow-hidden">
             <Table>

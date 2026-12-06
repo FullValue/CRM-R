@@ -67,7 +67,7 @@ export default async function Finances({ params, searchParams }: { params: Promi
     <div className="space-y-8">
       <EntetePage
         titre="Tableau de bord Amari"
-        description="Ventes, amortissements et dépenses de la marque. La période s’applique à la date de rattachement. Les coûts fixes paramétrés sont des modèles : ils ne s’ajoutent jamais aux totaux."
+        description="Ventes de la marque, investissements de la Parfumerie Mobile qu’elle amortit, et dépenses. La période s’applique à la date de rattachement. Les coûts fixes paramétrés sont des modèles : ils ne s’ajoutent jamais aux totaux."
         actions={<Button asChild><Link href={lien({})}>Voir les dépenses <ArrowUpRightIcon /></Link></Button>}
       />
       <BarreFiltres periode />
@@ -79,7 +79,7 @@ export default async function Finances({ params, searchParams }: { params: Promi
         <Indicateur titre="Non réparti" valeur={euros(nonReparti)} detail="Dépenses sans clé de répartition" />
       </div>
 
-      <WidgetAmortissements c={couverture} espace="amari" />
+      <WidgetAmortissements c={couverture} espace="amari" marque="Amari" />
 
       <div className="grid gap-4 min-[1180px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <Card>

@@ -525,7 +525,9 @@ model PartDepense {
 }
 
 // ---------------------------------------------------------------------------
-// Maison Maya : moteur de coût de revient repris de Maya OS
+// Marques maison (Maison Maya, Amari) : moteur de coût de revient repris de
+// Maya OS. Chaque marque a son propre registre (activiteId) ; les modèles
+// gardent leur nom d'origine.
 // ---------------------------------------------------------------------------
 
 // Prix du liquide (€ HT / litre, en chaîne décimale exacte) d'un parfum.
@@ -542,30 +544,37 @@ model PrixLiquide {
 // Composant de conditionnement par contenance (flacon + boîte, étiquette…).
 model ComposantMaya {
   id           String   @id @default(cuid())
+  activiteId   String   @default("maya")
   libelle      String
   contenanceMl Int
   coutUnitHT   String
   optionnel    Boolean  @default(false)
   dateEffet    DateTime
+
+  @@index([activiteId, contenanceMl])
 }
 
 // Façonnage (coût de série) par contenance.
 model FaconnageMaya {
   id            String   @id @default(cuid())
+  activiteId    String   @default("maya")
   contenanceMl  Int
   coutFixeSerie String
   coutVarUnitHT String
   qteLotRef     Int
   dateEffet     DateTime
+
+  @@index([activiteId, contenanceMl])
 }
 
 model ParametreMaya {
-  id        String   @id @default(cuid())
-  cle       String // "taux_perte"
-  valeur    String
-  dateEffet DateTime
+  id         String   @id @default(cuid())
+  activiteId String   @default("maya")
+  cle        String // "taux_perte"
+  valeur     String
+  dateEffet  DateTime
 
-  @@unique([cle, dateEffet])
+  @@unique([activiteId, cle, dateEffet])
 }
 
 // Import contrôlé (MAY-02)

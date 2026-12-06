@@ -5,6 +5,7 @@ import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { euros, pourcent } from "@/lib/argent";
 import { aujourdhui, dateCourte } from "@/lib/dates";
+import { ESPACES, estMarqueMaison } from "@/lib/domaine";
 import { valeurAuJour, valeurAuJourParGroupe } from "@/lib/calcul/valeurAuJour";
 import { coutsFormatsMaya, registreMaya } from "@/lib/requetes/maya";
 import { EntetePage, Section } from "@/components/entete-page";
@@ -18,16 +19,18 @@ export const metadata: Metadata = { title: "Coûts de revient" };
 
 const SEUIL = 0.35;
 
-export default async function CoutsMaya({ params }: { params: Promise<{ espace: string }> }) {
+/** Coûts de revient d'une marque maison : même écran pour Maison Maya et Amari. */
+export default async function CoutsRevient({ params }: { params: Promise<{ espace: string }> }) {
   const { espace } = await params;
-  if (espace !== "maya") notFound();
+  if (!estMarqueMaison(espace)) notFound();
   await exigerEspaceAdmin(espace);
+  const nom = ESPACES[espace].nom;
   const maintenant = new Date();
   const auj = aujourdhui();
   const [reg, lignes, parfums] = await Promise.all([
-    registreMaya(),
-    coutsFormatsMaya(null, maintenant),
-    prisma.reference.findMany({ where: { activiteId: "maya" }, include: { prixLiquides: { orderBy: { dateEffet: "desc" } } }, orderBy: { code: "asc" } }),
+    registreMaya(espace),
+    coutsFormatsMaya(espace, null, maintenant),
+    prisma.reference.findMany({ where: { activiteId: espace }, include: { prixLiquides: { orderBy: { dateEffet: "desc" } } }, orderBy: { code: "asc" } }),
   ]);
   const taux = valeurAuJour(reg.parametres.filter((p) => p.cle === "taux_perte"), maintenant);
   const contenances = [...new Set([...reg.composants.map((c) => c.contenanceMl), ...reg.faconnages.map((f) => f.contenanceMl)])].sort((a, b) => b - a);
@@ -42,8 +45,8 @@ export default async function CoutsMaya({ params }: { params: Promise<{ espace: 
   return (
     <div className="space-y-8">
       <EntetePage
-        titre="Coûts de revient · Maison Maya"
-        description="Moteur de calcul repris de Maya OS (valeurs du classeur, testées) : coût du liquide avec taux de perte, conditionnement par contenance, façonnage amorti sur le lot. Toute valeur est historisée par date d'effet ; aucun arrondi intermédiaire."
+        titre={`Coûts de revient · ${nom}`}
+        description={`${espace === "maya" ? "Moteur de calcul repris de Maya OS (valeurs du classeur, testées)" : "Même moteur de calcul que Maison Maya, avec les valeurs propres à Amari"} : coût du liquide avec taux de perte, conditionnement par contenance, façonnage amorti sur le lot. Toute valeur est historisée par date d'effet ; aucun arrondi intermédiaire.`}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Indicateur titre="Taux de perte appliqué" valeur={taux ? pourcent(Number(taux.valeur)) : null} detail={taux ? `Depuis le ${de(taux.dateEffet)}` : undefined} />
@@ -70,6 +73,11 @@ export default async function CoutsMaya({ params }: { params: Promise<{ espace: 
               </TableRow>
             </TableHeader>
             <TableBody>
+              {lignes.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-muted-foreground">Aucun format au catalogue {nom} pour le moment.</TableCell>
+                </TableRow>
+              )}
               {lignes.map((l) => (
                 <TableRow key={l.formatId}>
                   <TableCell>
@@ -97,7 +105,7 @@ export default async function CoutsMaya({ params }: { params: Promise<{ espace: 
             <CardTitle>Prix du liquide</CardTitle>
             <CardDescription>€ HT par litre, valeur applicable aujourd&apos;hui.</CardDescription>
             <CardAction>
-              <NouvelleValeur genre="prix_liquide" aujourdhui={auj} parfums={parfums.map((p) => ({ id: p.id, libelle: p.libelle }))} />
+              <NouvelleValeur espace={espace} genre="prix_liquide" aujourdhui={auj} parfums={parfums.map((p) => ({ id: p.id, libelle: p.libelle }))} />
             </CardAction>
           </CardHeader>
           <CardContent>
@@ -108,7 +116,7 @@ export default async function CoutsMaya({ params }: { params: Promise<{ espace: 
                   return (
                     <TableRow key={p.id}>
                       <TableCell>
-                        <Link className="hover:underline" href={`/maya/catalogue/${p.id}`}>
+                        <Link className="hover:underline" href={`/${espace}/catalogue/${p.id}`}>
                           {p.libelle}
                         </Link>
                       </TableCell>
@@ -126,12 +134,13 @@ export default async function CoutsMaya({ params }: { params: Promise<{ espace: 
             <CardTitle>Paramètres, composants et façonnage</CardTitle>
             <CardDescription>Valeurs applicables aujourd&apos;hui par contenance.</CardDescription>
             <CardAction className="flex flex-wrap gap-2">
-              <NouvelleValeur genre="taux_perte" aujourdhui={auj} />
-              <NouvelleValeur genre="composant" aujourdhui={auj} />
-              <NouvelleValeur genre="faconnage" aujourdhui={auj} />
+              <NouvelleValeur espace={espace} genre="taux_perte" aujourdhui={auj} />
+              <NouvelleValeur espace={espace} genre="composant" aujourdhui={auj} />
+              <NouvelleValeur espace={espace} genre="faconnage" aujourdhui={auj} />
             </CardAction>
           </CardHeader>
           <CardContent className="space-y-4">
+            {contenances.length === 0 && <p className="text-sm text-muted-foreground">Aucune valeur enregistrée : ajoutez le taux de perte, les composants et le façonnage de {nom}.</p>}
             {contenances.map((ml) => {
               const comps = valeurAuJourParGroupe(reg.composants.filter((c) => c.contenanceMl === ml), maintenant, (c) => c.libelle);
               const fac = valeurAuJour(reg.faconnages.filter((f) => f.contenanceMl === ml), maintenant);

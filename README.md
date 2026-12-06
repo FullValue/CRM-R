@@ -59,7 +59,7 @@ npm run lint && npm run typecheck
 | ACC-01/02 comptes, espaces, droits, révocation | `lib/auth/*`, layouts `app/(admin)/[espace]`, `/admin/utilisateurs` |
 | STK-01..03 références, formats, mouvements, intégrité | `/[espace]/catalogue`, `/[espace]/stock`, `lib/services/stock.ts` |
 | MAY-01/02 inventaire et migration contrôlée | `/maya/import`, `lib/import.ts` |
-| Coûts de revient Maya (moteur Maya OS) | `/maya/couts`, `lib/calcul/coutMaya.ts` |
+| Coûts de revient Maya et Amari (moteur Maya OS) | `/maya/couts`, `/amari/couts`, `lib/calcul/coutMaya.ts` |
 | AMA-01..04 dépenses, coûts fixes, parts, vue financière | `/amari/*`, `lib/services/depenses.ts`, `lib/calcul/repartition.ts` |
 | PM-01..04 catalogue, ventes, corrections, journal | `/pm/ventes`, `lib/services/ventes.ts` |
 | FIN-01..03 prix de touche, marge, couverture, fonds de roulement | `/pm/rentabilite`, `/pm/tresorerie`, `lib/calcul/vente.ts`, `lib/calcul/tresorerie.ts` |
@@ -73,7 +73,7 @@ npm run lint && npm run typecheck
 ## Lots, testeurs, amortissements et chiffre d'affaires
 
 - **Lots (FIFO)** : `/[espace]/lots`. La Parfumerie Mobile enregistre des
-  commandes de produits finis (prix d'achat unitaire) ; Maison Maya et Atelier
+  commandes de produits finis (prix d'achat unitaire) ; Maison Maya et
   Amari des séries de production (jus, flaconnage, autres par unité). Les frais
   communs du lot sont répartis au prorata de la valeur des lignes. Chaque sortie
   (vente, testeur, transfert) puise dans le lot le plus ancien et est tracée
@@ -82,10 +82,16 @@ npm run lint && npm run typecheck
   Mobile au coût de revient de sa série (`lib/services/lots.ts`).
 - **Testeurs** : `/[espace]/testeurs`. Une unité sort du stock à son coût de lot ;
   elle est amortie par la marge des ventes de la même référence.
+- **Marques maison** : Maison Maya et Amari sont deux marques de parfum avec
+  les mêmes écrans (ventes, clients, catalogue, stock, séries, testeurs, coûts
+  de revient, reprise et import). Chacune a son registre de coûts
+  (`lib/requetes/maya.ts`, `/[marque]/couts`).
 - **Amortissements** : `/amari/amortissements` et widget du tableau de bord
-  Amari. La marge des ventes rembourse d'abord les testeurs de la référence
-  vendue, puis les amortissements par date de début (`lib/calcul/amortissements.ts`).
-  Un amortissement couvert passe dans « Amortis ».
+  Amari. Ce sont les investissements de la Parfumerie Mobile (achat et
+  aménagement du camion, création du CRM…), remboursés par la marge des ventes
+  Amari : d'abord les testeurs de la référence vendue, puis les investissements
+  par date de début (`lib/calcul/amortissements.ts`). La Parfumerie Mobile les
+  consulte dans `/pm/amortissements` et sur son tableau de bord.
 - **Ventes des marques maison** : `/maya/ventes`, `/amari/ventes` (boutique,
   salons, revendeurs) et import automatique des commandes Shopify payées
   (`orders/paid`, `orders/cancelled` à abonner dans l'admin Shopify vers

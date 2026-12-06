@@ -39,9 +39,9 @@ const RACCOURCIS: Record<EspaceId, { titre: string; href: string }[]> = {
   ],
   amari: [
     { titre: "Ventes", href: "/amari/ventes" },
-    { titre: "Amortissements", href: "/amari/amortissements" },
     { titre: "Séries de production", href: "/amari/lots" },
-    { titre: "Dépenses", href: "/amari/depenses" },
+    { titre: "Coûts de revient", href: "/amari/couts" },
+    { titre: "Amortissements", href: "/amari/amortissements" },
   ],
   pm: [
     { titre: "Nouvelle vente", href: "/pm/ventes/nouvelle" },

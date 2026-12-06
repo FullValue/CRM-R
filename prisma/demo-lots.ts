@@ -7,7 +7,7 @@
  *    flaconnage, autres), puis des ventes tous canaux (Shopify, boutique,
  *    salons, revendeurs) et deux transferts vers la Parfumerie Mobile ;
  *  - testeurs sur les références les plus vendues ;
- *  - amortissements Amari (rénovation du camion…).
+ *  - investissements de la Parfumerie Mobile amortis par Amari (camion, CRM…).
  *
  * Additif et idempotent : repère « demo.lots » dans les réglages.
  * Usage : npx tsx prisma/demo-lots.ts   (appelé par le seed et en production)
@@ -138,9 +138,10 @@ export async function enrichirLots() {
       .map((f) => {
         const q = f.quantite + vendus.filter((l) => l.formatId === f.id).reduce((a, l) => a + l.quantite, 0);
         const ml = f.contenanceMl ?? 50;
-        const jus = espace === "maya" ? Math.round(ml * 11) : Math.round(f.prixVenteCents * 0.14);
-        const flacon = espace === "maya" ? (ml >= 50 ? 106 : 87) : Math.round(f.prixVenteCents * 0.06);
-        const autres = espace === "maya" ? (ml >= 50 ? 250 : 120) : Math.round(f.prixVenteCents * 0.05);
+        // Deux marques de parfum : mêmes postes de coût, tarifs propres.
+        const jus = Math.round(ml * (espace === "maya" ? 11 : 10));
+        const flacon = espace === "maya" ? (ml >= 50 ? 106 : 87) : (ml >= 50 ? 135 : 90);
+        const autres = espace === "maya" ? (ml >= 50 ? 250 : 120) : (ml >= 50 ? 210 : 110);
         return { formatId: f.id, quantite: q, jus, flacon, autres };
       })
       .filter((l) => l.quantite > 0);
@@ -154,7 +155,7 @@ export async function enrichirLots() {
         numero: await numeroLot(espace, date),
         type: "PRODUCTION",
         dateLot: date,
-        fournisseur: espace === "maya" ? "Atelier de Grasse" : "Amari (fabrication maison)",
+        fournisseur: espace === "maya" ? "Atelier de Grasse" : "Atelier de Grasse (série Amari)",
         fraisCents: frais,
         note: "Série de démonstration (stock existant rattaché)",
         auteurNom: "Démo",
@@ -213,7 +214,7 @@ export async function enrichirLots() {
     for (let k = 0; k < 2; k++) {
       const date = ajouterJours(auj, -Math.floor(alea() * 10));
       await enregistrerVente(
-        { cleIdempotence: `demo-transfert-${code}-${k}`, client: choix(["Client de passage", "Mme Roux", "M. Haddad"]), dateVente: date, canal: "TERRAIN", zoneId: null, zoneProvenance: "NON_RENSEIGNEE", lignes: [{ formatId: cible.id, quantite: 1, prixUnitaireCents: null }], regleeLe: date, moyenPaiement: "CARTE" },
+        { cleIdempotence: `demo-transfert-${code}-${k}`, sourceStock: "DEPOT", client: choix(["Client de passage", "Mme Roux", "M. Haddad"]), dateVente: date, canal: "TERRAIN", zoneId: null, zoneProvenance: "NON_RENSEIGNEE", lignes: [{ formatId: cible.id, quantite: 1, prixUnitaireCents: null }], regleeLe: date, moyenPaiement: "CARTE" },
         vendeur ? { id: vendeur.id, nom: vendeur.nom, email: vendeur.email, role: "VENDEUR", gestionnaire: false, prixModifiable: false, espaces: ["pm"] } : admin,
       );
     }
@@ -232,11 +233,11 @@ export async function enrichirLots() {
     }
   }
 
-  // 5. Amortissements Amari.
+  // 5. Investissements de la Parfumerie Mobile, amortis par la marge d'Amari.
   for (const a of [
-    { libelle: "Machine à couler la cire", montantCents: 30000, dateDebut: ajouterJours(auj, -90), note: "Achat d'occasion" },
-    { libelle: "Rénovation du camion", montantCents: 480000, dateDebut: ajouterJours(auj, -60), note: "Carrosserie, aménagement intérieur et éclairage du stand" },
-    { libelle: "Présentoir de salon", montantCents: 65000, dateDebut: ajouterJours(auj, -40), note: null },
+    { libelle: "Création du CRM", montantCents: 30000, dateDebut: ajouterJours(auj, -90), note: "Outil de gestion des trois activités" },
+    { libelle: "Achat du camion", montantCents: 480000, dateDebut: ajouterJours(auj, -60), note: "Camion de la Parfumerie Mobile, acheté d'occasion" },
+    { libelle: "Aménagement du camion", montantCents: 65000, dateDebut: ajouterJours(auj, -40), note: "Étagères, éclairage et présentoirs" },
   ]) {
     await creerAmortissement("amari", { ...a, posteId: null }, admin);
   }

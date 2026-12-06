@@ -27,12 +27,12 @@ const AMARI = "Amari";
 const MAISON: Record<string, Fiche> = {
   ...Object.fromEntries(PARFUMS_MAYA.map((m) => [m.code, { marque: MAYA, tete: m.tete, coeur: m.coeur, fond: m.fond, accords: m.accords, famille: m.famille, description: m.description }])),
   "MM-JAS": { marque: MAYA, tete: "Mandarine, Poivre noir", coeur: "Jasmin sambac, Tubéreuse", fond: "Vanille, Benjoin", description: "Le jasmin à la nuit tombée : solaire, capiteux, enveloppé de vanille." },
-  "AA-BOU": { marque: AMARI, famille: "Bougie", tete: "Bergamote", coeur: "Thé noir, Cuir", fond: "Bois de cèdre, Fumée", description: "La bougie Amari : cire de soja, mèche coton, notes de thé fumé et de cèdre." },
-  "AA-DIF": { marque: AMARI, famille: "Diffuseur", tete: "Pin, Eucalyptus", coeur: "Cyprès", fond: "Cèdre de l'Atlas, Vétiver", description: "Diffuseur à bâtonnets : une forêt de cèdre pour la pièce à vivre." },
-  "AA-SAV": { marque: AMARI, famille: "Soin", tete: "Petitgrain", coeur: "Fleur d'oranger, Néroli", fond: "Musc blanc", description: "Savon saponifié à froid, huile d'olive et beurre de karité, parfumé à la fleur d'oranger." },
-  "AA-FIG": { marque: AMARI, famille: "Bougie", tete: "Feuille de figuier, Bergamote", coeur: "Figue, Lait de coco", fond: "Bois de santal, Cèdre", description: "La figue verte et son lait, sur un fond boisé crémeux." },
-  "AA-BRU": { marque: AMARI, famille: "Brume", tete: "Lavande, Bergamote", coeur: "Camomille", fond: "Musc, Fève tonka", description: "Brume d'oreiller apaisante à vaporiser avant le coucher." },
-  "AA-POT": { marque: AMARI, famille: "Maison", tete: "Orange douce, Pamplemousse", coeur: "Cannelle, Clou de girofle", fond: "Bois de santal", description: "Écorces d'agrumes séchées et épices douces, à raviver de quelques gouttes d'huile." },
+  "AA-AMB": { marque: AMARI, famille: "Eau de parfum", tete: "Bergamote, Cardamome", coeur: "Ambre, Ciste", fond: "Vanille, Benjoin, Musc", description: "Un ambre chaud et résineux, pour la tombée du jour." },
+  "AA-OUD": { marque: AMARI, famille: "Eau de parfum", tete: "Safran, Poivre rose", coeur: "Oud, Rose de Damas", fond: "Cuir, Bois de santal", description: "L'oud en majesté, adouci de rose et de santal." },
+  "AA-FLE": { marque: AMARI, famille: "Eau de parfum", tete: "Petitgrain, Néroli", coeur: "Fleur d'oranger, Jasmin", fond: "Musc blanc, Cèdre de l'Atlas", description: "La fleur d'oranger des jardins de l'Atlas, lumineuse et propre." },
+  "AA-FIG": { marque: AMARI, famille: "Eau de parfum", tete: "Feuille de figuier, Bergamote", coeur: "Figue, Lait de coco", fond: "Bois de santal, Cèdre", description: "La figue verte et son lait, sur un fond boisé crémeux." },
+  "AA-LAV": { marque: AMARI, famille: "Eau de parfum", tete: "Lavande, Bergamote", coeur: "Sauge, Géranium", fond: "Fève tonka, Musc", description: "Une lavande aromatique, nette, arrondie de fève tonka." },
+  "AA-AGR": { marque: AMARI, famille: "Eau de parfum", tete: "Orange douce, Pamplemousse", coeur: "Fleur de citronnier", fond: "Vétiver, Musc", description: "Un éclat d'agrumes pour l'été, tenu par le vétiver." },
 };
 
 function cle(s: string) {

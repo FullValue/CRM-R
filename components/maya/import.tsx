@@ -15,10 +15,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { appliquerImport, essaiImport, type ResultatEssai } from "@/app/actions/maya";
 import { euros } from "@/lib/argent";
-import { MODELE_CSV } from "@/lib/import";
+import { modeleCsv } from "@/lib/import";
+import type { MarqueId } from "@/lib/domaine";
 
 /** Migration contrôlée (MAY-02) : essai sans écriture, relevé des écarts, puis application. */
-export function AssistantImport() {
+export function AssistantImport({ espace }: { espace: MarqueId }) {
   const router = useRouter();
   const ref = useRef<HTMLFormElement>(null);
   const [essai, setEssai] = useState<ResultatEssai | null>(null);
@@ -27,6 +28,7 @@ export function AssistantImport() {
   const lancer = (mode: "essai" | "appliquer") => {
     if (!ref.current) return;
     const fd = new FormData(ref.current);
+    fd.set("espace", espace);
     demarrer(async () => {
       if (mode === "essai") {
         const r = await essaiImport(fd);
@@ -46,7 +48,7 @@ export function AssistantImport() {
     });
   };
 
-  const modele = `data:text/csv;charset=utf-8,${encodeURIComponent(MODELE_CSV)}`;
+  const modele = `data:text/csv;charset=utf-8,${encodeURIComponent(modeleCsv(espace))}`;
 
   return (
     <div className="space-y-6">
@@ -63,7 +65,7 @@ export function AssistantImport() {
             </Field>
             <Field>
               <FieldLabel htmlFor="contenu">Ou contenu collé</FieldLabel>
-              <Textarea id="contenu" name="contenu" rows={5} className="font-mono text-xs" placeholder={MODELE_CSV} />
+              <Textarea id="contenu" name="contenu" rows={5} className="font-mono text-xs" placeholder={modeleCsv(espace)} />
               <FieldDescription>Rien n&apos;est écrit pendant l&apos;essai. Les doublons et lignes invalides sont isolés avec leur motif.</FieldDescription>
             </Field>
           </form>
@@ -73,7 +75,7 @@ export function AssistantImport() {
             {enCours ? <Spinner /> : <FlaskConicalIcon />} Lancer l&apos;import d&apos;essai
           </Button>
           <Button variant="outline" asChild>
-            <a href={modele} download="modele-reprise-maya.csv">
+            <a href={modele} download={`modele-reprise-${espace}.csv`}>
               <DownloadIcon /> Modèle CSV
             </a>
           </Button>

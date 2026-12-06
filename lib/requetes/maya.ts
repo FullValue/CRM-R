@@ -1,16 +1,21 @@
+import { cache } from "react";
 import { prisma } from "@/lib/db";
+import type { MarqueId } from "@/lib/domaine";
 import { decompositionMaya, margeMaya, versCents, type ContexteMaya } from "@/lib/calcul/coutMaya";
 import { d } from "@/lib/calcul/decimal";
 
-/** Charge le registre des coûts Maya une seule fois. */
-export async function registreMaya() {
+/**
+ * Registre des coûts d'une marque maison (taux de perte, composants,
+ * façonnage), lu une seule fois par rendu.
+ */
+export const registreMaya = cache(async (marque: MarqueId) => {
   const [parametres, composants, faconnages] = await Promise.all([
-    prisma.parametreMaya.findMany({ orderBy: { dateEffet: "desc" } }),
-    prisma.composantMaya.findMany({ orderBy: [{ contenanceMl: "desc" }, { libelle: "asc" }, { dateEffet: "desc" }] }),
-    prisma.faconnageMaya.findMany({ orderBy: [{ contenanceMl: "desc" }, { dateEffet: "desc" }] }),
+    prisma.parametreMaya.findMany({ where: { activiteId: marque }, orderBy: { dateEffet: "desc" } }),
+    prisma.composantMaya.findMany({ where: { activiteId: marque }, orderBy: [{ contenanceMl: "desc" }, { libelle: "asc" }, { dateEffet: "desc" }] }),
+    prisma.faconnageMaya.findMany({ where: { activiteId: marque }, orderBy: [{ contenanceMl: "desc" }, { dateEffet: "desc" }] }),
   ]);
   return { parametres, composants, faconnages };
-}
+});
 
 export type LigneCoutMaya = {
   formatId: string;
@@ -22,7 +27,7 @@ export type LigneCoutMaya = {
   conditionnementCents: number;
   faconnageCents: number;
   completCents: number;
-  /** Les prix publics Maya sont TTC : la marge se calcule sur le prix HT (TVA 20 %). */
+  /** Les prix publics des marques sont TTC : la marge se calcule sur le prix HT (TVA 20 %). */
   prixHTCents: number;
   margeCents: number;
   tauxMarque: number | null;
@@ -30,14 +35,13 @@ export type LigneCoutMaya = {
   manquants: string[];
 };
 
-/** Coûts de revient de formats Maya à une date, avec marge sur prix de vente HT. */
-export async function coutsFormatsMaya(referenceIds: string[] | null, date = new Date()): Promise<LigneCoutMaya[]> {
-  const reg = await registreMaya();
-  const refs = await prisma.reference.findMany({
-    where: { activiteId: "maya", ...(referenceIds ? { id: { in: referenceIds } } : {}) },
+/** Coûts de revient des formats d'une marque maison à une date, avec marge sur prix de vente HT. */
+export async function coutsFormatsMaya(marque: MarqueId, referenceIds: string[] | null, date = new Date()): Promise<LigneCoutMaya[]> {
+  const [reg, refs] = await Promise.all([registreMaya(marque), prisma.reference.findMany({
+    where: { activiteId: marque, ...(referenceIds ? { id: { in: referenceIds } } : {}) },
     include: { formats: { orderBy: { contenanceMl: "desc" } }, prixLiquides: true },
     orderBy: { code: "asc" },
-  });
+  })]);
   const res: LigneCoutMaya[] = [];
   for (const r of refs) {
     for (const f of r.formats) {

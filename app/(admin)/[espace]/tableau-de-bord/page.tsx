@@ -10,6 +10,9 @@ import { agregerVentes, unitesFlacons } from "@/lib/calcul/vente";
 import { meilleuresJournees, meilleuresVentes } from "@/lib/calcul/classement";
 import { filtreVentes, ventesDetaillees } from "@/lib/requetes/pm";
 import { etatCamion } from "@/lib/requetes/camion";
+import { couvertureEspace } from "@/lib/requetes/couverture";
+import { WidgetAmortissements } from "@/components/amortissements";
+import { ESPACE_AMORTISSEMENTS, ESPACES } from "@/lib/domaine";
 import { AlerteCamion } from "@/components/camion/alerte-camion";
 import { serieChiffreAffaires } from "@/lib/calcul/serie-ventes";
 import { lireReglages } from "@/lib/reglages";
@@ -35,14 +38,18 @@ export default async function TableauPM({
 }) {
   const { espace } = await params;
   if (espace !== "pm") notFound();
-  await exigerEspaceAdmin(espace);
+  const u = await exigerEspaceAdmin(espace);
   const sp = await searchParams;
   const periode = resoudrePeriode(sp);
-  const [ventes, reglages, nbRefsActives, camion] = await Promise.all([
+  // Investissements de la Parfumerie Mobile amortis par Amari : visibles ici
+  // pour les comptes qui ont aussi accès à Amari (ACC-01).
+  const voitInvestissements = u.espaces.includes(ESPACE_AMORTISSEMENTS);
+  const [ventes, reglages, nbRefsActives, camion, investissements] = await Promise.all([
     ventesDetaillees(filtreVentes(periode)),
     lireReglages(),
     prisma.reference.count({ where: { activiteId: "pm", etat: "ACTIF" } }),
     etatCamion("pm"),
+    voitInvestissements ? couvertureEspace(ESPACE_AMORTISSEMENTS) : null,
   ]);
   const ag = agregerVentes(ventes);
   const eligibles = ventes.filter((v) => v.statut !== "ANNULEE");
@@ -229,6 +236,10 @@ export default async function TableauPM({
           </Card>
         </Section>
       </div>
+
+      {investissements && investissements.amortissements.length > 0 && (
+        <WidgetAmortissements c={investissements} espace={ESPACE_AMORTISSEMENTS} lien="/pm/amortissements" marque={ESPACES[ESPACE_AMORTISSEMENTS].nom} />
+      )}
 
       <Section titre="Extrait du journal" actions={<Button variant="outline" size="sm" asChild><Link href={journal()}>Tout le journal</Link></Button>}>
         <Card className="p-0 overflow-hidden">

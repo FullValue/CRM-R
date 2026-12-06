@@ -136,6 +136,12 @@ export function analyserImport(texte: string, skusExistants: ReadonlySet<string>
   };
 }
 
-export const MODELE_CSV = `code_reference;libelle;format;sku;prix;quantite;contenance_ml
-MM-REV;Réveil en Lusitanie;50 ml;MM-REV-50;119,00;24;50
-MM-REV;Réveil en Lusitanie;10 ml;MM-REV-10;24,90;40;10`;
+/** Fichier modèle, avec le préfixe de codes de la marque (MM pour Maison Maya, AM pour Amari). */
+export function modeleCsv(marque: "maya" | "amari"): string {
+  const p = marque === "maya" ? "MM" : "AA";
+  const nom = marque === "maya" ? "Réveil en Lusitanie" : "Ambre du Soir";
+  const code = marque === "maya" ? "REV" : "AMB";
+  return `code_reference;libelle;format;sku;prix;quantite;contenance_ml
+${p}-${code};${nom};50 ml;${p}-${code}-50;119,00;24;50
+${p}-${code};${nom};10 ml;${p}-${code}-10;24,90;40;10`;
+}

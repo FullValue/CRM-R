@@ -29,22 +29,22 @@ export function CarteAmortissement({ a, espace, gestion }: { a: Amort; espace: s
 }
 
 /** Widget du tableau de bord : jauge globale et amortissements en cours / amortis. */
-export function WidgetAmortissements({ c, espace }: { c: CouvertureEspace; espace: string }) {
+export function WidgetAmortissements({ c, espace, lien = `/${espace}/amortissements`, marque }: { c: CouvertureEspace; espace: string; lien?: string; marque?: string }) {
   return (
     <section className="crm-widget space-y-4" aria-labelledby="titre-amortissements">
       <header className="crm-widget-tete">
         <span className="crm-widget-icone"><WrenchIcon aria-hidden="true" /></span>
         <div>
-          <h2 id="titre-amortissements">Amortissements</h2>
-          <p>{c.amortissements.length === 0 ? "Aucun investissement à amortir" : `${euros(c.couvertCents)} couverts sur ${euros(c.totalCents)} par la marge des ventes`}</p>
+          <h2 id="titre-amortissements">Investissements de la Parfumerie Mobile</h2>
+          <p>{c.amortissements.length === 0 ? "Aucun investissement à amortir (camion, aménagement, CRM…)" : `${euros(c.couvertCents)} amortis sur ${euros(c.totalCents)} par la marge des ventes${marque ? ` ${marque}` : ""}`}</p>
         </div>
-        <Link href={`/${espace}/amortissements`} className="crm-widget-lien" aria-label="Ouvrir les amortissements">
+        <Link href={lien} className="crm-widget-lien" aria-label="Ouvrir les amortissements">
           <ArrowUpRightIcon />
         </Link>
       </header>
       {c.amortissements.length > 0 && (
         <>
-          <Jauge couvertCents={c.couvertCents} totalCents={c.totalCents} libelle="Amortissements, tous confondus" />
+          <Jauge couvertCents={c.couvertCents} totalCents={c.totalCents} libelle="Investissements, tous confondus" />
           <div className="space-y-3">
             <h3 className="text-sm font-semibold">En cours · {c.enCours.length}</h3>
             {c.enCours.length === 0 ? <p className="text-sm text-muted-foreground">Tout est amorti.</p> : (
@@ -53,7 +53,7 @@ export function WidgetAmortissements({ c, espace }: { c: CouvertureEspace; espac
           </div>
           {c.amortis.length > 0 && (
             <div className="space-y-3">
-              <h3 className="text-sm font-semibold">Amortissements amortis · {c.amortis.length}</h3>
+              <h3 className="text-sm font-semibold">Amortis · {c.amortis.length}</h3>
               <div className="crm-amortissements">{c.amortis.map((a) => <CarteAmortissement key={a.id} a={a} espace={espace} />)}</div>
             </div>
           )}

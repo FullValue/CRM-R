@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { verifierEspaceAdmin } from "@/lib/auth/acces";
 import { saisieVersCents } from "@/lib/argent";
-import { typeLotParDefaut } from "@/lib/domaine";
+import { ESPACE_AMORTISSEMENTS, typeLotParDefaut } from "@/lib/domaine";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
 import {
   annulerAmortissement,
@@ -106,6 +106,7 @@ export async function retirerTesteurAction(espace: string, id: string, fd: FormD
 export async function amortissementAction(espace: string, fd: FormData): Promise<Resultat> {
   return executer(async () => {
     const u = await verifierEspaceAdmin(espace);
+    if (u.espace !== ESPACE_AMORTISSEMENTS) throw new ErreurMetier("Les investissements s'amortissent sur Amari : ouvrez-les depuis son espace.");
     const poste = champ(fd, "posteId");
     await creerAmortissement(
       u.espace,
@@ -113,7 +114,8 @@ export async function amortissementAction(espace: string, fd: FormData): Promise
       u,
     );
     rafraichir(u.espace);
-    return { ok: true, message: "Amortissement ouvert : la marge des ventes le remboursera." };
+    revalidatePath("/pm", "layout");
+    return { ok: true, message: "Amortissement ouvert : la marge des ventes Amari le remboursera." };
   });
 }
 
@@ -122,6 +124,7 @@ export async function annulerAmortissementAction(espace: string, id: string, fd:
     const u = await verifierEspaceAdmin(espace);
     await annulerAmortissement(u.espace, id, champ(fd, "motif"), u);
     rafraichir(u.espace);
+    revalidatePath("/pm", "layout");
     return { ok: true, message: "Amortissement annulé." };
   });
 }

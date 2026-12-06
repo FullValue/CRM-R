@@ -2,13 +2,22 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma, estDoublon } from "@/lib/db";
-import { verifierEspaceAdmin } from "@/lib/auth/acces";
+import { AccesRefuse, verifierEspaceAdmin } from "@/lib/auth/acces";
+import { estMarqueMaison } from "@/lib/domaine";
 import { journaliser } from "@/lib/audit";
 import { estDateIso } from "@/lib/dates";
 import { analyserImport, type AnalyseImport } from "@/lib/import";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
 
-const E = "maya";
+/**
+ * Marque maison concernée (champ caché « espace ») : Maison Maya et Amari ont
+ * chacune leur registre de coûts et leur reprise de catalogue.
+ */
+async function verifierMarque(fd: FormData) {
+  const espace = champ(fd, "espace");
+  if (!estMarqueMaison(espace)) throw new AccesRefuse();
+  return { u: await verifierEspaceAdmin(espace), E: espace };
+}
 
 /** Décimal exact saisi (« 1,06 », « 0.111 ») → chaîne normalisée, ou null. */
 function decimal(s: string, max = 4): string | null {
@@ -25,7 +34,7 @@ function dateEffet(fd: FormData): Date {
 /** Nouvelle valeur historisée : on n'écrase jamais, on insère avec une date d'effet. */
 export async function ajouterValeurMaya(fd: FormData): Promise<Resultat> {
   return executer(async () => {
-    const u = await verifierEspaceAdmin(E);
+    const { u, E } = await verifierMarque(fd);
     const genre = champ(fd, "genre");
     const de = dateEffet(fd);
     let resume = "";
@@ -33,7 +42,7 @@ export async function ajouterValeurMaya(fd: FormData): Promise<Resultat> {
       if (genre === "taux_perte") {
         const v = decimal(champ(fd, "valeur"), 5);
         if (!v || Number(v) >= 1) throw new ErreurMetier("Taux de perte décimal entre 0 et 1 (ex. 0,111).", { valeur: "Invalide." });
-        await prisma.parametreMaya.create({ data: { cle: "taux_perte", valeur: v, dateEffet: de } });
+        await prisma.parametreMaya.create({ data: { activiteId: E, cle: "taux_perte", valeur: v, dateEffet: de } });
         resume = `Taux de perte ${v}`;
       } else if (genre === "composant") {
         const libelle = champ(fd, "libelle");
@@ -42,7 +51,7 @@ export async function ajouterValeurMaya(fd: FormData): Promise<Resultat> {
         if (libelle.length < 2) throw new ErreurMetier("Libellé obligatoire.", { libelle: "Obligatoire." });
         if (!Number.isInteger(cont) || cont <= 0) throw new ErreurMetier("Contenance invalide.", { contenanceMl: "Invalide." });
         if (!v) throw new ErreurMetier("Coût unitaire HT invalide.", { valeur: "Invalide." });
-        await prisma.composantMaya.create({ data: { libelle, contenanceMl: cont, coutUnitHT: v, optionnel: fd.get("optionnel") === "on", dateEffet: de } });
+        await prisma.composantMaya.create({ data: { activiteId: E, libelle, contenanceMl: cont, coutUnitHT: v, optionnel: fd.get("optionnel") === "on", dateEffet: de } });
         resume = `Composant ${libelle} ${cont} ml : ${v} €`;
       } else if (genre === "faconnage") {
         const cont = Number(champ(fd, "contenanceMl"));
@@ -53,7 +62,7 @@ export async function ajouterValeurMaya(fd: FormData): Promise<Resultat> {
         if (!fixe) throw new ErreurMetier("Coût fixe de série invalide.", { coutFixeSerie: "Invalide." });
         if (!varU) throw new ErreurMetier("Coût variable invalide.", { valeur: "Invalide." });
         if (!Number.isInteger(lot) || lot <= 0) throw new ErreurMetier("Quantité de lot invalide.", { qteLotRef: "Entier positif." });
-        await prisma.faconnageMaya.create({ data: { contenanceMl: cont, coutFixeSerie: fixe, coutVarUnitHT: varU, qteLotRef: lot, dateEffet: de } });
+        await prisma.faconnageMaya.create({ data: { activiteId: E, contenanceMl: cont, coutFixeSerie: fixe, coutVarUnitHT: varU, qteLotRef: lot, dateEffet: de } });
         resume = `Façonnage ${cont} ml : ${fixe} € / ${lot}`;
       } else if (genre === "prix_liquide") {
         const referenceId = champ(fd, "referenceId");
@@ -69,7 +78,7 @@ export async function ajouterValeurMaya(fd: FormData): Promise<Resultat> {
       throw e;
     }
     await journaliser({ activiteId: E, auteur: u, action: "maya.cout", entite: "RegistreMaya", resume: `${resume} (effet ${de.toISOString().slice(0, 10)})` });
-    revalidatePath("/maya", "layout");
+    revalidatePath(`/${E}`, "layout");
     return { ok: true, message: "Valeur enregistrée. Les coûts sont recalculés à partir de sa date d'effet." };
   });
 }
@@ -79,14 +88,14 @@ export type ResultatEssai = AnalyseImport & { nomFichier: string };
 /** Import d'essai (MAY-02) : analyse sans écriture, avec relevé des rejets. */
 export async function essaiImport(fd: FormData): Promise<Resultat<ResultatEssai>> {
   return executer(async () => {
-    const u = await verifierEspaceAdmin(E);
+    const { u, E } = await verifierMarque(fd);
     const { texte, nom } = await lireFichier(fd);
     const existants = new Set((await prisma.format.findMany({ where: { activiteId: E }, select: { sku: true } })).map((f) => f.sku));
     const a = analyserImport(texte, existants);
     await prisma.importLot.create({
       data: { activiteId: E, nomFichier: nom, statut: "ESSAI", lignesOk: a.aCreer.length, lignesRejet: a.rejets.length, doublons: a.doublons.length, releve: JSON.stringify([...a.rejets, ...a.doublons]), auteurNom: u.nom },
     });
-    revalidatePath("/maya/import");
+    revalidatePath(`/${E}/import`);
     return { ok: true, message: `Essai : ${a.aCreer.length} ligne(s) prêtes, ${a.doublons.length} doublon(s), ${a.rejets.length} rejet(s).`, donnees: { ...a, nomFichier: nom } };
   });
 }
@@ -94,7 +103,7 @@ export async function essaiImport(fd: FormData): Promise<Resultat<ResultatEssai>
 /** Application de l'import : mêmes règles que l'essai, dans une seule transaction. */
 export async function appliquerImport(fd: FormData): Promise<Resultat> {
   return executer(async () => {
-    const u = await verifierEspaceAdmin(E);
+    const { u, E } = await verifierMarque(fd);
     const { texte, nom } = await lireFichier(fd);
     const existants = new Set((await prisma.format.findMany({ where: { activiteId: E }, select: { sku: true } })).map((f) => f.sku));
     const a = analyserImport(texte, existants);
@@ -118,7 +127,7 @@ export async function appliquerImport(fd: FormData): Promise<Resultat> {
       });
       await journaliser({ activiteId: E, auteur: u, action: "import.application", entite: "ImportLot", resume: `Import ${nom} : ${a.aCreer.length} format(s) créés, ${a.rejets.length + a.doublons.length} écarté(s)` }, tx);
     });
-    revalidatePath("/maya", "layout");
+    revalidatePath(`/${E}`, "layout");
     return { ok: true, message: `${a.aCreer.length} format(s) importé(s). Les lignes écartées figurent dans le relevé.` };
   });
 }

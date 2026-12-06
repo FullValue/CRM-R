@@ -11,7 +11,7 @@ import { IntercalairesCommandes, type Commande } from "@/components/lots/interca
 import { NouveauLot } from "@/components/lots/formulaires";
 import type { OptionFormat } from "@/components/lots/choix-format";
 import { Indicateur } from "@/components/indicateur";
-import { LIENS_SHOPIFY, TYPES_MOUVEMENT } from "@/lib/domaine";
+import { estMarqueMaison, LIENS_SHOPIFY, TYPES_MOUVEMENT } from "@/lib/domaine";
 import { valeurAuJour } from "@/lib/calcul/valeurAuJour";
 import { coutsFormatsMaya } from "@/lib/requetes/maya";
 import { EntetePage, Section } from "@/components/entete-page";
@@ -92,7 +92,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
   ];
   const accords = notes(ref.accords);
   const aDesNotes = pyramide.some((e) => e.liste.length) || accords.length > 0;
-  const coutsMaya = espace === "maya" ? await coutsFormatsMaya([ref.id]) : [];
+  const coutsMaya = estMarqueMaison(espace) ? await coutsFormatsMaya(espace, [ref.id]) : [];
   const maintenant = new Date();
   const coutCourant = (formatId: string) => {
     const f = valeurAuJour(ref.prixTouche.filter((p) => p.formatId === formatId), maintenant);
@@ -282,8 +282,8 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
         </Section>
       )}
 
-      {espace === "maya" && (
-        <Section titre="Coût de revient" description="Moteur repris de Maya OS : liquide × (1 + taux de perte) + conditionnement + façonnage amorti sur le lot de référence. Marge sur prix public ramené en HT (TVA 20 %).">
+      {estMarqueMaison(espace) && (
+        <Section titre="Coût de revient" description="Liquide × (1 + taux de perte) + conditionnement + façonnage amorti sur le lot de référence. Marge sur prix public ramené en HT (TVA 20 %).">
           <Card className="p-0 overflow-hidden">
             <Table>
               <TableHeader>

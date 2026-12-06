@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { valeurAuJour } from "@/lib/calcul/valeurAuJour";
 import { coutsFormatsMaya } from "@/lib/requetes/maya";
-import type { EspaceId } from "@/lib/domaine";
+import { estMarqueMaison, type EspaceId } from "@/lib/domaine";
 
 export type CoutTesteur = { cents: number | null; source: string };
 
@@ -10,9 +10,10 @@ export type CoutTesteur = { cents: number | null; source: string };
  *  1. l'unité qui sortira du stock, au coût de son lot (le plus ancien encore
  *     disponible) : prix d'achat pour la Parfumerie Mobile, coût de série
  *     (jus, flaconnage, façonnage…) pour Maison Maya et Amari ;
- *  2. sinon, Parfumerie Mobile : prix de touche du format, puis de la référence ;
- *  3. sinon, Maison Maya : coût de revient complet du moteur Maya OS ;
- *  4. sinon, Amari : prix de touche, puis coût de la dernière série.
+ *  2. sinon, Maison Maya et Amari : coût de revient complet de la marque
+ *     (liquide, conditionnement, façonnage) quand son registre est renseigné ;
+ *  3. sinon, prix de touche du format, puis de la référence ;
+ *  4. sinon, coût du dernier lot.
  */
 export async function coutsTesteurs(espace: EspaceId, formatIds: string[]): Promise<Map<string, CoutTesteur>> {
   const res = new Map<string, CoutTesteur>();
@@ -21,7 +22,7 @@ export async function coutsTesteurs(espace: EspaceId, formatIds: string[]): Prom
     prisma.format.findMany({ where: { id: { in: formatIds }, activiteId: espace }, include: { reference: { include: { prixTouche: true } } } }),
     prisma.ligneLot.findMany({ where: { formatId: { in: formatIds }, lot: { statut: "ACTIF" } }, include: { lot: true } }),
   ]);
-  const maya = espace === "maya" ? new Map((await coutsFormatsMaya([...new Set(formats.map((f) => f.referenceId))])).map((c) => [c.formatId, c])) : null;
+  const revient = estMarqueMaison(espace) ? new Map((await coutsFormatsMaya(espace, [...new Set(formats.map((f) => f.referenceId))])).map((c) => [c.formatId, c])) : null;
   const libelleLot = espace === "pm" ? "prix d'achat" : "coût de série";
   const maintenant = new Date();
   for (const f of formats) {
@@ -32,8 +33,8 @@ export async function coutsTesteurs(espace: EspaceId, formatIds: string[]): Prom
       continue;
     }
     const touche = valeurAuJour(f.reference.prixTouche.filter((p) => p.formatId === f.id), maintenant) ?? valeurAuJour(f.reference.prixTouche.filter((p) => p.formatId === null), maintenant);
-    if (espace === "maya") {
-      const c = maya?.get(f.id);
+    if (revient) {
+      const c = revient.get(f.id);
       if (c && c.manquants.length === 0) {
         res.set(f.id, { cents: c.completCents, source: "coût de revient (liquide, conditionnement, façonnage)" });
         continue;

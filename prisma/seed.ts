@@ -147,20 +147,38 @@ export async function remplirDemo({ production = false }: { production?: boolean
   });
 
   // ---------------------------------------------------------------- Amari
+  // Amari est une marque de parfum, comme Maison Maya : mêmes formats, même
+  // registre de coûts de revient (le sien).
   const amariRefs = [
-    { code: "AA-BOU", libelle: "Bougie Amari", formats: [["180 g", 2800, 30]] },
-    { code: "AA-DIF", libelle: "Diffuseur Cèdre", formats: [["100 ml", 3400, 16], ["250 ml", 5900, 8]] },
-    { code: "AA-SAV", libelle: "Savon Fleur d'oranger", formats: [["120 g", 900, 60]] },
+    { code: "AA-AMB", libelle: "Ambre du Soir", prixL: "95.00", formats: [[50, 8900, 30], [10, 1990, 24]] },
+    { code: "AA-OUD", libelle: "Oud Céleste", prixL: "120.00", formats: [[50, 9900, 16], [10, 2290, 8]] },
+    { code: "AA-FLE", libelle: "Fleur d'Atlas", prixL: "75.00", formats: [[50, 7900, 40], [10, 1790, 20]] },
   ] as const;
   for (const r of amariRefs) {
-    const ref = await prisma.reference.create({ data: { activiteId: "amari", code: r.code, libelle: r.libelle } });
-    for (const [lib, prix, qte] of r.formats) {
+    const ref = await prisma.reference.create({
+      data: { activiteId: "amari", code: r.code, libelle: r.libelle, famille: "Eau de parfum", prixLiquides: { create: { prixLitreHT: r.prixL, dateEffet: D0 } } },
+    });
+    for (const [ml, prix, qte] of r.formats) {
       const f = await prisma.format.create({
-        data: { activiteId: "amari", referenceId: ref.id, sku: `${r.code}-${lib.replace(/\s/g, "").toUpperCase()}`, libelle: lib, prixVenteCents: prix, quantite: qte },
+        data: { activiteId: "amari", referenceId: ref.id, sku: `${r.code}-${ml}`, libelle: `${ml} ml`, contenanceMl: ml, prixVenteCents: prix, quantite: qte },
       });
       await prisma.mouvementStock.create({ data: { formatId: f.id, type: "ENTREE", quantite: qte, stockApres: qte, origine: "CRM", auteurNom: "Initialisation" } });
     }
   }
+  await prisma.parametreMaya.create({ data: { activiteId: "amari", cle: "taux_perte", valeur: "0.08", dateEffet: D0 } });
+  await prisma.composantMaya.createMany({
+    data: [
+      { activiteId: "amari", libelle: "Flacon + boîte", contenanceMl: 50, coutUnitHT: "1.3500", optionnel: false, dateEffet: D0 },
+      { activiteId: "amari", libelle: "Étiquette", contenanceMl: 50, coutUnitHT: "0.4500", optionnel: false, dateEffet: D0 },
+      { activiteId: "amari", libelle: "Flacon + boîte", contenanceMl: 10, coutUnitHT: "0.9000", optionnel: false, dateEffet: D0 },
+    ],
+  });
+  await prisma.faconnageMaya.createMany({
+    data: [
+      { activiteId: "amari", contenanceMl: 50, coutFixeSerie: "300.00", coutVarUnitHT: "0.0000", qteLotRef: 100, dateEffet: D0 },
+      { activiteId: "amari", contenanceMl: 10, coutFixeSerie: "300.00", coutVarUnitHT: "0.0000", qteLotRef: 100, dateEffet: D0 },
+    ],
+  });
   const postes: Record<string, string> = {};
   for (const l of ["Loyer atelier", "Matières premières", "Énergie", "Logiciels", "Transport", "Ancien poste"]) {
     postes[l] = (await prisma.poste.create({ data: { activiteId: "amari", libelle: l, actif: l !== "Ancien poste" } })).id;
@@ -189,7 +207,7 @@ export async function remplirDemo({ production = false }: { production?: boolean
     );
   }
   await creerDepense(
-    { date: `${moisPrec}12`, libelle: "Cire de soja (20 kg)", montantCents: 18450, posteId: postes["Matières premières"], type: "PONCTUELLE", coutFixeId: null, tiers: "Fournisseur Cires", note: null, dateReglement: `${moisPrec}15`, modeRepartition: "MONTANT", parts: [{ participantId: nadia.id, valeur: 10000 }, { participantId: samir.id, valeur: 8450 }] },
+    { date: `${moisPrec}12`, libelle: "Alcool et concentrés (série d'automne)", montantCents: 18450, posteId: postes["Matières premières"], type: "PONCTUELLE", coutFixeId: null, tiers: "Fournisseur de Grasse", note: null, dateReglement: `${moisPrec}15`, modeRepartition: "MONTANT", parts: [{ participantId: nadia.id, valeur: 10000 }, { participantId: samir.id, valeur: 8450 }] },
     amariAdmin,
   );
   await creerDepense(
@@ -283,6 +301,8 @@ export async function remplirDemo({ production = false }: { production?: boolean
       const v = await enregistrerVente(
         {
           cleIdempotence: `seed-${date}-${k}`,
+          // Le camion de démonstration est vide au départ : ces ventes puisent au dépôt.
+          sourceStock: "DEPOT",
           client: choix(clients),
           dateVente: date,
           canal: livraison ? "WHATSAPP" : "TERRAIN",

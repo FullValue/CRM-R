@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DialogueFormulaire } from "@/components/dialogue-formulaire";
 import { ChampCase, ChampSelect, ChampTexte } from "@/components/champs";
 import { ajouterValeurMaya } from "@/app/actions/maya";
+import type { MarqueId } from "@/lib/domaine";
 
 type Genre = "taux_perte" | "composant" | "faconnage" | "prix_liquide";
 
@@ -15,7 +16,8 @@ const TITRES: Record<Genre, string> = {
   prix_liquide: "Nouveau prix du liquide",
 };
 
-export function NouvelleValeur({ genre, aujourdhui, parfums = [], defaut }: { genre: Genre; aujourdhui: string; parfums?: { id: string; libelle: string }[]; defaut?: Record<string, string> }) {
+/** Nouvelle valeur du registre de coûts d'une marque maison (Maison Maya ou Amari). */
+export function NouvelleValeur({ espace, genre, aujourdhui, parfums = [], defaut }: { espace: MarqueId; genre: Genre; aujourdhui: string; parfums?: { id: string; libelle: string }[]; defaut?: Record<string, string> }) {
   return (
     <DialogueFormulaire
       declencheur={
@@ -27,6 +29,7 @@ export function NouvelleValeur({ genre, aujourdhui, parfums = [], defaut }: { ge
       description="Valeur historisée : la précédente reste appliquée avant la date d'effet. Montants HT."
       action={ajouterValeurMaya}
     >
+      <input type="hidden" name="espace" value={espace} />
       <input type="hidden" name="genre" value={genre} />
       <ChampTexte nom="dateEffet" libelle="Date d'effet" type="date" defaultValue={aujourdhui} required />
       {genre === "taux_perte" && <ChampTexte nom="valeur" libelle="Taux de perte (décimal)" inputMode="decimal" placeholder="0,111" defaultValue={defaut?.valeur} required />}

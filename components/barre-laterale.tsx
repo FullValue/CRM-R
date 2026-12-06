@@ -19,7 +19,7 @@ import { Logo } from "@/components/logo";
 import { MarqueMaya } from "@/components/marque-maya";
 import { BasculeLivraison } from "@/components/mobile/bascule-livraison";
 import { PLANIFICATION_LIVRAISONS, type ModeApp } from "@/lib/mode";
-import { ESPACES, estEspace, type EspaceId } from "@/lib/domaine";
+import { ESPACE_AMORTISSEMENTS, ESPACES, estEspace, type EspaceId } from "@/lib/domaine";
 import { PALETTES, PALETTES_DEFAUT, cookiePalette, estPalette, type PalettesEspaces } from "@/lib/palettes";
 
 type Lien = { titre: string; href: string; icone: LucideIcon };
@@ -43,24 +43,28 @@ const MENUS: Record<EspaceId, Groupe[]> = {
       { titre: "Reprise et import", href: "/maya/import", icone: FileUpIcon },
     ] },
   ],
+  // Amari est une marque de parfum comme Maison Maya : mêmes rubriques, dans le
+  // même ordre. En plus, elle amortit les investissements de la Parfumerie Mobile.
   amari: [
-    { titre: "Pilotage", liens: [
+    { titre: "Ventes", liens: [
       { titre: "Tableau de bord", href: "/amari/finances", icone: LayoutDashboardIcon },
       { titre: "Nouvelle vente", href: "/amari/ventes/nouvelle", icone: PlusIcon },
       { titre: "Journal des ventes", href: "/amari/ventes", icone: ShoppingBagIcon },
       { titre: "Clients", href: "/amari/clients", icone: ContactIcon },
-    ] },
-    { titre: "Finances", liens: [
-      { titre: "Amortissements", href: "/amari/amortissements", icone: WrenchIcon },
-      { titre: "Dépenses", href: "/amari/depenses", icone: ReceiptIcon },
-      { titre: "Coûts fixes", href: "/amari/couts-fixes", icone: CoinsIcon },
-      { titre: "Postes et participants", href: "/amari/parametres", icone: UsersIcon },
     ] },
     { titre: "Produits", liens: [
       { titre: "Catalogue", href: "/amari/catalogue", icone: BookOpenIcon },
       { titre: "Stock et mouvements", href: "/amari/stock", icone: BoxesIcon },
       { titre: "Séries de production", href: "/amari/lots", icone: PackageIcon },
       { titre: "Testeurs", href: "/amari/testeurs", icone: FlaskConicalIcon },
+      { titre: "Coûts de revient", href: "/amari/couts", icone: CalculatorIcon },
+      { titre: "Reprise et import", href: "/amari/import", icone: FileUpIcon },
+    ] },
+    { titre: "Investissements et charges", liens: [
+      { titre: "Amortissements", href: "/amari/amortissements", icone: WrenchIcon },
+      { titre: "Dépenses", href: "/amari/depenses", icone: ReceiptIcon },
+      { titre: "Coûts fixes", href: "/amari/couts-fixes", icone: CoinsIcon },
+      { titre: "Postes et participants", href: "/amari/parametres", icone: UsersIcon },
     ] },
   ],
   pm: [
@@ -75,6 +79,7 @@ const MENUS: Record<EspaceId, Groupe[]> = {
     { titre: "Finances", liens: [
       { titre: "Rentabilité", href: "/pm/rentabilite", icone: BarChart3Icon },
       { titre: "Fonds de roulement", href: "/pm/tresorerie", icone: WalletIcon },
+      { titre: "Investissements", href: "/pm/amortissements", icone: WrenchIcon },
     ] },
     { titre: "Produits", liens: [
       { titre: "Catalogue", href: "/pm/catalogue", icone: BookOpenIcon },
@@ -116,8 +121,8 @@ const ONGLETS: Record<EspaceId, Onglet[]> = {
     { titre: "Accueil", href: "/amari/finances", icone: LayoutDashboardIcon },
     { titre: "Ventes", href: "/amari/ventes", icone: ShoppingBagIcon },
     { titre: "Vendre", href: "/amari/ventes/nouvelle", icone: PlusIcon, principal: true },
+    { titre: "Séries", href: "/amari/lots", icone: PackageIcon },
     { titre: "Amortis.", href: "/amari/amortissements", icone: WrenchIcon },
-    { titre: "Dépenses", href: "/amari/depenses", icone: ReceiptIcon },
   ],
 };
 /** Mode livraison : la barre d'onglets ne garde que les gestes de la tournée. */
@@ -170,7 +175,10 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
   const [defile, setDefile] = useState(false);
   const [titrePage, setTitrePage] = useState("");
   const palette = espace ? palettes[espace] : PALETTES_DEFAUT.pm;
-  const groupes = espace ? MENUS[espace] : enLivraison ? MENUS.pm : [];
+  // Les investissements amortis par Amari ne se consultent depuis la Parfumerie
+  // Mobile qu'avec un accès aux deux espaces.
+  const groupes = (espace ? MENUS[espace] : enLivraison ? MENUS.pm : [])
+    .map((g) => ({ ...g, liens: g.liens.filter((l) => l.href !== "/pm/amortissements" || espaces.includes(ESPACE_AMORTISSEMENTS)) }));
   const afficherAdmin = gestionnaire && (segment === "admin" || (!espace && !enLivraison));
   const titre = enLivraison ? "Livraison" : espace ? ESPACES[espace].nom : segment === "admin" ? "Administration" : "Vue d’ensemble";
   const onglets = enLivraison ? ONGLETS_LIVRAISON : espace ? ONGLETS[espace] : ongletsHorsEspace(espaces);

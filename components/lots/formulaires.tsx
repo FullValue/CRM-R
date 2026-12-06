@@ -253,10 +253,10 @@ export function NouvelAmortissement({ espace, postes, aujourdhui }: { espace: st
     <DialogueFormulaire
       declencheur={<Button><WrenchIcon /> Nouvel amortissement</Button>}
       titre="Nouvel amortissement"
-      description="Investissement à rembourser par la marge des ventes (prix − coût des lots). Les amortissements se remplissent dans l'ordre de leur date de début, après les testeurs de la référence vendue."
+      description="Investissement de la Parfumerie Mobile à rembourser par la marge des ventes Amari (prix − coût des séries). Les amortissements se remplissent dans l'ordre de leur date de début, après les testeurs de la référence vendue."
       action={(fd) => amortissementAction(espace, fd)}
     >
-      <ChampTexte nom="libelle" libelle="Libellé" required placeholder="Ex. Rénovation du camion" />
+      <ChampTexte nom="libelle" libelle="Libellé" required placeholder="Ex. Achat du camion, aménagement, création du CRM" />
       <div className="grid gap-3 sm:grid-cols-2">
         <ChampTexte nom="montant" libelle="Montant à amortir" inputMode="decimal" required placeholder="4 800,00" />
         <ChampTexte nom="dateDebut" libelle="Début" type="date" defaultValue={aujourdhui} required aide="Seules les ventes à partir de cette date le remboursent." />
@@ -264,7 +264,7 @@ export function NouvelAmortissement({ espace, postes, aujourdhui }: { espace: st
       {postes.length > 0 && (
         <ChampSelect nom="posteId" libelle="Poste" defaut="aucun" options={[{ valeur: "aucun", libelle: "Sans poste" }, ...postes.map((p) => ({ valeur: p.id, libelle: p.libelle }))]} />
       )}
-      <ChampZoneTexte nom="note" libelle="Note" rows={2} placeholder="Facture, garage, détail des travaux…" />
+      <ChampZoneTexte nom="note" libelle="Note" rows={2} placeholder="Facture, prestataire, détail des travaux…" />
     </DialogueFormulaire>
   );
 }

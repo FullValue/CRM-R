@@ -13,6 +13,22 @@ export function estEspace(x: string): x is EspaceId {
   return Object.hasOwn(ESPACES, x);
 }
 
+/**
+ * Marques maison : Maison Maya et Amari fabriquent leurs parfums. Elles ont les
+ * mêmes écrans et les mêmes règles (séries de production, coûts de revient,
+ * reprise du catalogue) ; la Parfumerie Mobile, elle, revend des produits finis.
+ */
+export const MARQUES_MAISON = ["maya", "amari"] as const satisfies readonly EspaceId[];
+export type MarqueId = (typeof MARQUES_MAISON)[number];
+export function estMarqueMaison(x: string): x is MarqueId {
+  return (MARQUES_MAISON as readonly string[]).includes(x);
+}
+/**
+ * Les investissements de la Parfumerie Mobile (camion, aménagement, CRM…) sont
+ * amortis par la marge des ventes de cette marque.
+ */
+export const ESPACE_AMORTISSEMENTS = "amari" satisfies MarqueId;
+
 export type Role = "ADMIN" | "VENDEUR";
 
 export const CANAUX = {

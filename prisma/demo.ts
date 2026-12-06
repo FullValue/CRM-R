@@ -83,9 +83,9 @@ export async function enrichirDemo() {
 
   // 2. Références supplémentaires (Amari, Maya) pour un stock plus riche.
   const nouvelles = [
-    { espace: "amari", code: "AA-FIG", libelle: "Bougie Figuier", famille: "Bougie", formats: [["180 g", 3200, 14], ["300 g", 4800, 4]] },
-    { espace: "amari", code: "AA-BRU", libelle: "Brume d'oreiller Lavande", famille: "Brume", formats: [["100 ml", 2200, 0]] },
-    { espace: "amari", code: "AA-POT", libelle: "Pot-pourri Agrumes", famille: "Maison", formats: [["250 g", 1900, 22]] },
+    { espace: "amari", code: "AA-FIG", libelle: "Figue Noire", famille: "Eau de parfum", formats: [["50 ml", 8400, 14], ["10 ml", 1890, 4]] },
+    { espace: "amari", code: "AA-LAV", libelle: "Lavande Royale", famille: "Eau de parfum", formats: [["50 ml", 7400, 0]] },
+    { espace: "amari", code: "AA-AGR", libelle: "Agrumes d'Été", famille: "Eau de parfum", formats: [["50 ml", 6900, 22]] },
     { espace: "maya", code: "MM-JAS", libelle: "Jasmin de Minuit", famille: "Eau de parfum", formats: [["50 ml", 5200, 9], ["10 ml", 1900, 3]] },
   ] as const;
   for (const r of nouvelles) {
@@ -93,14 +93,14 @@ export async function enrichirDemo() {
     const ref = await prisma.reference.create({ data: { activiteId: r.espace, code: r.code, libelle: r.libelle, famille: r.famille } });
     for (const [lib, prix, qte] of r.formats) {
       const f = await prisma.format.create({
-        data: { activiteId: r.espace, referenceId: ref.id, sku: `${r.code}-${lib.replace(/\s/g, "").toUpperCase()}`, libelle: lib, prixVenteCents: prix, quantite: qte },
+        data: { activiteId: r.espace, referenceId: ref.id, sku: `${r.code}-${lib.replace(/\s/g, "").toUpperCase()}`, libelle: lib, contenanceMl: Number(/^(\d+) ml$/.exec(lib)?.[1]) || null, prixVenteCents: prix, quantite: qte },
       });
       if (qte > 0) await prisma.mouvementStock.create({ data: { formatId: f.id, type: "ENTREE", quantite: qte, stockApres: qte, origine: "CRM", auteurNom: "Démo", motif: "Réception fournisseur" } });
     }
   }
 
   // 3. Quelques ruptures et stocks faibles, tracés comme des ajustements.
-  for (const [code, cible] of [["PM-007", 0], ["PM-004", 2], ["PM-009", 3], ["MM-SUA", 0], ["AA-DIF", 3]] as const) {
+  for (const [code, cible] of [["PM-007", 0], ["PM-004", 2], ["PM-009", 3], ["MM-SUA", 0], ["AA-OUD", 3]] as const) {
     const f = await prisma.format.findFirst({ where: { reference: { code } }, orderBy: { createdAt: "desc" } });
     if (!f || f.quantite === cible) continue;
     await prisma.format.update({ where: { id: f.id }, data: { quantite: cible, stockMajLe: new Date() } });
@@ -129,6 +129,7 @@ export async function enrichirDemo() {
       await enregistrerVente(
         {
           cleIdempotence: `demo-${auj}-${i}`,
+          sourceStock: "DEPOT",
           client: CLIENTS[i % CLIENTS.length],
           dateVente: livree ? ajouterJours(auj, -Math.floor(alea() * 2)) : auj,
           canal: livree ? "WHATSAPP" : "TERRAIN",
