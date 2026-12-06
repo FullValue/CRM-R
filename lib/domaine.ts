@@ -101,6 +101,19 @@ export function emplacementParDefaut(canal: string): Emplacement {
   return canal === "BOUTIQUE" || canal === "SHOPIFY" ? "DEPOT" : "CAMION";
 }
 
+/** Stock faible : à ce niveau ou en dessous (hors rupture), partout dans le CRM. */
+export const SEUIL_STOCK_FAIBLE = 5;
+
+/** Libellés des ajustements de stock envoyés à Shopify. */
+export const ETATS_OPERATION_SYNC: Record<string, string> = {
+  EN_ATTENTE: "Stock à synchroniser",
+  OK: "Synchronisé",
+  ERREUR: "Erreur",
+  INCERTAIN: "Incertain",
+};
+/** Libellés des notifications reçues de Shopify. */
+export const ETATS_WEBHOOK: Record<string, string> = { EN_COURS: "En cours", TRAITE: "Traitée", IGNORE: "Ignorée", ERREUR: "Erreur" };
+
 export const LIENS_SHOPIFY = {
   NON_LIE: "Non lié",
   LIE: "Lié",

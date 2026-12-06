@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { exigerGestionnaire } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { horodatage } from "@/lib/dates";
-import { ESPACES, LIENS_SHOPIFY, estEspace } from "@/lib/domaine";
+import { ESPACES, ETATS_OPERATION_SYNC, ETATS_WEBHOOK, LIENS_SHOPIFY, estEspace } from "@/lib/domaine";
 import { EntetePage, Section } from "@/components/entete-page";
 import { ActionsBoutique, ConfigurerBoutique, LierFormat, ResoudreOperation } from "@/components/admin";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -101,7 +101,7 @@ export default async function Shopify() {
                   <TableCell className="font-mono text-xs">{o.format.sku}</TableCell>
                   <TableCell className="text-right tabular-nums">{o.delta > 0 ? `+${o.delta}` : o.delta}</TableCell>
                   <TableCell>
-                    <Badge variant={o.statut === "EN_ATTENTE" ? "outline" : "destructive"}>{{ EN_ATTENTE: "Stock à synchroniser", ERREUR: "Erreur", INCERTAIN: "Incertain" }[o.statut] ?? o.statut}</Badge>
+                    <Badge variant={o.statut === "EN_ATTENTE" ? "outline" : "destructive"}>{ETATS_OPERATION_SYNC[o.statut] ?? o.statut}</Badge>
                   </TableCell>
                   <TableCell className="max-w-64 text-sm text-muted-foreground">{o.erreur ?? "—"}</TableCell>
                   <TableCell>{o.statut !== "EN_ATTENTE" && <ResoudreOperation id={o.id} />}</TableCell>
@@ -164,7 +164,7 @@ export default async function Shopify() {
                   <TableCell className="font-mono text-xs">{w.topic}</TableCell>
                   <TableCell className="text-sm">{w.domaine}</TableCell>
                   <TableCell>
-                    <Badge variant={w.statut === "TRAITE" ? "secondary" : w.statut === "ERREUR" ? "destructive" : "outline"}>{w.statut}</Badge>
+                    <Badge variant={w.statut === "TRAITE" ? "secondary" : w.statut === "ERREUR" ? "destructive" : "outline"}>{ETATS_WEBHOOK[w.statut] ?? w.statut}</Badge>
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">{w.message}</TableCell>
                 </TableRow>

@@ -39,7 +39,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
   });
   if (!ref) notFound();
   const formatIds = ref.formats.map((f) => f.id);
-  const depuis = ajouterJours(aujourdhui(), -90);
+  const depuis = ajouterJours(aujourdhui(), -89); // 90 jours, aujourd'hui compris
   const [mouvements, nbVentes, ventes90, lignesLot, testeurs, voisins] = await Promise.all([
     prisma.mouvementStock.findMany({ where: { formatId: { in: formatIds } }, orderBy: { createdAt: "desc" }, take: 25, include: { format: true } }),
     prisma.ligneVente.count({ where: { referenceId: ref.id } }),
@@ -66,7 +66,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
   const prix = ref.formats.filter((f) => f.etat === "ACTIF").map((f) => f.prixVenteCents);
   // Lot en cours d'écoulement par format : le plus ancien qui a encore des unités.
   const enCours = new Map<string, string>();
-  for (const l of [...lignesLot].sort((a, b) => a.lot.dateLot.localeCompare(b.lot.dateLot))) if (l.restant > 0 && !enCours.has(l.formatId)) enCours.set(l.formatId, l.id);
+  for (const l of [...lignesLot].sort((a, b) => a.lot.dateLot.localeCompare(b.lot.dateLot) || a.lot.createdAt.getTime() - b.lot.createdAt.getTime())) if (l.restant > 0 && !enCours.has(l.formatId)) enCours.set(l.formatId, l.id);
   // Commandes (lots) du produit, de la plus récente à la plus ancienne, pour les intercalaires.
   const commandes: Commande[] = [];
   for (const l of lignesLot) {
@@ -271,7 +271,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
                   <TableRow key={t.id}>
                     <TableCell>
                       {t.format.libelle} · {t.emplacement ?? "emplacement non précisé"}
-                      <div className="text-xs text-muted-foreground">Depuis le {dateCourte(t.dateMiseEnPlace)}{t.statut === "RETIRE" ? ` · retiré le ${dateCourte(t.dateRetrait)}` : ""}</div>
+                      <div className="text-xs text-muted-foreground">Depuis le {dateCourte(t.dateMiseEnPlace)}{t.statut === "RETIRE" ? ` · fini le ${dateCourte(t.dateRetrait)}` : ""}</div>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{euros(t.coutCents)}</TableCell>
                   </TableRow>
@@ -391,7 +391,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
                     {m.origine} · {m.auteurNom}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {m.venteId ? (
+                    {m.venteId && espace === "pm" ? (
                       <Link className="hover:underline" href={`/pm/ventes/${m.venteId}`}>
                         {m.motif}
                       </Link>

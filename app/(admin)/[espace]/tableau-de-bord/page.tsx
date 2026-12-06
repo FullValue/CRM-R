@@ -12,7 +12,7 @@ import { filtreVentes, ventesDetaillees } from "@/lib/requetes/pm";
 import { etatCamion } from "@/lib/requetes/camion";
 import { couvertureEspace } from "@/lib/requetes/couverture";
 import { WidgetAmortissements } from "@/components/amortissements";
-import { ESPACE_AMORTISSEMENTS, ESPACES } from "@/lib/domaine";
+import { CANAUX, ESPACE_AMORTISSEMENTS, ESPACES } from "@/lib/domaine";
 import { AlerteCamion } from "@/components/camion/alerte-camion";
 import { serieChiffreAffaires } from "@/lib/calcul/serie-ventes";
 import { lireReglages } from "@/lib/reglages";
@@ -27,7 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
-export const metadata: Metadata = { title: "Tableau de bord Parfumerie Mobile" };
+export const metadata: Metadata = { title: "Tableau de bord" };
 
 export default async function TableauPM({
   params,
@@ -91,7 +91,7 @@ export default async function TableauPM({
     <div className="space-y-8">
       <EntetePage
         titre="Parfumerie Mobile"
-        description={`Suivez vos ventes par date de vente. Montants ${reglages["vente.base_montants"]} · Canaux de la période : ${canaux.length ? canaux.join(", ").toLowerCase() : "aucun"}.`}
+        description={`Suivez vos ventes par date de vente. Montants ${reglages["vente.base_montants"]} · Canaux de la période : ${canaux.length ? canaux.map((c) => CANAUX[c as keyof typeof CANAUX] ?? c).join(", ") : "aucun"}.`}
         actions={
           <Button asChild>
             <Link href="/pm/ventes/nouvelle"><PlusIcon /> Nouvelle vente</Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { SEUIL_STOCK_FAIBLE } from "@/lib/domaine";
 import { useState } from "react";
 import { ChevronsUpDownIcon, SearchIcon } from "lucide-react";
 import { Command as CommandPrimitive } from "cmdk";
@@ -88,7 +89,7 @@ export function SelecteurReference({ id, catalogue, valeur, onChoisir, invalide,
                       {r.code} · {min === max ? euros(min) : `${euros(min)} à ${euros(max)}`}
                     </span>
                   </span>
-                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", epuise ? "bg-destructive/10 text-destructive" : stock <= 3 ? "bg-amber-100 text-amber-800" : "bg-muted text-muted-foreground")}>
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", epuise ? "bg-destructive/10 text-destructive" : stock <= SEUIL_STOCK_FAIBLE ? "bg-amber-100 text-amber-800" : "bg-muted text-muted-foreground")}>
                     {epuise ? "Rupture" : `${stock} en stock`}
                   </span>
                 </CommandPrimitive.Item>

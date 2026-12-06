@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
-import { ESPACES, TYPES_MOUVEMENT, type EspaceId } from "@/lib/domaine";
+import { ESPACES, SEUIL_STOCK_FAIBLE, TYPES_MOUVEMENT, type EspaceId } from "@/lib/domaine";
 import { euros, nombre } from "@/lib/argent";
 import { horodatage } from "@/lib/dates";
 import { EntetePage, Section } from "@/components/entete-page";
@@ -13,11 +13,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 
-export const metadata: Metadata = { title: "Stock" };
+export const metadata: Metadata = { title: "Stock et mouvements" };
 
 export default async function PageStock({ params, searchParams }: { params: Promise<{ espace: string }>; searchParams: Promise<{ q?: string; dispo?: string; type?: string }> }) {
   const { espace } = await params;
-  await exigerEspaceAdmin(espace);
+  const u = await exigerEspaceAdmin(espace);
   const sp = await searchParams;
   const pm = espace === "pm";
   const q = (sp.q ?? "").toLowerCase();
@@ -30,7 +30,7 @@ export default async function PageStock({ params, searchParams }: { params: Prom
   const visibles = formats.filter(
     (f) =>
       (!q || f.sku.toLowerCase().includes(q) || f.reference.libelle.toLowerCase().includes(q)) &&
-      (sp.dispo === "rupture" ? f.quantite <= 0 : sp.dispo === "faible" ? f.quantite > 0 && f.quantite <= 5 : true),
+      (sp.dispo === "rupture" ? f.quantite <= 0 : sp.dispo === "faible" ? f.quantite > 0 && f.quantite <= SEUIL_STOCK_FAIBLE : true),
   );
   const [mouvements, aSynchroniser] = await Promise.all([prisma.mouvementStock.findMany({
     where: { format: { activiteId: espace }, ...(sp.type && sp.type !== "tous" ? { type: sp.type } : {}) },
@@ -48,12 +48,12 @@ export default async function PageStock({ params, searchParams }: { params: Prom
         <Indicateur titre="Unités en stock" valeur={nombre(unites)} detail={`${formats.length} formats actifs`} />
         <Indicateur titre="Valeur au prix de vente" valeur={euros(valeur)} definition="Σ quantité disponible × prix de vente courant, formats actifs." />
         <Indicateur titre="Formats en rupture" valeur={formats.filter((f) => f.quantite <= 0).length} ton={formats.some((f) => f.quantite <= 0) ? "alerte" : undefined} lien={`/${espace}/stock?dispo=rupture`} />
-        <Indicateur titre="Ajustements Shopify en attente" valeur={aSynchroniser} detail="Stock à synchroniser" lien="/admin/shopify" />
+        <Indicateur titre="Ajustements Shopify en attente" valeur={aSynchroniser} detail={u.gestionnaire ? "Stock à synchroniser" : "Stock à synchroniser · signalez-le à la direction"} lien={u.gestionnaire ? "/admin/shopify" : undefined} />
       </div>
       <Section titre="Stock par format">
         <BarreFiltres
           recherche={{ placeholder: "Référence ou SKU" }}
-          selects={[{ nom: "dispo", libelle: "Disponibilité", options: [{ valeur: "tous", libelle: "Tous" }, { valeur: "faible", libelle: "Stock faible (≤ 5)" }, { valeur: "rupture", libelle: "Rupture" }] }]}
+          selects={[{ nom: "dispo", libelle: "Disponibilité", options: [{ valeur: "tous", libelle: "Tous" }, { valeur: "faible", libelle: `Stock faible (≤ ${SEUIL_STOCK_FAIBLE})` }, { valeur: "rupture", libelle: "Rupture" }] }]}
         />
         <Card className="p-0 overflow-hidden">
           <Table>
@@ -87,7 +87,7 @@ export default async function PageStock({ params, searchParams }: { params: Prom
                     </TableCell>
                   )}
                   <TableCell className="text-right tabular-nums">
-                    {f.quantite <= 0 ? <Badge variant="destructive">{f.quantite}</Badge> : f.quantite <= 5 ? <Badge variant="outline">{f.quantite}</Badge> : f.quantite}
+                    {f.quantite <= 0 ? <Badge variant="destructive">{f.quantite}</Badge> : f.quantite <= SEUIL_STOCK_FAIBLE ? <Badge variant="outline">{f.quantite}</Badge> : f.quantite}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">{horodatage(f.stockMajLe)}</TableCell>
                   <TableCell className="text-sm">{f.lienStatut === "LIE" ? "Shopify (emplacement validé)" : "CRM local"}</TableCell>

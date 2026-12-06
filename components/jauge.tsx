@@ -2,7 +2,8 @@ import { euros } from "@/lib/argent";
 import { cn } from "@/lib/utils";
 
 /** Jauge de remplissage d'un amortissement ou d'un testeur. */
-export function Jauge({ couvertCents, totalCents, libelle, compacte, className }: { couvertCents: number; totalCents: number; libelle: string; compacte?: boolean; className?: string }) {
+/** `unites` : la jauge compte des unités (écoulement d'un lot), pas des euros. */
+export function Jauge({ couvertCents, totalCents, libelle, compacte, unites, className }: { couvertCents: number; totalCents: number; libelle: string; compacte?: boolean; unites?: boolean; className?: string }) {
   const taux = totalCents > 0 ? Math.min(1, couvertCents / totalCents) : 1;
   const pct = Math.round(taux * 100);
   const plein = taux >= 1;
@@ -15,7 +16,7 @@ export function Jauge({ couvertCents, totalCents, libelle, compacte, className }
         aria-valuemin={0}
         aria-valuemax={totalCents}
         aria-valuenow={Math.min(couvertCents, totalCents)}
-        aria-valuetext={`${pct} % : ${euros(couvertCents)} sur ${euros(totalCents)}`}
+        aria-valuetext={unites ? `${pct} % : ${couvertCents} sur ${totalCents} unité(s)` : `${pct} % : ${euros(couvertCents)} sur ${euros(totalCents)}`}
       >
         <span style={{ width: `${pct}%` }} />
       </div>

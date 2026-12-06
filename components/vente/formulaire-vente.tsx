@@ -234,7 +234,8 @@ export function FormulaireVente({
       ),
       coutCommandeCents: admin && coutCommande !== "" ? saisieVersCents(coutCommande) : null,
       regleeLe: reglee ? dateVente : null,
-      moyenPaiement,
+      // Le moyen de paiement n'a de sens qu'une fois la vente réglée.
+      moyenPaiement: reglee ? moyenPaiement : null,
       lieuDepart: lieuDepart.trim() || null,
       lieuArrivee: lieuArrivee.trim() || null,
       sourceStock: source,
@@ -293,10 +294,10 @@ export function FormulaireVente({
         </CardContent>
         <CardFooter className="flex-col gap-2 sm:flex-row sm:justify-center">
           <Button size="lg" className="w-full sm:w-auto" onClick={recommencer}>
-            <PlusIcon /> Déclarer une nouvelle vente
+            <PlusIcon /> {admin ? "Nouvelle vente" : "Déclarer une nouvelle vente"}
           </Button>
           <Button size="lg" variant="outline" className="w-full sm:w-auto" asChild>
-            <Link href={lienJournal}>Voir mes ventes</Link>
+            <Link href={lienJournal}>{admin ? "Voir le journal des ventes" : "Voir mes ventes"}</Link>
           </Button>
         </CardFooter>
       </Card>
@@ -353,7 +354,7 @@ export function FormulaireVente({
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">Article {lignes.length > 1 ? i + 1 : ""}</span>
                     {lignes.length > 1 && (
-                      <Button variant="ghost" size="icon-sm" aria-label="Retirer l'article" onClick={() => setLignes((ls) => ls.filter((x) => x.cle !== l.cle))}>
+                      <Button variant="ghost" size="icon" className="size-11" aria-label="Retirer l'article" onClick={() => setLignes((ls) => ls.filter((x) => x.cle !== l.cle))}>
                         <Trash2Icon />
                       </Button>
                     )}
@@ -636,7 +637,7 @@ export function FormulaireVente({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(CANAUX).map(([v, lib]) => (
+                  {Object.entries(CANAUX).filter(([v]) => v !== "SHOPIFY").map(([v, lib]) => (
                     <SelectItem key={v} value={v}>
                       {lib}
                     </SelectItem>

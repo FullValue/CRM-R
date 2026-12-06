@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { verifierEspaceAdmin } from "@/lib/auth/acces";
+import { AccesRefuse, verifierEspaceAdmin } from "@/lib/auth/acces";
+import { prisma } from "@/lib/db";
 import { saisieVersCents } from "@/lib/argent";
-import { ESPACE_AMORTISSEMENTS, typeLotParDefaut } from "@/lib/domaine";
+import { ESPACE_AMORTISSEMENTS, estMarqueMaison, typeLotParDefaut } from "@/lib/domaine";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
 import {
   annulerAmortissement,
@@ -75,12 +76,16 @@ export async function transfererAction(fd: FormData): Promise<Resultat> {
     const u = await verifierEspaceAdmin("pm");
     const formatSourceId = champ(fd, "formatSourceId");
     const source = formatSourceId.split(":");
-    // L'identifiant porte l'espace source : il faut aussi y être habilité.
     if (source.length !== 2) throw new ErreurMetier("Choisissez le parfum à transférer.", { formatSourceId: "Obligatoire." });
-    await verifierEspaceAdmin(source[0]);
+    // L'habilitation se vérifie sur la marque réelle du format, lue en base
+    // (pas sur ce que le formulaire annonce). Un seul code PIN est ouvert à la
+    // fois, celui de la Parfumerie Mobile : on ne redemande pas celui de la marque.
+    const format = await prisma.format.findUnique({ where: { id: source[1] }, select: { activiteId: true } });
+    if (!format || !estMarqueMaison(format.activiteId)) throw new ErreurMetier("Choisissez un format de Maison Maya ou d'Amari.", { formatSourceId: "Format inconnu." });
+    if (!u.espaces.includes(format.activiteId)) throw new AccesRefuse();
     const r = await transfererVersPm({ formatSourceId: source[1], quantite: Number(champ(fd, "quantite")), dateLot: champ(fd, "dateLot"), note: champ(fd, "note") || null }, u);
     rafraichir("pm");
-    rafraichir(source[0]);
+    rafraichir(format.activiteId);
     return { ok: true, message: `Transfert ${r.lot.numero} enregistré${r.coutInconnu ? " : coût de revient inconnu (aucun lot de production), à compléter" : ""}.` };
   });
 }

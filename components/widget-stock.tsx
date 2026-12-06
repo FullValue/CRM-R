@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useContext, useDeferredValue, useMemo, useState } from "react";
 import { ArrowUpRightIcon, BoxesIcon, ChevronDownIcon, SearchIcon, XIcon } from "lucide-react";
 import { euros, nombre } from "@/lib/argent";
-import { ESPACES, type EspaceId } from "@/lib/domaine";
+import { ESPACES, SEUIL_STOCK_FAIBLE, type EspaceId } from "@/lib/domaine";
 import { PalettesContext } from "@/components/palette-espace";
 import { ControleSegmente } from "@/components/mobile/controle-segmente";
 
@@ -12,7 +12,7 @@ export type VarianteStock = { id: string; libelle: string; sku: string; quantite
 export type ProduitStock = { id: string; espace: EspaceId; code: string; libelle: string; famille: string | null; variantes: VarianteStock[] };
 
 type Filtre = "tous" | "faible" | "rupture";
-const SEUIL_FAIBLE = 5;
+const SEUIL_FAIBLE = SEUIL_STOCK_FAIBLE;
 const PAR_PAGE = 8;
 
 function niveau(q: number): "rupture" | "faible" | "ok" {
@@ -96,10 +96,10 @@ export function WidgetStock({ espaces, produits }: { espaces: EspaceId[]; produi
 
       {espaces.length > 1 && (
         <ControleSegmente
-          libelle="Projet"
+          libelle="Espace"
           valeur={espace}
           onChange={(v) => { setEspace(v as EspaceId); setLimite(PAR_PAGE); setOuverts(new Set()); }}
-          options={espaces.map((e) => ({ valeur: e, libelle: e === "pm" ? "Parfums" : ESPACES[e].court, palette: palettes[e] }))}
+          options={espaces.map((e) => ({ valeur: e, libelle: ESPACES[e].court, palette: palettes[e] }))}
         />
       )}
 

@@ -13,8 +13,15 @@ import { champ, executer, type Resultat } from "@/lib/services/resultat";
  */
 export async function chercherClients(espace: string, q: string): Promise<ClientTrouve[]> {
   if (!estEspace(espace) || typeof q !== "string" || q.length > 120) return [];
-  if (espace === "pm") await verifierSaisieVente();
-  else await verifierEspaceAdmin(espace);
+  // Une recherche refusée (session expirée, espace verrouillé) ne casse pas la
+  // saisie : la liste reste vide et l'enregistrement dira pourquoi.
+  try {
+    if (espace === "pm") await verifierSaisieVente();
+    else await verifierEspaceAdmin(espace);
+  } catch (e) {
+    if (e instanceof AccesRefuse) return [];
+    throw e;
+  }
   return rechercherClients(espace, q);
 }
 

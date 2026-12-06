@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboardIcon, TruckIcon } from "lucide-react";
-import { COOKIE_MODE, ROUTE_ACCUEIL_PM, ROUTE_LIVRAISON, type ModeApp } from "@/lib/mode";
+import { COOKIE_MODE, PLANIFICATION_LIVRAISONS, ROUTE_ACCUEIL_PM, ROUTE_LIVRAISON, type ModeApp } from "@/lib/mode";
 
 /**
  * Interrupteur « Livraison » en haut à droite. La bascule déroule un voile
@@ -91,7 +91,7 @@ export function BasculeLivraison({ mode, onChange }: { mode: ModeApp; onChange: 
           <div className="crm-voile-contenu">
             <span className="crm-voile-icone">{voile.vers === "livraison" ? <TruckIcon /> : <LayoutDashboardIcon />}</span>
             <strong>{voile.vers === "livraison" ? "Mode livraison" : "Mode gestion"}</strong>
-            <small>{voile.vers === "livraison" ? "Votre tournée s’ouvre" : "Retour au tableau de bord"}</small>
+            <small>{voile.vers === "livraison" ? PLANIFICATION_LIVRAISONS ? "Votre tournée s’ouvre" : "Le stock du camion s’ouvre" : "Retour au tableau de bord"}</small>
           </div>
         </div>
       )}

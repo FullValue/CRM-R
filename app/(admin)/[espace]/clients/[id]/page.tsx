@@ -83,7 +83,7 @@ export default async function FicheClient({ params }: { params: Promise<{ espace
                 <TableRow key={v.id} className={v.statut === "ANNULEE" ? "opacity-60" : ""}>
                   <TableCell className="whitespace-nowrap">{dateCourte(v.dateVente)}</TableCell>
                   <TableCell>
-                    <Link href={`/${u.espace}/ventes/${v.id}`} className="font-mono text-xs hover:underline">{v.numero}</Link>
+                    {u.espace === "pm" ? <Link href={`/pm/ventes/${v.id}`} className="font-mono text-xs hover:underline">{v.numero}</Link> : <span className="font-mono text-xs">{v.numero}</span>}
                     {v.statut === "ANNULEE" && <Badge variant="destructive" className="ml-2">Annulée</Badge>}
                   </TableCell>
                   <TableCell className="text-sm">{v.lignes.map((l) => `${l.quantite} × ${l.referenceLibelle} ${l.formatLibelle}`).join(", ")}</TableCell>

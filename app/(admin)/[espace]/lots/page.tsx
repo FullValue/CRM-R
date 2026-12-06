@@ -14,7 +14,7 @@ import { fraisAnnexes } from "@/lib/calcul/lots";
 import { AnnulerLot, NouveauLot, TransfertMarque } from "@/components/lots/formulaires";
 import type { OptionFormat } from "@/components/lots/choix-format";
 
-export const metadata: Metadata = { title: "Lots et commandes" };
+export const metadata: Metadata = { title: "Commandes et séries" };
 
 export default async function Lots({ params }: { params: Promise<{ espace: string }> }) {
   const { espace: brut } = await params;
@@ -103,7 +103,7 @@ export default async function Lots({ params }: { params: Promise<{ espace: strin
                       </p>
                     </div>
                     <div className="w-full min-w-40 sm:w-56">
-                      <Jauge couvertCents={sortis} totalCents={qte} libelle={`Écoulement du lot ${lot.numero}`} compacte />
+                      <Jauge couvertCents={sortis} totalCents={qte} libelle={`Écoulement du lot ${lot.numero}`} compacte unites />
                       <p className="mt-1 text-xs text-muted-foreground tabular-nums">{nombre(sortis)} / {nombre(qte)} unité(s) sorties</p>
                     </div>
                     {annulable && <AnnulerLot espace={espace} lotId={lot.id} numero={lot.numero} />}

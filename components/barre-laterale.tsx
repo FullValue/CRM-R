@@ -140,7 +140,7 @@ const ONGLETS_LIVRAISON: Onglet[] = PLANIFICATION_LIVRAISONS
       { titre: "Ventes", href: "/pm/ventes", icone: ShoppingBagIcon },
       { titre: "Zones", href: "/pm/zones", icone: MapIcon },
     ];
-const TITRES_ONGLETS: Record<EspaceId, string> = { maya: "Maya", amari: "Amari", pm: "Parfums" };
+const TITRES_ONGLETS: Record<EspaceId, string> = { maya: ESPACES.maya.court, amari: ESPACES.amari.court, pm: ESPACES.pm.court };
 const ICONES_ESPACES: Record<EspaceId, LucideIcon> = { maya: BookOpenIcon, amari: BarChart3Icon, pm: ShoppingBagIcon };
 
 function ongletsHorsEspace(espaces: EspaceId[]): Onglet[] {

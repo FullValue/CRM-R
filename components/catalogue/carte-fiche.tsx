@@ -1,3 +1,4 @@
+import { SEUIL_STOCK_FAIBLE } from "@/lib/domaine";
 import { LienRapide } from "@/components/lien-rapide";
 import { ChevronRightIcon } from "lucide-react";
 import { euros } from "@/lib/argent";
@@ -21,7 +22,7 @@ export type FicheCatalogue = {
 export function CarteFiche({ espace, f, recherche }: { espace: string; f: FicheCatalogue; recherche?: string }) {
   const stock = f.formats.reduce((a, x) => a + Math.max(0, x.quantite), 0);
   const rupture = f.formats.length > 0 && f.formats.every((x) => x.quantite <= 0);
-  const faible = !rupture && f.formats.some((x) => x.quantite <= 2);
+  const faible = !rupture && f.formats.some((x) => x.quantite > 0 && x.quantite <= SEUIL_STOCK_FAIBLE);
   const prix = f.formats.map((x) => x.prixVenteCents);
   const etages = [
     ["Tête", notes(f.notesTete)],

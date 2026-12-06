@@ -25,7 +25,7 @@ export function NavigationVendeur({ nom, admin }: { nom: string; admin: boolean 
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
-          {admin && <DropdownMenuItem asChild><Link href="/tableau-de-bord">Administration <ArrowUpRightIcon className="ml-auto" /></Link></DropdownMenuItem>}
+          {admin && <DropdownMenuItem asChild><Link href="/tableau-de-bord">Vue d’ensemble <ArrowUpRightIcon className="ml-auto" /></Link></DropdownMenuItem>}
           <form action="/deconnexion" method="post">
             <DropdownMenuItem asChild><button type="submit" className="w-full"><LogOutIcon /> Se déconnecter</button></DropdownMenuItem>
           </form>

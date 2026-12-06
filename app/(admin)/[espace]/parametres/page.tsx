@@ -39,7 +39,7 @@ export default async function Parametres({ params }: { params: Promise<{ espace:
                   <TableRow key={p.id}>
                     <TableCell className="font-medium">{p.libelle}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">{p._count.depenses} dépense(s)</TableCell>
-                    <TableCell>{p.actif ? <Badge variant="secondary">Actif</Badge> : <Badge variant="outline">Désactivé</Badge>}</TableCell>
+                    <TableCell>{p.actif ? <Badge variant="secondary">Actif</Badge> : <Badge variant="outline">Inactif</Badge>}</TableCell>
                     <TableCell className="w-10">
                       <EditerPoste poste={p} />
                     </TableCell>

@@ -147,6 +147,9 @@ export async function creerLot(espace: EspaceId, s: SaisieLot, auteur: Auteur) {
     });
     for (const l of lot.lignes) {
       await appliquerMouvement(tx, { formatId: l.formatId, quantite: l.quantite, type: "ENTREE", origine: "CRM", auteur, motif: `Lot ${numero}`, cleUnique: `lot:${l.id}:entree` });
+      // Shopify suit le dépôt : sans cet ajustement, la prochaine notification
+      // d'inventaire effacerait la réception du stock local (formats liés).
+      await planifierAjustementShopify(tx, { formatId: l.formatId, delta: l.quantite, cle: `lot:${l.id}:entree` });
     }
     await journaliser({ activiteId: espace, auteur, action: "lot.creation", entite: "Lot", entiteId: lot.id, resume: `Lot ${numero} réceptionné (${lot.lignes.length} ligne(s))`, details: { fraisCents: s.fraisCents, fraisAnnexesCents: s.lignes.reduce((a, l) => a + fraisAnnexes(l), 0) } }, tx);
     return lot;
@@ -164,6 +167,7 @@ export async function annulerLot(espace: EspaceId, lotId: string, motif: string,
     if (lot.lignes.some((l) => l.restant !== l.quantite)) throw new ErreurMetier("Des unités de ce lot ont déjà été vendues ou utilisées : il ne peut plus être annulé.");
     for (const l of lot.lignes) {
       await appliquerMouvement(tx, { formatId: l.formatId, quantite: -l.quantite, type: "CORRECTION", origine: "CRM", auteur, motif: `Annulation du lot ${lot.numero} : ${motif}`, cleUnique: `lot:${l.id}:annulation`, politique: "AUTORISER" });
+      await planifierAjustementShopify(tx, { formatId: l.formatId, delta: -l.quantite, cle: `lot:${l.id}:annulation` });
       await tx.ligneLot.update({ where: { id: l.id }, data: { restant: 0 } });
     }
     await tx.lot.update({ where: { id: lot.id }, data: { statut: "ANNULE" } });
@@ -201,9 +205,11 @@ export async function transfererVersPm(
     });
     const ligne = await tx.ligneLot.create({ data: { lotId: lot.id, formatId: cible.id, quantite: s.quantite, restant: s.quantite, coutUnitaireCents: 0 } });
     await appliquerMouvement(tx, { formatId: source.id, quantite: -s.quantite, type: "TRANSFERT", origine: "CRM", auteur, motif: `Transfert vers la Parfumerie Mobile (lot ${numero})`, cleUnique: `lot:${ligne.id}:sortie` });
+    await planifierAjustementShopify(tx, { formatId: source.id, delta: -s.quantite, cle: `lot:${ligne.id}:sortie` });
     const conso = await consommerFifo(tx, source.id, s.quantite, { ligneLotCibleId: ligne.id }, null);
     await tx.ligneLot.update({ where: { id: ligne.id }, data: { coutUnitaireCents: conso.coutUnitaireCents ?? 0 } });
     await appliquerMouvement(tx, { formatId: cible.id, quantite: s.quantite, type: "TRANSFERT", origine: "CRM", auteur, motif: `Transfert depuis ${marque} (lot ${numero})`, cleUnique: `lot:${ligne.id}:entree` });
+    await planifierAjustementShopify(tx, { formatId: cible.id, delta: s.quantite, cle: `lot:${ligne.id}:entree` });
     await journaliser({ activiteId: "pm", auteur, action: "lot.transfert", entite: "Lot", entiteId: lot.id, resume: `Transfert ${numero} : ${s.quantite} × ${source.reference.libelle} ${source.libelle} depuis ${marque}` }, tx);
     await journaliser({ activiteId: source.activiteId, auteur, action: "lot.transfert", entite: "Lot", entiteId: lot.id, resume: `${s.quantite} × ${source.reference.libelle} ${source.libelle} transféré(s) à la Parfumerie Mobile` }, tx);
     return { lot, coutInconnu: conso.coutUnitaireCents === null };

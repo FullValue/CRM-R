@@ -5,7 +5,7 @@ import { aujourdhui } from "@/lib/dates";
 import { EntetePage } from "@/components/entete-page";
 import { FormulaireVente } from "@/components/vente/formulaire-vente";
 
-export const metadata: Metadata = { title: "Déclarer une vente" };
+export const metadata: Metadata = { title: "Nouvelle vente" };
 
 export default async function DeclarerVente() {
   const u = await exigerUtilisateur();

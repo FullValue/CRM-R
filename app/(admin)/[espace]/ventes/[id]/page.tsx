@@ -6,7 +6,7 @@ import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { euros, pourcent } from "@/lib/argent";
 import { aujourdhui, dateCourte, horodatage } from "@/lib/dates";
-import { CANAUX, ETATS_LIVRAISON, MOYENS_PAIEMENT, estMoyenPaiement, PROVENANCES_ZONE, SOURCES_COUT, STOCK_SYNC } from "@/lib/domaine";
+import { CANAUX, ETATS_LIVRAISON, ETATS_OPERATION_SYNC, MOYENS_PAIEMENT, estMoyenPaiement, PROVENANCES_ZONE, SOURCES_COUT, STOCK_SYNC } from "@/lib/domaine";
 import { rentabiliteVente } from "@/lib/calcul/vente";
 import { EntetePage, Section } from "@/components/entete-page";
 import { AnnulerVente, CorrigerVente, LivraisonVente, ReglerVente } from "@/components/vente/actions-vente";
@@ -198,7 +198,7 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
           </Card>
           {ops.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              Ajustements Shopify : {ops.map((o) => `${o.delta > 0 ? "+" : ""}${o.delta} (${o.statut.toLowerCase()})`).join(", ")}
+              Ajustements Shopify : {ops.map((o) => `${o.delta > 0 ? "+" : ""}${o.delta} (${(ETATS_OPERATION_SYNC[o.statut] ?? o.statut).toLowerCase()})`).join(", ")}
             </p>
           )}
         </Section>

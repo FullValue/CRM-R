@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-export const metadata: Metadata = { title: "Vue financière" };
+export const metadata: Metadata = { title: "Tableau de bord" };
 
 export default async function Finances({ params, searchParams }: { params: Promise<{ espace: string }>; searchParams: Promise<{ periode?: string; du?: string; au?: string }> }) {
   const { espace } = await params;

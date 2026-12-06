@@ -83,7 +83,7 @@ async function imputerLots(tx: Tx, venteId: string, coutCommandeCents: number | 
   return r;
 }
 
-function valider(s: SaisieVente, reglages: Awaited<ReturnType<typeof lireReglages>>) {
+function valider(s: SaisieVente, reglages: Awaited<ReturnType<typeof lireReglages>>, zoneExigible: boolean) {
   const champs: Record<string, string> = {};
   if (!s.cleIdempotence || s.cleIdempotence.length < 8) champs.cle = "Identifiant de tentative manquant.";
   if (!s.client || s.client.length < 2) champs.client = "Indiquez le nom ou le libellé du client.";
@@ -108,7 +108,8 @@ function valider(s: SaisieVente, reglages: Awaited<ReturnType<typeof lireReglage
   if (new Set(flacons).size !== flacons.length) champs.lignes = "Un même article figure deux fois : regroupez les quantités.";
   if (s.zoneProvenance === "NON_RENSEIGNEE" && s.zoneId) champs.zone = "Zone incohérente.";
   if (s.zoneProvenance !== "NON_RENSEIGNEE" && !s.zoneId) champs.zone = "Choisissez une zone.";
-  if (!s.zoneId && reglages["vente.zone_obligatoire"] === "OUI") champs.zone = "La zone de vente est obligatoire.";
+  // Les zones n'existent que pour la Parfumerie Mobile ; une commande du site n'en a pas.
+  if (!s.zoneId && zoneExigible && reglages["vente.zone_obligatoire"] === "OUI") champs.zone = "La zone de vente est obligatoire.";
   if (s.coutCommandeCents !== undefined && s.coutCommandeCents !== null && (s.coutCommandeCents < 0 || !Number.isInteger(s.coutCommandeCents)))
     champs.coutCommande = "Prix de touche de commande invalide.";
   if (s.regleeLe && !estDateIso(s.regleeLe)) champs.regleeLe = "Date de règlement invalide.";
@@ -135,7 +136,7 @@ export async function enregistrerVente(
   if (existante) return { statut: "deja", venteId: existante.id, numero: existante.numero, montantCents: existante.montantCents };
 
   const reglages = await lireReglages();
-  valider(s, reglages);
+  valider(s, reglages, espace === "pm" && !options.depuisShopify);
   // Une commande Shopify est déjà conclue : elle ne peut pas être refusée faute de stock.
   const politique = options.depuisShopify || reglages["stock.politique"] === "AUTORISER" ? "AUTORISER" : "BLOQUER";
   const vendeurId = auteur.role === "ADMIN" && s.vendeurId ? s.vendeurId : auteur.id;
@@ -518,9 +519,11 @@ export async function annulerVente(
 /** Enregistre le règlement d'une vente : crée l'encaissement à sa date (FIN-03). */
 export async function reglerVente(venteId: string, date: string, auteur: UtilisateurCourant, espace: EspaceId = ESPACE_VENTES) {
   if (!estDateIso(date)) throw new ErreurMetier("Date de règlement invalide.");
+  if (date > aujourdhui()) throw new ErreurMetier("La date de règlement ne peut pas être dans le futur.");
   await prisma.$transaction(async (tx) => {
     const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: espace } });
     if (!v) throw new ErreurMetier("Vente introuvable.");
+    if (date < v.dateVente) throw new ErreurMetier("La date de règlement ne peut pas précéder la vente.");
     if (v.statut === "ANNULEE") throw new ErreurMetier("Vente annulée.");
     if (v.regleeLe) throw new ErreurMetier("Cette vente est déjà réglée.");
     await tx.vente.update({ where: { id: venteId }, data: { regleeLe: date } });

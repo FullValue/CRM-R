@@ -1,3 +1,4 @@
+import { SEUIL_STOCK_FAIBLE } from "@/lib/domaine";
 /** « 50 ml » reste « 50 ml » ; un format sans unité (« 50 ») prend « ml ». */
 function libelleCourt(libelle: string) {
   const t = libelle.trim();
@@ -11,7 +12,7 @@ function libelleCourt(libelle: string) {
  */
 export function BarresStock({
   formats,
-  seuilFaible = 3,
+  seuilFaible = SEUIL_STOCK_FAIBLE,
   className,
 }: {
   formats: { id: string; libelle: string; quantite: number }[];

@@ -147,7 +147,7 @@ export function IntercalairesCommandes({ commandes }: { commandes: Commande[] })
                       <div><dt>Coût / prix</dt><dd>{l.prixVenteCents > 0 ? pourcent(l.coutUnitaireCents / l.prixVenteCents) : "—"}</dd></div>
                     </dl>
                     <footer>
-                      <Jauge couvertCents={l.quantite - l.restant} totalCents={l.quantite} libelle={`Écoulement ${l.format} de la commande ${c.numero}`} compacte />
+                      <Jauge couvertCents={l.quantite - l.restant} totalCents={l.quantite} libelle={`Écoulement ${l.format} de la commande ${c.numero}`} compacte unites />
                       <span>{l.restant} / {l.quantite} restantes</span>
                     </footer>
                   </article>
