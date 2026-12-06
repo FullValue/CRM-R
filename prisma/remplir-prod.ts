@@ -16,6 +16,7 @@ import { enrichirLots } from "./demo-lots";
 import { completerFiches } from "./fiches-produits";
 import { synchroniserCatalogueMaya } from "./catalogue-maya";
 import { convertirCatalogueAmari } from "./catalogue-amari";
+import { creerComptesEquipe } from "./comptes-equipe";
 import { fusionnerByron, importerCommandePm, rattacherByron } from "./commande-pm";
 
 const REPERE = "demo.prod";
@@ -48,6 +49,8 @@ principal()
   .then(() => importerCommandePm())
   .then(() => fusionnerByron())
   .then(() => rattacherByron())
+  // Comptes de l'équipe (Admin, Raphaël, Samuel) : créés une fois.
+  .then(() => creerComptesEquipe())
   .catch((e) => {
     console.error(e);
     process.exit(1);
