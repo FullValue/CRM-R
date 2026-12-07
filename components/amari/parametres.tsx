@@ -1,19 +1,27 @@
 "use client";
 
+import { useState } from "react";
 import { PencilIcon, PlusIcon } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Field, FieldDescription, FieldLabel, FieldSeparator } from "@/components/ui/field";
+import { ErreurChamp } from "@/components/formulaire";
 import { Button } from "@/components/ui/button";
 import { DialogueFormulaire } from "@/components/dialogue-formulaire";
-import { ChampCase, ChampSelect, ChampTexte } from "@/components/champs";
-import { centsVersSaisie } from "@/lib/argent";
-import { enregistrerCoutFixe, enregistrerParticipant, enregistrerPoste } from "@/app/actions/amari";
+import { ChampCase, ChampSelect, ChampTexte, ChampZoneTexte } from "@/components/champs";
+import { bpVersPourcent, centsVersSaisie, saisieVersBp } from "@/lib/argent";
+import { enregistrerCoutFixe, enregistrerDetailPoste, enregistrerParticipant, enregistrerPoste } from "@/app/actions/amari";
 
-function Declencheur({ edition, libelle }: { edition: boolean; libelle: string }) {
+/**
+ * Bouton d'ouverture d'un dialogue. Il reçoit le clic du dialogue (asChild) :
+ * ses props doivent être transmises au bouton, sinon il ne réagit pas.
+ */
+function Declencheur({ edition, libelle, ...props }: { edition: boolean; libelle: string } & React.ComponentProps<typeof Button>) {
   return edition ? (
-    <Button variant="ghost" size="icon-sm" aria-label={`Modifier ${libelle}`}>
+    <Button variant="ghost" size="icon-sm" aria-label={`Modifier ${libelle}`} {...props}>
       <PencilIcon />
     </Button>
   ) : (
-    <Button variant="outline" size="sm">
+    <Button variant="outline" size="sm" {...props}>
       <PlusIcon /> {libelle}
     </Button>
   );
@@ -67,6 +75,74 @@ export function EditerCoutFixe({ cout, postes }: { cout?: { id: string; libelle:
         />
       </div>
       {cout && <ChampCase nom="actif" libelle="Actif" defaut={cout.actif} />}
+    </DialogueFormulaire>
+  );
+}
+
+type ParticipantRef = { id: string; nom: string; partDefautBp: number | null; actif: boolean };
+export type DetailEditable = { id: string; posteId: string; libelle: string; note: string | null; actif: boolean; parts: { participantId: string; pourcentageBp: number }[] };
+
+const enSaisie = (bp: number) => String(bp / 100).replace(".", ",");
+
+/** Parts en % d'un détail, avec le total affiché en direct. */
+function PartsDetail({ participants, detail }: { participants: ParticipantRef[]; detail?: DetailEditable }) {
+  const visibles = participants.filter((p) => p.actif || detail?.parts.some((x) => x.participantId === p.id));
+  const [valeurs, setValeurs] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      visibles.map((p) => {
+        const part = detail ? detail.parts.find((x) => x.participantId === p.id)?.pourcentageBp : p.partDefautBp;
+        return [p.id, part != null ? enSaisie(part) : ""];
+      }),
+    ),
+  );
+  const saisies = Object.values(valeurs).filter((v) => v.trim());
+  const total = saisies.reduce((a, v) => a + (saisieVersBp(v) ?? 0), 0);
+  const invalide = saisies.some((v) => saisieVersBp(v) === null);
+  return (
+    <div className="space-y-2">
+      {visibles.map((p) => (
+        <div key={p.id} className="grid grid-cols-[1fr_110px] items-center gap-3">
+          <input type="hidden" name="partParticipant" value={p.id} />
+          <label htmlFor={`part-${p.id}`} className="text-sm font-medium">{p.nom}</label>
+          <div className="relative">
+            <Input id={`part-${p.id}`} name="partValeur" inputMode="decimal" placeholder="0" className="pr-7 text-right tabular-nums" value={valeurs[p.id] ?? ""} onChange={(e) => setValeurs((v) => ({ ...v, [p.id]: e.target.value }))} />
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
+          </div>
+        </div>
+      ))}
+      {visibles.length === 0 && <p className="text-sm text-muted-foreground">Ajoutez d&apos;abord des participants.</p>}
+      {saisies.length > 0 && (
+        <p className={invalide || total !== 10000 ? "text-sm font-medium text-destructive" : "text-sm text-muted-foreground"}>
+          Total : {invalide ? "part mal saisie" : bpVersPourcent(total)}{!invalide && total !== 10000 && " (doit faire 100 %)"}
+        </p>
+      )}
+      <ErreurChamp nom="parts" />
+    </div>
+  );
+}
+
+/** Ajout ou modification d'un détail de poste (ex. Logiciels → Shopify). */
+export function EditerDetail({ posteId, postes, participants, detail }: { posteId: string; postes: { id: string; libelle: string }[]; participants: ParticipantRef[]; detail?: DetailEditable }) {
+  const libelleBouton = detail ? detail.libelle : "Détail";
+  return (
+    <DialogueFormulaire
+      declencheur={<Declencheur edition={!!detail} libelle={libelleBouton} />}
+      titre={detail ? "Modifier le détail" : "Nouveau détail"}
+      description="Le nom précis (ex. le logiciel) et qui en paie quelle part. Cette clé pré-remplit la répartition des dépenses rattachées à ce détail."
+      action={(fd) => enregistrerDetailPoste(detail?.id ?? null, fd)}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <ChampTexte nom="libelle" libelle="Nom" placeholder="ex. Shopify, Canva…" defaultValue={detail?.libelle} required />
+        <ChampSelect nom="posteId" libelle="Poste" defaut={detail?.posteId ?? posteId} options={postes.map((p) => ({ valeur: p.id, libelle: p.libelle }))} />
+      </div>
+      <ChampZoneTexte nom="note" libelle="Note (facultatif)" placeholder="ex. abonnement annuel, compte partagé…" defaultValue={detail?.note ?? ""} rows={2} />
+      <FieldSeparator>Répartition entre participants</FieldSeparator>
+      <PartsDetail participants={participants} detail={detail} />
+      <Field>
+        <FieldLabel className="sr-only">Information</FieldLabel>
+        <FieldDescription>Laissez tout vide si ce détail n&apos;est pas partagé. Les dépenses déjà saisies gardent leur répartition.</FieldDescription>
+      </Field>
+      {detail && <ChampCase nom="actif" libelle="Actif pour les nouvelles saisies" defaut={detail.actif} />}
     </DialogueFormulaire>
   );
 }

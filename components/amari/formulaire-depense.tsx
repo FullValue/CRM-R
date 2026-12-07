@@ -19,6 +19,7 @@ export type RefsDepense = {
   postes: { id: string; libelle: string; actif: boolean }[];
   participants: { id: string; nom: string; partDefautBp: number | null; actif: boolean }[];
   coutsFixes: { id: string; libelle: string; posteId: string; montantCents: number }[];
+  details: { id: string; posteId: string; libelle: string; actif: boolean; parts: { participantId: string; pourcentageBp: number }[] }[];
 };
 
 export type DepenseEditable = {
@@ -29,6 +30,7 @@ export type DepenseEditable = {
   posteId: string;
   type: string;
   coutFixeId: string | null;
+  detailId: string | null;
   tiers: string | null;
   note: string | null;
   dateReglement: string | null;
@@ -45,6 +47,7 @@ function ChampsDepense({ refs, d, aujourdhui }: { refs: RefsDepense; d?: Depense
   const [posteId, setPosteId] = useState(d?.posteId ?? "");
   const [type, setType] = useState(d?.type ?? "PONCTUELLE");
   const [coutFixeId, setCoutFixeId] = useState(d?.coutFixeId ?? "aucun");
+  const [detailId, setDetailId] = useState(d?.detailId ?? "aucun");
   const [mode, setMode] = useState(d?.modeRepartition ?? "AUCUNE");
   const actifs = refs.participants.filter((p) => p.actif || d?.parts.some((x) => x.participantId === p.id));
   const [lignes, setLignes] = useState<Ligne[]>(() =>
@@ -57,6 +60,25 @@ function ChampsDepense({ refs, d, aujourdhui }: { refs: RefsDepense; d?: Depense
   const entrees = lignes.filter((l) => l.participantId).map((l) => ({ participantId: l.participantId, valeur: (mode === "POURCENTAGE" ? saisieVersBp(l.valeur) : saisieVersCents(l.valeur)) ?? -1 }));
   const apercu = mode === "AUCUNE" || montantCents === null || montantCents <= 0 ? null : mode === "POURCENTAGE" ? repartirPourcentages(montantCents, entrees) : repartirMontants(montantCents, entrees);
   const nom = (id: string) => refs.participants.find((p) => p.id === id)?.nom ?? "?";
+
+  const detailsDuPoste = refs.details.filter((x) => x.posteId === posteId && (x.actif || x.id === d?.detailId));
+
+  const changerPoste = (id: string) => {
+    setPosteId(id);
+    if (refs.details.find((x) => x.id === detailId)?.posteId !== id) setDetailId("aucun");
+  };
+
+  /** Le détail choisi donne le libellé (si vide) et sa clé de répartition. */
+  const appliquerDetail = (id: string) => {
+    setDetailId(id);
+    const det = refs.details.find((x) => x.id === id);
+    if (!det) return;
+    if (!libelle.trim()) setLibelle(det.libelle);
+    if (det.parts.length) {
+      setMode("POURCENTAGE");
+      setLignes(det.parts.map((p) => ({ participantId: p.participantId, valeur: String(p.pourcentageBp / 100).replace(".", ",") })));
+    }
+  };
 
   const appliquerCoutFixe = (id: string) => {
     setCoutFixeId(id);
@@ -91,9 +113,21 @@ function ChampsDepense({ refs, d, aujourdhui }: { refs: RefsDepense; d?: Depense
           nom="posteId"
           libelle="Poste"
           valeur={posteId}
-          surChangement={setPosteId}
+          surChangement={changerPoste}
           options={refs.postes.filter((p) => p.actif || p.id === d?.posteId).map((p) => ({ valeur: p.id, libelle: p.libelle + (p.actif ? "" : " (désactivé)") }))}
         />
+        {detailsDuPoste.length > 0 ? (
+          <ChampSelect
+            nom="detailId"
+            libelle="Détail"
+            valeur={detailId}
+            surChangement={appliquerDetail}
+            options={[{ valeur: "aucun", libelle: "Sans détail" }, ...detailsDuPoste.map((x) => ({ valeur: x.id, libelle: x.libelle + (x.actif ? "" : " (désactivé)") }))]}
+            aide="Pré-remplit la répartition avec la clé du détail."
+          />
+        ) : (
+          <input type="hidden" name="detailId" value="aucun" />
+        )}
         <ChampSelect
           nom="type"
           libelle="Type"

@@ -22,6 +22,7 @@ function lireDepense(fd: FormData): SaisieDepense {
     posteId: champ(fd, "posteId"),
     type: champ(fd, "type") === "FIXE" ? "FIXE" : "PONCTUELLE",
     coutFixeId: champ(fd, "coutFixeId") && champ(fd, "coutFixeId") !== "aucun" ? champ(fd, "coutFixeId") : null,
+    detailId: champ(fd, "detailId") && champ(fd, "detailId") !== "aucun" ? champ(fd, "detailId") : null,
     tiers: champ(fd, "tiers") || null,
     note: champ(fd, "note") || null,
     dateReglement: champ(fd, "dateReglement") || null,
@@ -132,5 +133,58 @@ export async function enregistrerCoutFixe(id: string | null, fd: FormData): Prom
     await journaliser({ activiteId: E, auteur: u, action: id ? "cout_fixe.modification" : "cout_fixe.creation", entite: "CoutFixe", entiteId: id, resume: `Coût fixe ${libelle}` });
     revalidatePath("/amari", "layout");
     return { ok: true, message: "Coût fixe enregistré (modèle de saisie, non compté dans les totaux)." };
+  });
+}
+
+/**
+ * Détail d'un poste (ex. Logiciels → Shopify) et sa clé de répartition par
+ * défaut, en pourcentages. Les parts vides sont ignorées ; si des parts sont
+ * saisies, elles doivent totaliser 100 %.
+ */
+export async function enregistrerDetailPoste(id: string | null, fd: FormData): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(E);
+    const libelle = champ(fd, "libelle");
+    const posteId = champ(fd, "posteId");
+    const note = champ(fd, "note") || null;
+    const actif = id ? fd.get("actif") === "on" : true;
+    const ids = fd.getAll("partParticipant").map(String);
+    const valeurs = fd.getAll("partValeur").map(String);
+    const champs: Record<string, string> = {};
+    if (libelle.length < 2) champs.libelle = "Nom obligatoire (ex. Shopify).";
+    if (!(await prisma.poste.findFirst({ where: { id: posteId, activiteId: E } }))) champs.posteId = "Poste inconnu.";
+    const parts: { participantId: string; pourcentageBp: number }[] = [];
+    ids.forEach((participantId, i) => {
+      const brut = (valeurs[i] ?? "").trim();
+      if (!participantId || !brut) return;
+      const bp = saisieVersBp(brut);
+      if (bp === null || bp < 0 || bp > 10000) champs.parts = "Chaque part doit être entre 0 et 100 %.";
+      else if (bp > 0) parts.push({ participantId, pourcentageBp: bp });
+    });
+    const somme = parts.reduce((a, p) => a + p.pourcentageBp, 0);
+    if (!champs.parts && parts.length && somme !== 10000) champs.parts = `Les parts totalisent ${String(somme / 100).replace(".", ",")} % au lieu de 100 %.`;
+    if (Object.keys(champs).length) throw new ErreurMetier("Certains champs sont à corriger.", champs);
+    const connus = await prisma.participant.count({ where: { id: { in: parts.map((p) => p.participantId) }, activiteId: E } });
+    if (connus !== parts.length) throw new ErreurMetier("Participant inconnu.", { parts: "Participant inconnu." });
+    try {
+      await prisma.$transaction(async (tx) => {
+        let detailId = id;
+        if (id) {
+          const d = await tx.detailPoste.findFirst({ where: { id, activiteId: E } });
+          if (!d) throw new ErreurMetier("Détail introuvable.");
+          await tx.detailPoste.update({ where: { id }, data: { libelle, posteId, note, actif } });
+          await tx.partDetailPoste.deleteMany({ where: { detailId: id } });
+        } else {
+          detailId = (await tx.detailPoste.create({ data: { activiteId: E, posteId, libelle, note } })).id;
+        }
+        if (parts.length) await tx.partDetailPoste.createMany({ data: parts.map((p) => ({ ...p, detailId: detailId! })) });
+        await journaliser({ activiteId: E, auteur: u, action: id ? "detail_poste.modification" : "detail_poste.creation", entite: "DetailPoste", entiteId: detailId, resume: `Détail de poste ${libelle}${id && !actif ? " désactivé" : ""}` }, tx);
+      });
+    } catch (e) {
+      if (estDoublon(e)) throw new ErreurMetier("Ce détail existe déjà dans ce poste.", { libelle: "Déjà utilisé." });
+      throw e;
+    }
+    revalidatePath("/amari", "layout");
+    return { ok: true, message: id ? "Détail mis à jour. Les dépenses déjà saisies gardent leur répartition." : "Détail ajouté au poste." };
   });
 }

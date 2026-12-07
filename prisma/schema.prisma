@@ -41,6 +41,7 @@ model Activite {
   postes         Poste[]
   participants   Participant[]
   coutsFixes     CoutFixe[]
+  detailsPostes  DetailPoste[]
   tresorerie     MouvementTresorerie[]
   boutiques      Boutique[]
   imports        ImportLot[]
@@ -457,19 +458,52 @@ model Poste {
   depenses       Depense[]
   coutsFixes     CoutFixe[]
   amortissements Amortissement[]
+  details        DetailPoste[]
 
   @@unique([activiteId, libelle])
 }
 
+// Détail d'un poste (ex. Logiciels → Shopify) avec sa clé de répartition par
+// défaut entre participants. Une dépense peut y être rattachée : sa clé
+// pré-remplit la répartition, puis la clé appliquée reste figée sur la dépense.
+model DetailPoste {
+  id         String            @id @default(cuid())
+  activiteId String
+  posteId    String
+  libelle    String
+  note       String?
+  actif      Boolean           @default(true)
+  createdAt  DateTime          @default(now())
+  activite   Activite          @relation(fields: [activiteId], references: [id])
+  poste      Poste             @relation(fields: [posteId], references: [id])
+  parts      PartDetailPoste[]
+  depenses   Depense[]
+
+  @@unique([posteId, libelle])
+}
+
+model PartDetailPoste {
+  id            String      @id @default(cuid())
+  detailId      String
+  participantId String
+  // Part en points de base (2500 = 25 %)
+  pourcentageBp Int
+  detail        DetailPoste @relation(fields: [detailId], references: [id], onDelete: Cascade)
+  participant   Participant @relation(fields: [participantId], references: [id])
+
+  @@unique([detailId, participantId])
+}
+
 model Participant {
-  id           String        @id @default(cuid())
+  id           String            @id @default(cuid())
   activiteId   String
   nom          String
   // Clé de répartition par défaut, en points de base (6000 = 60 %)
   partDefautBp Int?
-  actif        Boolean       @default(true)
-  activite     Activite      @relation(fields: [activiteId], references: [id])
+  actif        Boolean           @default(true)
+  activite     Activite          @relation(fields: [activiteId], references: [id])
   parts        PartDepense[]
+  partsDetails PartDetailPoste[]
 
   @@unique([activiteId, nom])
 }
@@ -497,6 +531,8 @@ model Depense {
   posteId         String
   type            String // FIXE | PONCTUELLE
   coutFixeId      String?
+  // Détail du poste (ex. le logiciel précis), facultatif
+  detailId        String?
   tiers           String?
   note            String?
   dateReglement   String?
@@ -512,6 +548,7 @@ model Depense {
   activite        Activite      @relation(fields: [activiteId], references: [id])
   poste           Poste         @relation(fields: [posteId], references: [id])
   coutFixe        CoutFixe?     @relation(fields: [coutFixeId], references: [id])
+  detail          DetailPoste?  @relation(fields: [detailId], references: [id])
   parts           PartDepense[]
 
   @@index([activiteId, date])

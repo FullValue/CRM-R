@@ -14,6 +14,7 @@ export type SaisieDepense = {
   posteId: string;
   type: "FIXE" | "PONCTUELLE";
   coutFixeId: string | null;
+  detailId?: string | null;
   tiers: string | null;
   note: string | null;
   dateReglement: string | null;
@@ -36,6 +37,11 @@ async function valider(s: SaisieDepense, edition: boolean) {
   const poste = await prisma.poste.findFirst({ where: { id: s.posteId, activiteId: ESPACE_DEPENSES } });
   if (!poste) throw new ErreurMetier("Poste inconnu.", { posteId: "Poste inconnu." });
   if (!poste.actif && !edition) throw new ErreurMetier("Ce poste est désactivé pour les nouvelles saisies.", { posteId: "Poste désactivé." });
+  if (s.detailId) {
+    const detail = await prisma.detailPoste.findFirst({ where: { id: s.detailId, activiteId: ESPACE_DEPENSES } });
+    if (!detail) throw new ErreurMetier("Détail du poste inconnu.", { detailId: "Détail inconnu." });
+    if (detail.posteId !== s.posteId) throw new ErreurMetier("Ce détail appartient à un autre poste.", { detailId: "Autre poste." });
+  }
   if (s.coutFixeId) {
     const cf = await prisma.coutFixe.findFirst({ where: { id: s.coutFixeId, activiteId: ESPACE_DEPENSES } });
     if (!cf) throw new ErreurMetier("Coût fixe de référence inconnu.");
@@ -75,6 +81,7 @@ export async function creerDepense(s: SaisieDepense, auteur: UtilisateurCourant)
         posteId: s.posteId,
         type: s.type,
         coutFixeId: s.coutFixeId,
+        detailId: s.detailId ?? null,
         tiers: s.tiers,
         note: s.note,
         dateReglement: s.dateReglement,
@@ -106,6 +113,7 @@ export async function modifierDepense(id: string, s: SaisieDepense, auteur: Util
         posteId: s.posteId,
         type: s.type,
         coutFixeId: s.coutFixeId,
+        detailId: s.detailId ?? null,
         tiers: s.tiers,
         note: s.note,
         dateReglement: s.dateReglement,
@@ -124,8 +132,8 @@ export async function modifierDepense(id: string, s: SaisieDepense, auteur: Util
         resume: `Dépense « ${s.libelle} » modifiée`,
         motif: s.motif,
         details: {
-          avant: { date: avant.date, libelle: avant.libelle, montantCents: avant.montantCents, posteId: avant.posteId, type: avant.type, cle: avant.cleAppliquee },
-          apres: { date: s.date, libelle: s.libelle, montantCents: s.montantCents, posteId: s.posteId, type: s.type, cle },
+          avant: { date: avant.date, libelle: avant.libelle, montantCents: avant.montantCents, posteId: avant.posteId, detailId: avant.detailId, type: avant.type, cle: avant.cleAppliquee },
+          apres: { date: s.date, libelle: s.libelle, montantCents: s.montantCents, posteId: s.posteId, detailId: s.detailId ?? null, type: s.type, cle },
         },
       },
       tx,

@@ -3,15 +3,17 @@ import type { Prisma } from "@prisma/client";
 import type { Periode } from "@/lib/dates";
 
 export async function refsDepense() {
-  const [postes, participants, coutsFixes] = await Promise.all([
+  const [postes, participants, coutsFixes, details] = await Promise.all([
     prisma.poste.findMany({ where: { activiteId: "amari" }, orderBy: { libelle: "asc" } }),
     prisma.participant.findMany({ where: { activiteId: "amari" }, orderBy: { nom: "asc" } }),
     prisma.coutFixe.findMany({ where: { activiteId: "amari", actif: true }, orderBy: { libelle: "asc" } }),
+    prisma.detailPoste.findMany({ where: { activiteId: "amari" }, include: { parts: true }, orderBy: { libelle: "asc" } }),
   ]);
   return {
     postes: postes.map((p) => ({ id: p.id, libelle: p.libelle, actif: p.actif })),
     participants: participants.map((p) => ({ id: p.id, nom: p.nom, partDefautBp: p.partDefautBp, actif: p.actif })),
     coutsFixes: coutsFixes.map((c) => ({ id: c.id, libelle: c.libelle, posteId: c.posteId, montantCents: c.montantCents })),
+    details: details.map((d) => ({ id: d.id, posteId: d.posteId, libelle: d.libelle, actif: d.actif, parts: d.parts.map((p) => ({ participantId: p.participantId, pourcentageBp: p.pourcentageBp })) })),
   };
 }
 

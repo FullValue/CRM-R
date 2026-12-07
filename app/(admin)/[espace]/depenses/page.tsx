@@ -21,7 +21,7 @@ export default async function Depenses({ params, searchParams }: { params: Promi
   const sp = await searchParams;
   const periode = resoudrePeriode(sp);
   const [depenses, refs] = await Promise.all([
-    prisma.depense.findMany({ where: filtreDepenses(periode, sp), include: { poste: true, parts: true }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }),
+    prisma.depense.findMany({ where: filtreDepenses(periode, sp), include: { poste: true, detail: true, parts: true }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }),
     refsDepense(),
   ]);
   const actives = depenses.filter((d) => d.statut === "ACTIVE");
@@ -74,7 +74,10 @@ export default async function Depenses({ params, searchParams }: { params: Promi
                   {d.tiers && <div className="text-xs text-muted-foreground">{d.tiers}</div>}
                   {d.statut === "ANNULEE" && <div className="text-xs text-destructive">Annulée : {d.motifAnnulation}</div>}
                 </TableCell>
-                <TableCell className="text-sm">{d.poste.libelle}</TableCell>
+                <TableCell className="text-sm">
+                  {d.poste.libelle}
+                  {d.detail && <div className="text-xs text-muted-foreground">{d.detail.libelle}</div>}
+                </TableCell>
                 <TableCell>{d.type === "FIXE" ? <Badge variant="secondary">Fixe</Badge> : <Badge variant="outline">Ponctuelle</Badge>}</TableCell>
                 <TableCell className="text-right tabular-nums">{euros(d.montantCents)}</TableCell>
                 <TableCell className="text-sm">
