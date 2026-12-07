@@ -44,7 +44,7 @@ function lireDerniereZone() {
 const sansAbonnement = () => () => {};
 
 type Ligne = { cle: string; type: TypeVente; referenceId: string; formatId: string; quantite: string; prix: string; testeurId: string; ml: string };
-const LIBELLES_TYPE: Record<TypeVente, string> = { COMPLET: "Complet", BLISTER: "Blister", DECANTE: "Décante" };
+const LIBELLES_TYPE: Record<TypeVente, string> = { COMPLET: "Testeur", BLISTER: "Blister", DECANTE: "Décante" };
 type Provenance = "PROPOSEE" | "SAISIE" | "NON_RENSEIGNEE";
 
 function nouvelleCle() {
@@ -785,7 +785,7 @@ export function FormulaireVente({
             return (
               <div key={l.cle} className="flex justify-between gap-2">
                 <span>
-                  {Number(l.quantite) || 0} × {f.reference.libelle} {f.libelle}{l.type === "BLISTER" ? " · blister" : ""}
+                  {Number(l.quantite) || 0} × {f.reference.libelle} {f.libelle}{l.type === "BLISTER" ? " · blister" : " · testeur"}
                 </span>
                 <span className="tabular-nums">{euros((Number(l.quantite) || 0) * (pu ?? 0))}</span>
               </div>

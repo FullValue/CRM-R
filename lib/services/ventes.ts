@@ -15,7 +15,7 @@ import { ficheDeVente } from "./clients";
 
 export const ESPACE_VENTES = "pm";
 
-export const TYPES_VENTE = { COMPLET: "Parfum complet", BLISTER: "Parfum blister", DECANTE: "Décante" } as const;
+export const TYPES_VENTE = { COMPLET: "Parfum testeur", BLISTER: "Parfum blister", DECANTE: "Décante" } as const;
 export type TypeVente = keyof typeof TYPES_VENTE;
 
 /**
