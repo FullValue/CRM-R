@@ -1,3 +1,4 @@
+import { libellePaiement } from "@/lib/paiement";
 import type { Metadata } from "next";
 import { exigerUtilisateur } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
@@ -11,7 +12,6 @@ import { EntetePage } from "@/components/entete-page";
 import { Indicateur } from "@/components/indicateur";
 import Link from "next/link";
 import { ArrowRightIcon, MapPinIcon, PlusIcon } from "lucide-react";
-import { MOYENS_PAIEMENT, estMoyenPaiement } from "@/lib/domaine";
 
 export const metadata: Metadata = { title: "Mes ventes" };
 
@@ -74,7 +74,7 @@ export default async function MesVentes() {
                 </div>
                 {(v.moyenPaiement || v.lieuDepart || v.lieuArrivee) && (
                   <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
-                    {estMoyenPaiement(v.moyenPaiement) && <Badge variant="outline">{MOYENS_PAIEMENT[v.moyenPaiement]}</Badge>}
+                    {libellePaiement(v.moyenPaiement, v.reglements) && <Badge variant="outline">{libellePaiement(v.moyenPaiement, v.reglements)}</Badge>}
                     {(v.lieuDepart || v.lieuArrivee) && (
                       <span className="inline-flex min-w-0 items-center gap-1">
                         <MapPinIcon className="size-3 shrink-0" /> <span className="truncate">{v.lieuDepart ?? "—"}</span> <ArrowRightIcon className="size-3 shrink-0" /> <span className="truncate">{v.lieuArrivee ?? "—"}</span>

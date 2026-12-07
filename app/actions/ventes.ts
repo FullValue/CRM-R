@@ -34,6 +34,8 @@ const schemaVente = z.object({
   coutCommandeCents: z.number().nullable().optional(),
   regleeLe: z.string().nullable().optional(),
   moyenPaiement: z.string().nullable().optional(),
+  reglements: z.array(z.object({ moyen: z.string(), montantCents: z.number() })).max(5).nullable().optional(),
+  ville: z.string().trim().max(120).nullable().optional(),
   lieuDepart: z.string().trim().max(160).nullable().optional(),
   lieuArrivee: z.string().trim().max(160).nullable().optional(),
   sourceStock: z.enum(["CAMION", "DEPOT"]).nullable().optional(),

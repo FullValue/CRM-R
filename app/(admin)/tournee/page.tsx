@@ -1,9 +1,9 @@
+import { libellePaiement } from "@/lib/paiement";
 import type { Metadata } from "next";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { ajouterJours, aujourdhui, dateLongue } from "@/lib/dates";
 import { EntetePage } from "@/components/entete-page";
-import { MOYENS_PAIEMENT, estMoyenPaiement } from "@/lib/domaine";
 import { Tournee, type ArretTournee } from "@/components/mobile/tournee";
 import { etatCamion } from "@/lib/requetes/camion";
 import { AlerteCamion } from "@/components/camion/alerte-camion";
@@ -46,7 +46,7 @@ export default async function PageTournee() {
     effective: v.livraisonEffective,
     montantCents: v.montantCents,
     reglee: Boolean(v.regleeLe),
-    paiement: estMoyenPaiement(v.moyenPaiement) ? MOYENS_PAIEMENT[v.moyenPaiement] : null,
+    paiement: libellePaiement(v.moyenPaiement, v.reglements),
     depart: v.lieuDepart,
     arrivee: v.lieuArrivee,
     commentaire: v.commentaire,

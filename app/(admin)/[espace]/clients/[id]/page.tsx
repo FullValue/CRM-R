@@ -1,3 +1,4 @@
+import { libellePaiement } from "@/lib/paiement";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -6,7 +7,6 @@ import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { ficheClient } from "@/lib/requetes/clients";
 import { euros, nombre } from "@/lib/argent";
 import { dateCourte } from "@/lib/dates";
-import { MOYENS_PAIEMENT, estMoyenPaiement } from "@/lib/domaine";
 import { EntetePage, Section } from "@/components/entete-page";
 import { Indicateur } from "@/components/indicateur";
 import { ModifierClient } from "@/components/clients";
@@ -87,7 +87,7 @@ export default async function FicheClient({ params }: { params: Promise<{ espace
                     {v.statut === "ANNULEE" && <Badge variant="destructive" className="ml-2">Annulée</Badge>}
                   </TableCell>
                   <TableCell className="text-sm">{v.lignes.map((l) => `${l.quantite} × ${l.referenceLibelle} ${l.formatLibelle}`).join(", ")}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{estMoyenPaiement(v.moyenPaiement) ? MOYENS_PAIEMENT[v.moyenPaiement] : v.regleeLe ? "—" : "À encaisser"}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{libellePaiement(v.moyenPaiement, v.reglements) ?? (v.regleeLe ? "—" : "À encaisser")}</TableCell>
                   <TableCell className="text-right tabular-nums">{euros(v.montantCents)}</TableCell>
                 </TableRow>
               ))}

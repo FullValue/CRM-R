@@ -1,3 +1,4 @@
+import { erreurReglements, lireReglements } from "@/lib/paiement";
 import { prisma, estDoublon, type Tx } from "@/lib/db";
 import { journaliser } from "@/lib/audit";
 import { lireReglages } from "@/lib/reglages";
@@ -39,6 +40,10 @@ export type SaisieVente = {
   coutCommandeCents?: number | null;
   regleeLe?: string | null;
   moyenPaiement?: string | null;
+  /** Paiement en plusieurs moyens : moyenPaiement vaut alors MIXTE. */
+  reglements?: { moyen: string; montantCents: number }[] | null;
+  /** Ville de la vente, retrouvée d'après la position du vendeur. */
+  ville?: string | null;
   lieuDepart?: string | null;
   lieuArrivee?: string | null;
   /** Parfumerie Mobile : stock puisé au dépôt ou dans le camion (défaut selon le canal). */
@@ -113,7 +118,11 @@ function valider(s: SaisieVente, reglages: Awaited<ReturnType<typeof lireReglage
   if (s.coutCommandeCents !== undefined && s.coutCommandeCents !== null && (s.coutCommandeCents < 0 || !Number.isInteger(s.coutCommandeCents)))
     champs.coutCommande = "Prix de touche de commande invalide.";
   if (s.regleeLe && !estDateIso(s.regleeLe)) champs.regleeLe = "Date de règlement invalide.";
-  if (s.moyenPaiement && !estMoyenPaiementPropose(s.moyenPaiement)) champs.moyenPaiement = "Moyen de paiement non accepté : espèces, carte ou virement.";
+  if (s.moyenPaiement === "MIXTE") {
+    if (!s.regleeLe) champs.moyenPaiement = "Un paiement en plusieurs moyens suppose une vente réglée.";
+    else if (!s.reglements || s.reglements.length < 2) champs.moyenPaiement = "Indiquez au moins deux moyens de paiement.";
+  } else if (s.moyenPaiement && !estMoyenPaiementPropose(s.moyenPaiement)) champs.moyenPaiement = "Moyen de paiement non accepté : espèces, carte ou virement.";
+  if ((s.ville ?? "").length > 120) champs.ville = "120 caractères au maximum.";
   if ((s.lieuDepart ?? "").length > 160) champs.lieuDepart = "160 caractères au maximum.";
   if ((s.lieuArrivee ?? "").length > 160) champs.lieuArrivee = "160 caractères au maximum.";
   if (s.livraison?.date && !estDateIso(s.livraison.date)) champs.livraisonDate = "Date de livraison invalide.";
@@ -220,6 +229,13 @@ export async function enregistrerVente(
         });
       }
       const r = rentabiliteVente(lignes, s.coutCommandeCents ?? null);
+      // Paiement en plusieurs moyens : la somme des parts doit faire le total de la vente.
+      let mixte: { moyen: string; montantCents: number }[] | null = null;
+      if (s.moyenPaiement === "MIXTE" && s.reglements) {
+        const erreur = erreurReglements(s.reglements, r.montantCents);
+        if (erreur) throw new ErreurMetier(erreur, { moyenPaiement: erreur });
+        mixte = s.reglements.map((x) => ({ moyen: x.moyen, montantCents: x.montantCents }));
+      }
       const zone = s.zoneId ? await tx.zone.findFirst({ where: { id: s.zoneId, activiteId: espace, active: true } }) : null;
       if (s.zoneId && !zone) throw new ErreurMetier("Zone inconnue ou désactivée.", { zone: "Zone inconnue." });
 
@@ -252,6 +268,8 @@ export async function enregistrerVente(
           coutSource: r.coutSource,
           regleeLe: s.regleeLe ?? null,
           moyenPaiement: s.moyenPaiement || null,
+          reglements: mixte ? JSON.stringify(mixte) : null,
+          ville: s.ville?.trim() || null,
           lieuDepart: s.lieuDepart?.trim() || null,
           lieuArrivee: s.lieuArrivee?.trim() || null,
           livraisonEtat: s.livraison?.etat ?? "AUCUNE",
@@ -431,6 +449,15 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
         ...(stockModifie ? { stockSync: "A_SYNCHRONISER" } : {}),
       },
     });
+    // Paiement en plusieurs moyens : l'écart de montant d'une correction est
+    // reporté sur la dernière part ; s'il la rendrait nulle, le détail est retiré.
+    const parts = lireReglements(v.reglements);
+    if (parts.length && r.montantCents !== v.montantCents) {
+      const ecart = r.montantCents - v.montantCents;
+      const derniere = parts[parts.length - 1];
+      const ajuste = derniere.montantCents + ecart > 0 ? [...parts.slice(0, -1), { ...derniere, montantCents: derniere.montantCents + ecart }] : null;
+      await tx.vente.update({ where: { id: venteId }, data: { reglements: ajuste ? JSON.stringify(ajuste) : null } });
+    }
     // Le flux d'encaissement suit le montant corrigé : un flux n'est compté qu'une fois.
     await tx.mouvementTresorerie.updateMany({ where: { venteId, annule: false }, data: { montantCents: r.montantCents } });
     const apres = photo(maj, lignes);

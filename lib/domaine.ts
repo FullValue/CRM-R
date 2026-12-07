@@ -48,6 +48,7 @@ export const MOYENS_PAIEMENT = {
   VIREMENT: "Virement",
   LYDIA: "Lydia / Wero",
   CHEQUE: "Chèque",
+  MIXTE: "Plusieurs moyens",
 } as const;
 export type MoyenPaiement = keyof typeof MOYENS_PAIEMENT;
 /**

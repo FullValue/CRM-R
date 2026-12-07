@@ -289,7 +289,13 @@ model Vente {
   coutSource         String // COMMANDE | LIGNES | A_COMPLETER
   // Règlement (FIN-03)
   regleeLe           String? // date de règlement AAAA-MM-JJ, null = non réglée
-  moyenPaiement      String? // ESPECES | CARTE | VIREMENT | LYDIA | CHEQUE
+  moyenPaiement      String? // ESPECES | CARTE | VIREMENT | LYDIA | CHEQUE | MIXTE
+  // Paiement en plusieurs moyens (moyenPaiement = MIXTE) : JSON
+  // [{ "moyen": "CARTE", "montantCents": 3000 }, …], somme = montant de la vente.
+  reglements         String?
+  // Ville où la vente a eu lieu, d'après la position du vendeur (adresse
+  // retrouvée à la saisie ; les coordonnées ne sont pas conservées).
+  ville              String?
   // Trajet de la vente (point de départ du vendeur, point de remise au client)
   lieuDepart         String?
   lieuArrivee        String?

@@ -18,6 +18,7 @@ import { declarerVente } from "@/app/actions/ventes";
 import type { DonneesFormulaireVente } from "@/lib/requetes/pm";
 import { centsVersSaisie, euros, saisieVersCents } from "@/lib/argent";
 import { suggererZone } from "@/lib/calcul/geo";
+import { adresseDepuisPosition, positionPrecise, zoneDuCodePostal, type AdresseTrouvee } from "@/lib/geo-adresse";
 import { CANAUX, EMPLACEMENTS, MOYENS_PAIEMENT, MOYENS_PAIEMENT_PROPOSES, emplacementParDefaut, type Emplacement, type MoyenPaiement } from "@/lib/domaine";
 import { ControleSegmente } from "@/components/mobile/controle-segmente";
 import type { IssueVente } from "@/lib/services/ventes";
@@ -86,6 +87,10 @@ export function FormulaireVente({
   const provenance: Provenance = provenanceSaisie ?? (zoneDefaut ? "SAISIE" : "NON_RENSEIGNEE");
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [geoEtat, setGeoEtat] = useState<"inactif" | "recherche" | "refus" | "indisponible" | "imprecise" | "ok">("inactif");
+  const [adresse, setAdresse] = useState<(AdresseTrouvee & { precisionM: number }) | null>(null);
+  // Paiement en plusieurs moyens : un montant par moyen, le dernier laissé vide reçoit le reste.
+  const [mixte, setMixte] = useState(false);
+  const [montantsMixte, setMontantsMixte] = useState<Record<string, string>>({});
   const [reglee, setReglee] = useState(true);
   const [moyenPaiement, setMoyenPaiement] = useState<MoyenPaiement>("CARTE");
   // Le point de départ change rarement d'une vente à l'autre : on reprend le dernier utilisé sur l'appareil.
@@ -132,6 +137,24 @@ export function FormulaireVente({
     return Number.isInteger(q) && q > 0 && pu !== null ? acc + q * pu : acc;
   }, 0);
 
+  // Parts du paiement en plusieurs moyens : un seul montant laissé vide reçoit le reste.
+  const partsMixte = useMemo(() => {
+    const saisis = MOYENS_PAIEMENT_PROPOSES.map((m) => ({ moyen: m, brut: (montantsMixte[m] ?? "").trim() }));
+    const remplis = saisis.filter((x) => x.brut !== "");
+    const invalide = remplis.some((x) => saisieVersCents(x.brut) === null);
+    const somme = remplis.reduce((a, x) => a + (saisieVersCents(x.brut) ?? 0), 0);
+    const vides = saisis.filter((x) => x.brut === "");
+    const reste = total - somme;
+    // Le reste va au premier moyen laissé vide : carte, puis espèces, puis virement.
+    const ordre = ["CARTE", "ESPECES", "VIREMENT"] as const;
+    const auto = reste > 0 && remplis.length > 0 ? (ordre.find((m) => vides.some((v) => v.moyen === m)) ?? null) : null;
+    const parts = [
+      ...remplis.map((x) => ({ moyen: x.moyen, montantCents: saisieVersCents(x.brut) ?? 0 })),
+      ...(auto ? [{ moyen: auto, montantCents: reste }] : []),
+    ].filter((x) => x.montantCents > 0);
+    return { parts, invalide, reste: auto ? 0 : reste, auto };
+  }, [montantsMixte, total]);
+
   const nbArticles = lignes.reduce((a, l) => (l.type === "DECANTE" ? (l.testeurId ? a + 1 : a) : formats.has(l.formatId) ? a + (Number(l.quantite) || 0) : a), 0);
 
   // Avertit avant de quitter la page avec une saisie en cours (changement d'espace, VEN-02).
@@ -145,28 +168,38 @@ export function FormulaireVente({
 
   const majLigne = (cleLigne: string, p: Partial<Ligne>) => setLignes((ls) => ls.map((l) => (l.cle === cleLigne ? { ...l, ...p } : l)));
 
-  const localiser = () => {
+  const localiser = async () => {
     if (!("geolocation" in navigator)) {
       setGeoEtat("indisponible");
       return;
     }
     setGeoEtat("recherche");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        // La position reste dans le navigateur : seule la zone est transmise (GEO-02).
-        const s = suggererZone({ lat: pos.coords.latitude, lng: pos.coords.longitude, precisionM: pos.coords.accuracy }, donnees.zones);
-        if (!s) {
-          setGeoEtat(pos.coords.accuracy > 5000 ? "imprecise" : "indisponible");
-          return;
-        }
-        setSuggestion(s.zone.id);
-        setZoneId(s.zone.id);
-        setProvenance("PROPOSEE");
-        setGeoEtat("ok");
-      },
-      (err) => setGeoEtat(err.code === err.PERMISSION_DENIED ? "refus" : "indisponible"),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
-    );
+    let pos: GeolocationPosition;
+    try {
+      pos = await positionPrecise();
+    } catch (err) {
+      setGeoEtat((err as GeolocationPositionError)?.code === 1 ? "refus" : "indisponible");
+      return;
+    }
+    const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+    // Adresse et ville exactes (service de l'État) ; les coordonnées ne quittent pas le téléphone.
+    let trouvee: AdresseTrouvee | null = null;
+    try {
+      trouvee = await adresseDepuisPosition(lat, lng, AbortSignal.timeout(6000));
+    } catch {}
+    if (trouvee) {
+      setAdresse({ ...trouvee, precisionM: Math.round(accuracy) });
+      setLieuArrivee((a) => a || trouvee.libelle);
+    } else setAdresse(null);
+    // Zone : d'après le code postal si possible, sinon la zone la plus proche.
+    const parCodePostal = trouvee ? zoneDuCodePostal(trouvee.codePostal, donnees.zones) : null;
+    const zone = parCodePostal ?? suggererZone({ lat, lng, precisionM: accuracy }, donnees.zones)?.zone ?? null;
+    if (zone) {
+      setSuggestion(zone.id);
+      setZoneId(zone.id);
+      setProvenance("PROPOSEE");
+    }
+    setGeoEtat(zone || trouvee ? "ok" : accuracy > 5000 ? "imprecise" : "indisponible");
   };
 
   const choisirZone = (v: string) => {
@@ -210,6 +243,11 @@ export function FormulaireVente({
       if (peutModifierPrix && l.prix !== "" && (saisieVersCents(l.prix) === null || (saisieVersCents(l.prix) ?? 0) < 0)) e[`ligne-${i}-prix`] = "Prix invalide.";
     });
     if (donnees.zoneObligatoire && !zoneId) e.zone = "La zone de vente est obligatoire.";
+    if (reglee && mixte) {
+      if (partsMixte.invalide) e.moyenPaiement = "Montant mal saisi (ex. 12,50).";
+      else if (partsMixte.parts.length < 2) e.moyenPaiement = "Indiquez au moins deux moyens avec leur montant.";
+      else if (partsMixte.reste !== 0) e.moyenPaiement = partsMixte.reste > 0 ? `Il reste ${euros(partsMixte.reste)} à répartir.` : `Les montants dépassent le total de ${euros(-partsMixte.reste)}.`;
+    }
     if (admin && coutCommande !== "" && saisieVersCents(coutCommande) === null) e.coutCommande = "Montant invalide.";
     return e;
   };
@@ -240,7 +278,9 @@ export function FormulaireVente({
       coutCommandeCents: admin && coutCommande !== "" ? saisieVersCents(coutCommande) : null,
       regleeLe: reglee ? dateVente : null,
       // Le moyen de paiement n'a de sens qu'une fois la vente réglée.
-      moyenPaiement: reglee ? moyenPaiement : null,
+      moyenPaiement: reglee ? (mixte ? "MIXTE" : moyenPaiement) : null,
+      reglements: reglee && mixte ? partsMixte.parts : null,
+      ville: adresse?.ville ?? null,
       lieuDepart: lieuDepart.trim() || null,
       lieuArrivee: lieuArrivee.trim() || null,
       sourceStock: source,
@@ -280,6 +320,9 @@ export function FormulaireVente({
     setLivraisonCreneau("");
     setLivraisonVille("");
     setLieuArrivee("");
+    setMontantsMixte({});
+    setMixte(false);
+    setAdresse(null);
     setErreurs({});
     setMessage(null);
     setIncertain(false);
@@ -530,18 +573,27 @@ export function FormulaireVente({
                   ))}
                 </SelectContent>
               </Select>
-              <Button type="button" variant="outline" size="icon-lg" className="size-11" onClick={localiser} aria-label="Proposer une zone à partir de ma position" disabled={geoEtat === "recherche"}>
+              <Button type="button" variant="outline" size="icon-lg" className="size-11" onClick={localiser} aria-label="Me localiser : zone et adresse actuelles" disabled={geoEtat === "recherche"}>
                 {geoEtat === "recherche" ? <Spinner /> : <LocateFixedIcon />}
               </Button>
             </div>
             <FieldDescription>
-              {geoEtat === "ok" && "Zone proposée d'après votre position. Vous pouvez la remplacer."}
+              {geoEtat === "ok" && !adresse && "Zone proposée d'après votre position. Vous pouvez la remplacer."}
               {geoEtat === "refus" && "Localisation refusée : choisissez la zone dans la liste."}
-              {geoEtat === "indisponible" && "Aucune zone plausible à proximité : choisissez dans la liste."}
+              {geoEtat === "indisponible" && "Position introuvable : activez la localisation précise du téléphone ou choisissez dans la liste."}
               {geoEtat === "imprecise" && "Position trop imprécise : choisissez dans la liste."}
-              {geoEtat === "inactif" && "Le bouton propose une zone ; la position précise n'est pas conservée."}
-              {geoEtat === "recherche" && "Recherche de la position…"}
+              {geoEtat === "inactif" && "Le bouton trouve votre adresse et votre ville ; les coordonnées GPS ne sont pas conservées."}
+              {geoEtat === "recherche" && "Recherche de la position précise…"}
             </FieldDescription>
+            {adresse && (
+              <div className="flex items-start gap-2 rounded-xl bg-[var(--crm-fill)] px-3 py-2 text-sm">
+                <MapPinIcon className="mt-0.5 size-4 shrink-0 text-[var(--crm-accent)]" aria-hidden="true" />
+                <span className="min-w-0">
+                  <strong className="block">{adresse.ville}</strong>
+                  <span className="text-muted-foreground">{adresse.libelle} · précision ±{adresse.precisionM} m</span>
+                </span>
+              </div>
+            )}
             {zoneId && (
               <Badge variant="outline" className="w-fit">
                 {provenance === "PROPOSEE" ? "Provenance : proposée" : "Provenance : choisie"}
@@ -552,7 +604,7 @@ export function FormulaireVente({
         </div>
         <Field data-invalid={!!erreurs.moyenPaiement || undefined}>
           <FieldLabel>Moyen de paiement</FieldLabel>
-          <div className="crm-paiements" role="radiogroup" aria-label="Moyen de paiement">
+          {!mixte && <div className="crm-paiements" role="radiogroup" aria-label="Moyen de paiement">
             {MOYENS_PAIEMENT_PROPOSES.map((m) => {
               const Icone = ICONES_PAIEMENT[m];
               return (
@@ -562,7 +614,45 @@ export function FormulaireVente({
                 </button>
               );
             })}
-          </div>
+          </div>}
+          {mixte && (
+            <div className="space-y-2">
+              {MOYENS_PAIEMENT_PROPOSES.map((m) => {
+                const Icone = ICONES_PAIEMENT[m];
+                const auto = partsMixte.auto === m;
+                return (
+                  <label key={m} className="flex min-h-12 items-center gap-3 rounded-2xl bg-[var(--crm-fill)] px-3 py-2">
+                    <Icone className="size-5 shrink-0" aria-hidden="true" />
+                    <span className="flex-1 text-sm font-medium">{COURTS_PAIEMENT[m]}</span>
+                    <span className="relative w-32">
+                      <Input
+                        inputMode="decimal"
+                        aria-label={`Montant en ${COURTS_PAIEMENT[m].toLowerCase()}`}
+                        className="h-10 pr-7 text-right tabular-nums"
+                        placeholder={auto ? centsVersSaisie(partsMixte.parts.find((x) => x.moyen === m)?.montantCents ?? 0) : "0"}
+                        value={montantsMixte[m] ?? ""}
+                        onChange={(e) => setMontantsMixte((v) => ({ ...v, [m]: e.target.value }))}
+                      />
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">€</span>
+                    </span>
+                  </label>
+                );
+              })}
+              <p className={cn("text-sm", partsMixte.reste !== 0 || partsMixte.invalide ? "text-destructive" : "text-muted-foreground")}>
+                {partsMixte.invalide
+                  ? "Montant mal saisi (ex. 12,50)."
+                  : partsMixte.reste === 0
+                    ? `Réparti : ${partsMixte.parts.map((x) => `${COURTS_PAIEMENT[x.moyen]} ${euros(x.montantCents)}`).join(" + ")}`
+                    : partsMixte.reste > 0
+                      ? `Reste ${euros(partsMixte.reste)} à répartir sur ${euros(total)}.`
+                      : `Dépasse le total de ${euros(-partsMixte.reste)}.`}
+                {partsMixte.auto && " (le reste est mis automatiquement)"}
+              </p>
+            </div>
+          )}
+          <Button type="button" variant="ghost" size="sm" className="w-fit" onClick={() => setMixte((v) => !v)}>
+            {mixte ? "Un seul moyen de paiement" : "Payer avec plusieurs moyens (ex. carte + espèces)"}
+          </Button>
           {erreurs.moyenPaiement && <FieldError>{erreurs.moyenPaiement}</FieldError>}
         </Field>
         <Field orientation="horizontal" className="min-h-12 rounded-2xl bg-[var(--crm-fill)] px-3 py-2">
@@ -707,7 +797,10 @@ export function FormulaireVente({
           </div>
           <div className="flex justify-between gap-2 text-muted-foreground">
             <span>Paiement</span>
-            <span>{MOYENS_PAIEMENT[moyenPaiement]}{reglee ? "" : " · à encaisser"}</span>
+            <span className="text-right">
+              {mixte && partsMixte.parts.length ? partsMixte.parts.map((x) => `${COURTS_PAIEMENT[x.moyen]} ${euros(x.montantCents)}`).join(" + ") : MOYENS_PAIEMENT[mixte ? "MIXTE" : moyenPaiement]}
+              {reglee ? "" : " · à encaisser"}
+            </span>
           </div>
           {(lieuDepart || lieuArrivee) && (
             <div className="flex justify-between gap-2 text-muted-foreground">
