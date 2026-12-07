@@ -159,7 +159,9 @@ export async function mouvementStockManuel(espace: string, formatId: string, fd:
     const f = await prisma.format.findFirst({ where: { id: formatId, activiteId: espace } });
     if (!f) throw new ErreurMetier("Format introuvable.");
     const mode = champ(fd, "mode");
-    const valeur = Number(champ(fd, "quantite"));
+    const saisie = champ(fd, "quantite").trim();
+    if (!saisie) throw new ErreurMetier("Indiquez une quantité.", { quantite: "Quantité obligatoire." });
+    const valeur = Number(saisie);
     const motif = champ(fd, "motif") || (mode === "ENTREE" ? "Ajout manuel" : mode === "RETRAIT" ? "Retrait manuel" : mode === "INVENTAIRE" ? "Correction après comptage" : "");
     // Parfumerie Mobile : le mouvement touche le dépôt ou le camion.
     const emplacement = espace === "pm" && champ(fd, "emplacement") === "CAMION" ? "CAMION" : "DEPOT";

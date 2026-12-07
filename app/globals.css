@@ -1286,6 +1286,23 @@ html[data-mode="livraison"] .crm-recherche-app:focus-within { background: #23232
 html[data-mode="livraison"] .crm-content [data-slot="alert"] { background: rgb(255 214 10 / 10%) !important; color: var(--foreground); }
 html[data-mode="livraison"] :is(.crm-content) [data-slot="badge"][data-variant="secondary"] { background: var(--crm-wash); color: var(--crm-accent); }
 html[data-mode="livraison"] :is(.crm-content) [data-slot="badge"][data-variant="outline"] { color: var(--foreground); }
+/* Ton sur ton : tout fond blanc figé du thème clair repasse en sombre. */
+html[data-mode="livraison"] :is([data-slot="tabs-trigger"][data-state="active"], [data-slot="toggle-group-item"][data-state="on"]) { background: var(--crm-accent) !important; color: #0b0b0c !important; box-shadow: none !important; }
+html[data-mode="livraison"] :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):focus-visible, html[data-mode="livraison"] [data-slot="input-group"]:focus-within { background: #232326 !important; }
+html[data-mode="livraison"] :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"])[aria-invalid="true"] { background: color-mix(in srgb, var(--destructive) 16%, transparent) !important; }
+html[data-mode="livraison"] .crm-filter :is([data-slot="select-trigger"], [data-slot="input"], [data-slot="input-group"]), html[data-mode="livraison"] .crm-filter-details > summary { background: var(--crm-carte) !important; color: var(--foreground); box-shadow: 0 0 0 .5px rgb(255 255 255 / 10%) !important; }
+html[data-mode="livraison"] .crm-filter-extra { background: rgb(255 255 255 / 4%); }
+html[data-mode="livraison"] :is(.crm-kpi[data-vedette="true"] .crm-kpi-arrow, .crm-activity-actions a:hover, .crm-workspace-link[aria-current]) { background: var(--crm-fill-fort); border-color: transparent; color: var(--foreground); }
+html[data-mode="livraison"] :is(.crm-mobile-sheet .crm-nav > .crm-nav-link, .crm-mobile-sheet .crm-nav-group) { background: var(--crm-carte); }
+html[data-mode="livraison"] .crm-workspace-link { color: var(--muted-foreground); }
+html[data-mode="livraison"] :is(.crm-workspace-link:hover, .crm-workspace-link[aria-current]) { color: var(--foreground); }
+html[data-mode="livraison"] .crm-pyramide li { background: rgb(126 226 168 / 7%); }
+html[data-mode="livraison"] .crm-pyramide li[data-etage="1"] { background: rgb(126 226 168 / 12%); }
+html[data-mode="livraison"] .crm-pyramide li[data-etage="2"] { background: rgb(126 226 168 / 18%); }
+html[data-mode="livraison"] .crm-pyramide li[data-etage="accords"] { background: transparent; }
+html[data-mode="livraison"] .crm-pyramide li small { color: rgb(245 245 247 / 60%); }
+html[data-mode="livraison"] .crm-feuille-poignee { background: rgb(255 255 255 / 22%); }
+html[data-mode="livraison"] .crm-tabbar-vendeur a[aria-current="page"] .crm-tabbar-icone { background: var(--crm-accent); color: #0b0b0c; }
 html[data-mode="livraison"] :is(.crm-content) [data-slot="table-row"]:hover { background: rgb(255 255 255 / 4%); }
 html[data-mode="livraison"] [data-slot="sheet-content"] { background: rgb(22 22 24 / 94%); color: var(--foreground); }
 html[data-mode="livraison"] .crm-mobile-sheet :is(.crm-nav > .crm-nav-link, .crm-nav-group) { background: var(--crm-carte); }

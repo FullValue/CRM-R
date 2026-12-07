@@ -600,7 +600,7 @@ export function FormulaireVente({
           <Textarea id="commentaire" rows={2} maxLength={500} value={commentaire} onChange={(e) => setCommentaire(e.target.value)} placeholder="Informations utiles uniquement" />
         </Field>
 
-        {PLANIFICATION_LIVRAISONS && <details className="rounded-2xl bg-white p-4 text-sm shadow-[var(--crm-ombre)]">
+        {PLANIFICATION_LIVRAISONS && <details className="rounded-2xl bg-[var(--crm-carte)] p-4 text-sm shadow-[var(--crm-ombre)]">
           <summary className="cursor-pointer font-medium">Livraison {admin ? "" : "souhaitée"} (facultatif)</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Field>
@@ -620,7 +620,7 @@ export function FormulaireVente({
         </details>}
 
         {admin && (
-          <div className="grid gap-4 sm:grid-cols-3 rounded-2xl bg-white p-4 shadow-[var(--crm-ombre)]">
+          <div className="grid gap-4 sm:grid-cols-3 rounded-2xl bg-[var(--crm-carte)] p-4 shadow-[var(--crm-ombre)]">
             <Field>
               <FieldLabel>Vendeur</FieldLabel>
               <Select value={vendeurId || "moi"} onValueChange={(v) => setVendeurId(v === "moi" ? "" : v)}>

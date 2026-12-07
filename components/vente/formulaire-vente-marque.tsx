@@ -42,7 +42,27 @@ export function FormulaireVenteMarque({ espace, options, aujourdhui }: { espace:
   }, 0);
   const maj = (c: number, p: Partial<Ligne>) => setLignes((ls) => ls.map((l) => (l.cle === c ? { ...l, ...p } : l)));
 
+  /** Contrôle sur place : un prix ou une quantité mal saisis ne doivent jamais être remplacés en silence. */
+  function verifier(): Record<string, string> {
+    const e: Record<string, string> = {};
+    lignes.forEach((l, i) => {
+      if (!l.formatId) e[`ligne-${i}-format`] = "Choisissez un parfum ou retirez la ligne.";
+      const q = Number(l.quantite);
+      if (!l.quantite.trim() || !Number.isInteger(q) || q <= 0) e[`ligne-${i}-quantite`] = "Quantité entière positive.";
+      if (l.prix.trim() && saisieVersCents(l.prix) === null) e[`ligne-${i}-prix`] = "Prix invalide (ex. 12,50).";
+    });
+    if (!date) e.dateVente = "Date obligatoire.";
+    return e;
+  }
+
   function envoyer() {
+    const erreurs = verifier();
+    if (Object.keys(erreurs).length) {
+      setChamps(erreurs);
+      toast.error("Certains champs sont à corriger.");
+      return;
+    }
+    setChamps({});
     demarrer(async () => {
       const r = await declarerVenteMarque(espace, {
         cleIdempotence: cle,
@@ -52,7 +72,7 @@ export function FormulaireVenteMarque({ espace, options, aujourdhui }: { espace:
         canal,
         zoneId: null,
         zoneProvenance: "NON_RENSEIGNEE",
-        lignes: lignes.filter((l) => l.formatId).map((l) => ({ formatId: l.formatId, quantite: Number(l.quantite), prixUnitaireCents: l.prix.trim() ? saisieVersCents(l.prix) : null })),
+        lignes: lignes.map((l) => ({ formatId: l.formatId, quantite: Number(l.quantite), prixUnitaireCents: l.prix.trim() ? saisieVersCents(l.prix) : null })),
         regleeLe: reglee ? date : null,
         moyenPaiement: reglee ? moyen : null,
       });
@@ -77,7 +97,8 @@ export function FormulaireVenteMarque({ espace, options, aujourdhui }: { espace:
           </div>
           <div className="space-y-2">
             <Label htmlFor="vm-date">Date de vente</Label>
-            <Input id="vm-date" type="date" value={date} max={aujourdhui} onChange={(e) => setDate(e.target.value)} />
+            <Input id="vm-date" type="date" value={date} max={aujourdhui} onChange={(e) => setDate(e.target.value)} aria-invalid={!!champs.dateVente || undefined} />
+            {champs.dateVente && <p className="text-sm text-destructive">{champs.dateVente}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="vm-canal">Canal</Label>
@@ -94,14 +115,19 @@ export function FormulaireVenteMarque({ espace, options, aujourdhui }: { espace:
             const o = options.find((x) => x.id === l.formatId);
             return (
               <div key={l.cle} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_90px_120px_auto] sm:items-end">
-                <ChoixFormat nom={`format-${l.cle}`} options={options} valeur={l.formatId} onChange={(id) => maj(l.cle, { formatId: id })} invalide={!!champs[`ligne-${i}-format`]} />
+                <div className="space-y-1">
+                  <ChoixFormat nom={`format-${l.cle}`} options={options} valeur={l.formatId} onChange={(id) => maj(l.cle, { formatId: id })} invalide={!!champs[`ligne-${i}-format`]} />
+                  {champs[`ligne-${i}-format`] && <p className="text-xs text-destructive">{champs[`ligne-${i}-format`]}</p>}
+                </div>
                 <label className="space-y-1 text-xs text-muted-foreground">
                   Quantité
-                  <Input inputMode="numeric" value={l.quantite} onChange={(e) => maj(l.cle, { quantite: e.target.value })} />
+                  <Input inputMode="numeric" value={l.quantite} aria-invalid={!!champs[`ligne-${i}-quantite`] || undefined} onChange={(e) => maj(l.cle, { quantite: e.target.value })} />
+                  {champs[`ligne-${i}-quantite`] && <span className="block text-destructive">{champs[`ligne-${i}-quantite`]}</span>}
                 </label>
                 <label className="space-y-1 text-xs text-muted-foreground">
                   Prix unitaire
-                  <Input inputMode="decimal" value={l.prix} onChange={(e) => maj(l.cle, { prix: e.target.value })} placeholder={o ? euros(o.prixCents) : "catalogue"} />
+                  <Input inputMode="decimal" value={l.prix} onChange={(e) => maj(l.cle, { prix: e.target.value })} placeholder={o ? euros(o.prixCents) : "catalogue"} aria-invalid={!!champs[`ligne-${i}-prix`] || undefined} />
+                  {champs[`ligne-${i}-prix`] && <span className="block text-destructive">{champs[`ligne-${i}-prix`]}</span>}
                 </label>
                 {lignes.length > 1 ? (
                   <Button type="button" variant="ghost" size="icon" aria-label="Retirer l'article" onClick={() => setLignes((ls) => ls.filter((x) => x.cle !== l.cle))}><TrashIcon /></Button>

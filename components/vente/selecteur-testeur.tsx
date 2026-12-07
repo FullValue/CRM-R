@@ -34,7 +34,7 @@ export function SelecteurTesteur({ id, testeurs, valeur, onChoisir, invalide }: 
           data-invalide={invalide || undefined}
           className={cn(
             "crm-choix flex min-h-12 w-full items-center gap-3 rounded-xl bg-[var(--crm-fill)] px-3 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40 data-[invalide=true]:shadow-[0_0_0_1px_var(--destructive)]",
-            choisi && "bg-white shadow-[0_0_0_1px_var(--crm-accent)]",
+            choisi && "bg-[var(--crm-carte)] shadow-[0_0_0_1px_var(--crm-accent)]",
           )}
         >
           <SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -61,7 +61,7 @@ export function SelecteurTesteur({ id, testeurs, valeur, onChoisir, invalide }: 
         </SheetHeader>
         <CommandPrimitive className="flex min-h-0 flex-1 flex-col" loop>
           <div className="px-4 pb-2">
-            <div className="flex h-12 items-center gap-2 rounded-xl bg-[var(--crm-fill)] px-3 focus-within:bg-white focus-within:shadow-[0_0_0_1px_var(--crm-accent)]">
+            <div className="flex h-12 items-center gap-2 rounded-xl bg-[var(--crm-fill)] px-3 focus-within:bg-[var(--crm-carte)] focus-within:shadow-[0_0_0_1px_var(--crm-accent)]">
               <SearchIcon className="size-4 text-muted-foreground" aria-hidden="true" />
               <CommandPrimitive.Input autoFocus placeholder="Nom, code ou marque" className="h-full w-full bg-transparent text-base outline-none placeholder:text-muted-foreground" />
             </div>

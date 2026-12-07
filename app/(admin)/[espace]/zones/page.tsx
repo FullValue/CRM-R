@@ -24,6 +24,9 @@ export default async function Zones({ params, searchParams }: { params: Promise<
   const sp = await searchParams;
   const periode = resoudrePeriode(sp);
   const where = { ...filtreVentes(periode, { provenance: sp.provenance }), statut: "CONFIRMEE" };
+  // Les liens vers le journal gardent la période et la provenance choisies ici.
+  const suite = new URLSearchParams(Object.entries({ periode: sp.periode, du: sp.du, au: sp.au, provenance: sp.provenance }).filter((e): e is [string, string] => !!e[1])).toString();
+  const filtres = suite ? `&${suite}` : "";
   const [zones, ventes] = await Promise.all([
     prisma.zone.findMany({ where: { activiteId: "pm" }, orderBy: { libelle: "asc" } }),
     prisma.vente.findMany({ where, select: { zoneId: true, zoneProvenance: true, montantCents: true } }),
@@ -89,7 +92,7 @@ export default async function Zones({ params, searchParams }: { params: Promise<
               {lignes.map(({ z, a }) => (
                 <TableRow key={z.id}>
                   <TableCell className="font-medium">
-                    <Link className="hover:underline" href={`/pm/ventes?zone=${z.id}${sp.periode ? `&periode=${sp.periode}` : ""}`}>
+                    <Link className="hover:underline" href={`/pm/ventes?zone=${z.id}${filtres}`}>
                       {z.libelle}
                     </Link>
                   </TableCell>
@@ -109,7 +112,7 @@ export default async function Zones({ params, searchParams }: { params: Promise<
               ))}
               <TableRow className="bg-muted/40">
                 <TableCell className="font-medium">
-                  <Link className="hover:underline" href={`/pm/ventes?zone=aucune${sp.periode ? `&periode=${sp.periode}` : ""}`}>
+                  <Link className="hover:underline" href={`/pm/ventes?zone=aucune${filtres}`}>
                     Zone non renseignée
                   </Link>
                 </TableCell>

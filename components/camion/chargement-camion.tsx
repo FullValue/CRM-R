@@ -90,7 +90,8 @@ export function ChargementCamion({ articles }: { articles: ArticleCamion[] }) {
     const brut = seuils[a.id];
     if (brut === undefined) return;
     const v = Number(brut);
-    if (!Number.isInteger(v) || v < 0 || v === a.seuil) {
+    // Case vidée : on garde le seuil actuel plutôt que de couper l'alerte (0).
+    if (String(brut).trim() === "" || !Number.isInteger(v) || v < 0 || v === a.seuil) {
       setSeuils((s) => sansCle(s, a.id));
       return;
     }

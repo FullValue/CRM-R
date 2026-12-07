@@ -31,6 +31,8 @@ const nextConfig: NextConfig = {
     // Même durée pour une page préchargée au survol (static) : sans cela elle
     // resterait affichée telle quelle pendant 5 minutes.
     staleTimes: { dynamic: 30, static: 30 },
+    // Import CSV : fichiers acceptés jusqu'à 2 Mo (1 Mo par défaut).
+    serverActions: { bodySizeLimit: "2mb" },
   },
   turbopack: {
     root: racine(),

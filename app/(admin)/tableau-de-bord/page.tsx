@@ -118,7 +118,10 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
   const nbVentes = [...caParEspace.values()].reduce((a, e) => a + e.nb, 0);
   const maisonCents = maisonParPm.reduce((a, c) => a + c.quantite * (c.ligneVente?.prixUnitaireCents ?? 0), 0);
   const detailCanaux = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([c, v]) => `${CANAUX[c as keyof typeof CANAUX] ?? c} ${euros(v)}`).join(" · ");
-  const lienVentes: Record<EspaceId, string> = { pm: "/pm/ventes", maya: "/maya/ventes", amari: "/amari/ventes" };
+  // Le détail d'une carte s'ouvre sur la même période que la vue d'ensemble.
+  const suitePeriode = new URLSearchParams(Object.entries({ periode: sp.periode, du: sp.du, au: sp.au }).filter((e): e is [string, string] => !!e[1])).toString();
+  const q = suitePeriode ? `?${suitePeriode}` : "";
+  const lienVentes: Record<EspaceId, string> = { pm: `/pm/ventes${q}`, maya: `/maya/ventes${q}`, amari: `/amari/ventes${q}` };
   const produits: ProduitStock[] = references
     .filter((r) => r.formats.length > 0 && estEspace(r.activiteId))
     .map((r) => ({

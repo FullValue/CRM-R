@@ -52,7 +52,8 @@ export async function creerLotAction(espace: string, fd: FormData): Promise<Resu
         fraisFlaconnageCents: type === "PRODUCTION" ? fraisOptionnels(fd, "ligneFraisFlaconnage", i) : null,
         fraisAutresCents: type === "PRODUCTION" ? fraisOptionnels(fd, "ligneFraisAutres", i) : null,
       }))
-      .filter((l) => l.formatId);
+      // Seule une ligne laissée entièrement vide est ignorée : une ligne remplie sans parfum est signalée.
+      .filter((l, i) => l.formatId || String(fd.getAll("ligneQuantite")[i] ?? "").trim() !== "");
     const fraisTxt = champ(fd, "frais");
     const frais = fraisTxt === "" ? 0 : saisieVersCents(fraisTxt);
     if (frais === null) throw new ErreurMetier("Frais invalides.", { frais: "Montant invalide." });
