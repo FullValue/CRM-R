@@ -651,6 +651,12 @@ model Boutique {
   nom            String
   domaine        String? // xxx.myshopify.com
   jetonChiffre   String? // AES-256-GCM, jamais réaffiché
+  // Accès durable (app du Dev Dashboard, même organisation) : identifiants
+  // client, jeton de 24 h renouvelé côté serveur. Sans échéance, le jeton
+  // est celui, permanent, d'une ancienne app personnalisée.
+  clientId       String?
+  secretChiffre  String? // AES-256-GCM, jamais réaffiché
+  jetonExpireLe  DateTime?
   emplacementId  String? // gid://shopify/Location/…
   droitEcriture  Boolean         @default(false)
   statut         String          @default("NON_CONFIGUREE") // NON_CONFIGUREE | ACTIVE | ERREUR

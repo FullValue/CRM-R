@@ -140,7 +140,7 @@ export function FormulaireReglages({ valeurs }: { valeurs: Record<string, string
   );
 }
 
-export function ConfigurerBoutique({ b }: { b: { id: string; nom: string; domaine: string | null; emplacementId: string | null; droitEcriture: boolean; aJeton: boolean } }) {
+export function ConfigurerBoutique({ b }: { b: { id: string; nom: string; domaine: string | null; emplacementId: string | null; droitEcriture: boolean; clientId: string | null; aSecret: boolean; aJetonPermanent: boolean } }) {
   return (
     <DialogueFormulaire
       declencheur={
@@ -149,12 +149,21 @@ export function ConfigurerBoutique({ b }: { b: { id: string; nom: string; domain
         </Button>
       }
       titre={`Connexion · ${b.nom}`}
-      description="Application privée Shopify, permissions minimales : read_products, read_inventory (et write_inventory si l'écriture est autorisée). Le jeton est chiffré côté serveur et jamais réaffiché."
+      description="App créée dans le Dev Dashboard de la même organisation Shopify que la boutique, installée sur la boutique, droits read_products, read_inventory et read_locations. Le CRM obtient lui-même un jeton de 24 h et le renouvelle. Le secret est chiffré côté serveur et jamais réaffiché."
       action={(fd) => enregistrerBoutique(b.id, fd)}
     >
       <ChampTexte nom="domaine" libelle="Domaine" defaultValue={b.domaine ?? ""} placeholder="boutique.myshopify.com" />
-      <ChampTexte nom="jeton" libelle="Jeton d'accès Admin API" type="password" autoComplete="off" placeholder={b.aJeton ? "•••••••• (inchangé si vide)" : "shpat_…"} />
+      <ChampTexte nom="clientId" libelle="Client ID de l'app" defaultValue={b.clientId ?? ""} autoComplete="off" />
+      <ChampTexte nom="clientSecret" libelle="Secret client" type="password" autoComplete="off" placeholder={b.aSecret ? "•••••••• (inchangé si vide)" : "Secret de l'app"} />
       <ChampTexte nom="emplacementId" libelle="Emplacement suivi" defaultValue={b.emplacementId ?? ""} placeholder="gid://shopify/Location/123456789" />
+      <ChampTexte
+        nom="jeton"
+        libelle="Ou jeton permanent d'une ancienne app personnalisée"
+        type="password"
+        autoComplete="off"
+        placeholder={b.aJetonPermanent ? "•••••••• (inchangé si vide)" : "shpat_… (facultatif)"}
+        aide="Uniquement pour une app créée dans l'admin Shopify avant leur fin. Ne collez pas un jeton de 24 h : il cesserait de fonctionner le lendemain."
+      />
       <ChampCase nom="droitEcriture" libelle="Envoyer les ajustements de stock terrain à Shopify" defaut={b.droitEcriture} aide="Sans ce droit, les sorties restent « stock à synchroniser » et se rapprochent manuellement." />
     </DialogueFormulaire>
   );

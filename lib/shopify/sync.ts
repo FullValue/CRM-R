@@ -1,21 +1,60 @@
 import { prisma } from "@/lib/db";
 import { journaliser } from "@/lib/audit";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
-import { ErreurShopify, MUT_AJUSTEMENT, REQ_BOUTIQUE, REQ_VARIANTES_PAR_SKU, requeteShopify } from "./client";
+import { horodatage } from "@/lib/dates";
+import { DROITS_REQUIS, ErreurShopify, MUT_AJUSTEMENT, REQ_TEST, REQ_VARIANTES_PAR_SKU, requeteShopify } from "./client";
+import { modeAcces } from "./acces";
 
-/** Teste les accès d'une boutique et mémorise l'état (SHP-02). */
+export type ResultatTestShopify = {
+  shop: { name: string; myshopifyDomain: string };
+  currentAppInstallation: { accessScopes: { handle: string }[] } | null;
+  productVariants: { nodes: { id: string; sku: string | null; inventoryItem: { id: string } | null }[] };
+  location: { id: string; name: string; isActive: boolean } | null;
+};
+
+/** Droits interdits ici : toute écriture, clients et commandes. */
+const DROIT_INTERDIT = /^(write_|unauthenticated_write_)|customer|order/;
+
+/** Vérifie la réponse du test en lecture seule ; renvoie les problèmes trouvés. */
+export function analyserTest(data: ResultatTestShopify, attendu: { domaine: string; emplacementId: string }) {
+  const problemes: string[] = [];
+  if (data.shop.myshopifyDomain.toLowerCase() !== attendu.domaine.toLowerCase()) problemes.push(`La boutique répond ${data.shop.myshopifyDomain}, pas ${attendu.domaine}.`);
+  const droits = data.currentAppInstallation?.accessScopes.map((s) => s.handle) ?? [];
+  const manquants = DROITS_REQUIS.filter((d) => !droits.includes(d) && !(d === "read_inventory" && droits.includes("write_inventory")));
+  if (manquants.length) problemes.push(`Droits manquants : ${manquants.join(", ")}.`);
+  const enTrop = droits.filter((d) => DROIT_INTERDIT.test(d));
+  if (enTrop.length) problemes.push(`Droits trop larges à retirer de l'app : ${enTrop.join(", ")}.`);
+  const variante = data.productVariants.nodes[0];
+  if (!variante) problemes.push("Aucune variante lisible : vérifiez read_products et le catalogue.");
+  if (!data.location) problemes.push(`Emplacement ${attendu.emplacementId} introuvable dans cette boutique.`);
+  else if (!data.location.isActive) problemes.push(`L'emplacement « ${data.location.name} » est désactivé.`);
+  const resume = `${data.shop.name} (${data.shop.myshopifyDomain}) · droits : ${droits.join(", ") || "aucun"} · variante : ${variante ? (variante.sku ?? variante.id) : "aucune"} · emplacement : ${data.location ? data.location.name : "introuvable"}`;
+  return { ok: problemes.length === 0, problemes, resume };
+}
+
+/**
+ * Teste les accès d'une boutique en lecture seule et mémorise l'état (SHP-02).
+ * Ne lance ni synchronisation, ni écriture, ni abonnement aux notifications.
+ */
 export async function testerBoutique(boutiqueId: string, auteur: UtilisateurCourant) {
   const b = await prisma.boutique.findUniqueOrThrow({ where: { id: boutiqueId } });
-  try {
-    const data = await requeteShopify<{ shop: { name: string }; locations: { nodes: { id: string; name: string; isActive: boolean }[] } }>(b, REQ_BOUTIQUE);
-    await prisma.boutique.update({ where: { id: b.id }, data: { statut: "ACTIVE", derniereErreur: null, derniereSyncOk: new Date() } });
-    await journaliser({ activiteId: b.activiteId, auteur, action: "shopify.test", entite: "Boutique", entiteId: b.id, resume: `Connexion Shopify réussie (${data.shop.name})` });
-    return { ok: true as const, message: `Connexion réussie : ${data.shop.name}. Emplacements : ${data.locations.nodes.map((l) => `${l.name} (${l.id})`).join(", ") || "aucun"}.` };
-  } catch (e) {
-    const message = e instanceof ErreurShopify ? e.message : "Erreur inattendue.";
+  const echec = async (message: string) => {
     await prisma.boutique.update({ where: { id: b.id }, data: { statut: "ERREUR", derniereErreur: message } });
     await journaliser({ activiteId: b.activiteId, auteur, action: "shopify.erreur", entite: "Boutique", entiteId: b.id, resume: `Échec du test Shopify : ${message}` });
     return { ok: false as const, message };
+  };
+  if (!b.domaine) return echec("Domaine non enregistré.");
+  if (!b.emplacementId) return echec("Emplacement non enregistré : renseignez gid://shopify/Location/… avant de tester.");
+  try {
+    const data = await requeteShopify<ResultatTestShopify>(b, REQ_TEST, { emplacement: b.emplacementId });
+    const r = analyserTest(data, { domaine: b.domaine, emplacementId: b.emplacementId });
+    if (!r.ok) return echec(`${r.problemes.join(" ")} (${r.resume})`);
+    await prisma.boutique.update({ where: { id: b.id }, data: { statut: "ACTIVE", derniereErreur: null, derniereSyncOk: new Date() } });
+    await journaliser({ activiteId: b.activiteId, auteur, action: "shopify.test", entite: "Boutique", entiteId: b.id, resume: `Connexion Shopify vérifiée en lecture seule : ${r.resume}` });
+    const renouvellement = modeAcces(b) === "identifiants" ? ` Jeton valable jusqu'au ${horodatage(b.jetonExpireLe)}, renouvelé automatiquement.` : " Jeton permanent (ancienne app personnalisée).";
+    return { ok: true as const, message: `Connexion vérifiée : ${r.resume}.${renouvellement}` };
+  } catch (e) {
+    return echec(e instanceof ErreurShopify ? e.message : "Erreur inattendue.");
   }
 }
 

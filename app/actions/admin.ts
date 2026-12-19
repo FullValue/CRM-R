@@ -106,24 +106,38 @@ export async function enregistrerBoutique(id: string, fd: FormData): Promise<Res
     const b = await prisma.boutique.findUnique({ where: { id } });
     if (!b) throw new ErreurMetier("Boutique introuvable.");
     const domaine = champ(fd, "domaine").toLowerCase();
+    const clientId = champ(fd, "clientId");
+    const secret = String(fd.get("clientSecret") ?? "").trim();
     const jeton = String(fd.get("jeton") ?? "").trim();
     const emplacementId = champ(fd, "emplacementId") || null;
     if (domaine && !/^[a-z0-9-]+\.myshopify\.com$/.test(domaine)) throw new ErreurMetier("Domaine attendu : boutique.myshopify.com", { domaine: "Format invalide." });
     if (emplacementId && !/^gid:\/\/shopify\/Location\/\d+$/.test(emplacementId)) throw new ErreurMetier("Emplacement attendu : gid://shopify/Location/123", { emplacementId: "Format invalide." });
-    let jetonChiffre: string | undefined;
-    if (jeton) {
+    if (clientId && !/^[A-Za-z0-9_-]{8,128}$/.test(clientId)) throw new ErreurMetier("Client ID invalide.", { clientId: "Copiez le Client ID de l'app (Dev Dashboard → Paramètres)." });
+    if (jeton && (clientId || secret)) throw new ErreurMetier("Choisissez un seul mode : identifiants client (recommandé) ou jeton permanent.", { jeton: "Laissez vide si vous utilisez les identifiants client." });
+    if (secret && !clientId && !b.clientId) throw new ErreurMetier("Renseignez le Client ID avec le secret.", { clientId: "Obligatoire avec le secret." });
+    if (clientId && !secret && !b.secretChiffre) throw new ErreurMetier("Renseignez le secret client.", { clientSecret: "Obligatoire la première fois." });
+    const chiffre = (v: string) => {
       try {
-        jetonChiffre = chiffrer(jeton);
+        return chiffrer(v);
       } catch {
         throw new ErreurMetier("Chiffrement indisponible : la variable CHIFFREMENT_CLE du serveur est absente ou invalide.");
       }
-    }
+    };
+    // Changer d'identifiants ou de jeton invalide le jeton en cache.
+    const identifiantsChanges = (clientId && clientId !== b.clientId) || !!secret;
+    const acces = jeton
+      ? { jetonChiffre: chiffre(jeton), jetonExpireLe: null, clientId: null, secretChiffre: null }
+      : identifiantsChanges
+        ? { clientId: clientId || b.clientId, ...(secret ? { secretChiffre: chiffre(secret) } : {}), jetonChiffre: null, jetonExpireLe: null }
+        : {};
+    const changement = jeton || identifiantsChanges || domaine !== (b.domaine ?? "");
+    const configuree = !!domaine && !!(jeton || clientId || b.clientId || b.jetonChiffre);
     await prisma.boutique.update({
       where: { id },
-      data: { domaine: domaine || null, emplacementId, droitEcriture: fd.get("droitEcriture") === "on", ...(jetonChiffre ? { jetonChiffre } : {}), statut: domaine && (jetonChiffre || b.jetonChiffre) ? (jetonChiffre ? "NON_CONFIGUREE" : b.statut) : "NON_CONFIGUREE" },
+      data: { domaine: domaine || null, emplacementId, droitEcriture: fd.get("droitEcriture") === "on", ...acces, statut: configuree ? (changement ? "NON_CONFIGUREE" : b.statut) : "NON_CONFIGUREE" },
     });
-    // Le jeton n'est jamais journalisé.
-    await journaliser({ activiteId: b.activiteId, auteur: g, action: "shopify.configuration", entite: "Boutique", entiteId: id, resume: `Boutique ${b.nom} configurée${jeton ? " (jeton remplacé)" : ""}` });
+    // Ni le jeton ni le secret ne sont journalisés.
+    await journaliser({ activiteId: b.activiteId, auteur: g, action: "shopify.configuration", entite: "Boutique", entiteId: id, resume: `Boutique ${b.nom} configurée${jeton ? " (jeton permanent remplacé)" : identifiantsChanges ? " (identifiants client remplacés)" : ""}` });
     revalidatePath("/admin/shopify");
     return { ok: true, message: "Boutique enregistrée. Testez la connexion avant d'ouvrir les échanges." };
   });

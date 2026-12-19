@@ -52,9 +52,9 @@ export default async function Shopify() {
                 <span className="text-muted-foreground">Domaine</span>
                 <span>{b.domaine ?? "—"}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Jeton</span>
-                <span>{b.jetonChiffre ? "Enregistré (chiffré)" : "Absent"}</span>
+              <div className="flex justify-between gap-3">
+                <span className="text-muted-foreground">Accès</span>
+                <span className="text-right">{b.clientId && b.secretChiffre ? `Identifiants client · jeton ${b.jetonExpireLe ? `jusqu'au ${horodatage(b.jetonExpireLe)}` : "à obtenir"}` : b.jetonChiffre ? "Jeton permanent (chiffré)" : "Absent"}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Écriture du stock</span>
@@ -67,7 +67,7 @@ export default async function Shopify() {
               {b.derniereErreur && <p className="text-destructive">{b.derniereErreur}</p>}
             </CardContent>
             <CardFooter className="flex-col items-start gap-2">
-              <ConfigurerBoutique b={{ id: b.id, nom: b.nom, domaine: b.domaine, emplacementId: b.emplacementId, droitEcriture: b.droitEcriture, aJeton: !!b.jetonChiffre }} />
+              <ConfigurerBoutique b={{ id: b.id, nom: b.nom, domaine: b.domaine, emplacementId: b.emplacementId, droitEcriture: b.droitEcriture, clientId: b.clientId, aSecret: !!b.secretChiffre, aJetonPermanent: !!b.jetonChiffre && !b.jetonExpireLe }} />
               <ActionsBoutique id={b.id} />
             </CardFooter>
           </Card>
