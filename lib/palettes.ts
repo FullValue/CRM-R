@@ -12,7 +12,7 @@ export const PALETTES = {
 export type Palette = keyof typeof PALETTES;
 export type PalettesEspaces = Record<EspaceId, Palette>;
 
-export const PALETTES_DEFAUT: PalettesEspaces = { maya: "encre", amari: "terre", pm: "foret" };
+export const PALETTES_DEFAUT: PalettesEspaces = { maya: "encre", amari: "terre", sansmarque: "graphite", pm: "foret" };
 
 export function estPalette(valeur: string | undefined): valeur is Palette {
   return valeur !== undefined && Object.hasOwn(PALETTES, valeur);

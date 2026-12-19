@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { ESPACES, estEspaceDepenses } from "@/lib/domaine";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { bpVersPourcent, euros } from "@/lib/argent";
@@ -16,13 +17,13 @@ export const metadata: Metadata = { title: "Dépenses" };
 
 export default async function Depenses({ params, searchParams }: { params: Promise<{ espace: string }>; searchParams: Promise<FiltresDepenses & { periode?: string; du?: string; au?: string }> }) {
   const { espace } = await params;
-  if (espace !== "amari") notFound();
+  if (!estEspaceDepenses(espace)) notFound();
   await exigerEspaceAdmin(espace);
   const sp = await searchParams;
   const periode = resoudrePeriode(sp);
   const [depenses, refs] = await Promise.all([
-    prisma.depense.findMany({ where: filtreDepenses(periode, sp), include: { poste: true, detail: true, parts: true }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }),
-    refsDepense(),
+    prisma.depense.findMany({ where: filtreDepenses(espace, periode, sp), include: { poste: true, detail: true, parts: true }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }),
+    refsDepense(espace),
   ]);
   const actives = depenses.filter((d) => d.statut === "ACTIVE");
   const total = actives.reduce((a, d) => a + d.montantCents, 0);
@@ -31,9 +32,9 @@ export default async function Depenses({ params, searchParams }: { params: Promi
   return (
     <div className="space-y-6">
       <EntetePage
-        titre="Dépenses · Amari"
+        titre={`Dépenses · ${ESPACES[espace].nom}`}
         description="Dépenses enregistrées, fixes ou ponctuelles, avec leur répartition. Une dépense corrigée garde la trace de la modification ; une dépense annulée reste identifiable et sort des totaux actifs."
-        actions={<NouvelleDepense refs={refs} aujourdhui={auj} />}
+        actions={<NouvelleDepense espace={espace} refs={refs} aujourdhui={auj} />}
       />
       <BarreFiltres
         periode
@@ -96,8 +97,8 @@ export default async function Depenses({ params, searchParams }: { params: Promi
                 <TableCell>
                   {d.statut === "ACTIVE" && (
                     <div className="flex justify-end">
-                      <ModifierDepense refs={refs} depense={d} aujourdhui={auj} />
-                      <AnnulerDepense id={d.id} libelle={d.libelle} />
+                      <ModifierDepense espace={espace} refs={refs} depense={d} aujourdhui={auj} />
+                      <AnnulerDepense espace={espace} id={d.id} libelle={d.libelle} />
                     </div>
                   )}
                 </TableCell>

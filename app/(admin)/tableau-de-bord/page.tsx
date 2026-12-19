@@ -1,7 +1,7 @@
 import { EmblemeAmari, NomMarque, SigleRdm } from "@/components/mot-marque";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowUpRightIcon, PlusIcon, TruckIcon } from "lucide-react";
+import { ArrowUpRightIcon, PackageOpenIcon, PlusIcon, TruckIcon } from "lucide-react";
 import { exigerAdmin } from "@/lib/auth/acces";
 import { exigerDeverrouille } from "@/lib/auth/pin";
 import { prisma } from "@/lib/db";
@@ -28,6 +28,7 @@ export const metadata: Metadata = { title: "Vue d'ensemble" };
 const ESPACES_NAV = {
   maya: { href: "/maya/catalogue", icone: MarqueMaya },
   amari: { href: "/amari/finances", icone: EmblemeAmari },
+  sansmarque: { href: "/sansmarque/finances", icone: PackageOpenIcon },
   pm: { href: "/pm/tableau-de-bord", icone: SigleRdm },
 };
 
@@ -43,6 +44,12 @@ const RACCOURCIS: Record<EspaceId, { titre: string; href: string }[]> = {
     { titre: "Séries de production", href: "/amari/lots" },
     { titre: "Coûts de revient", href: "/amari/couts" },
     { titre: "Amortissements", href: "/amari/amortissements" },
+  ],
+  sansmarque: [
+    { titre: "Ventes", href: "/sansmarque/ventes" },
+    { titre: "Séries de production", href: "/sansmarque/lots" },
+    { titre: "Coûts de revient", href: "/sansmarque/couts" },
+    { titre: "Dépenses", href: "/sansmarque/depenses" },
   ],
   pm: [
     { titre: "Nouvelle vente", href: "/pm/ventes/nouvelle" },
@@ -121,7 +128,7 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
   // Le détail d'une carte s'ouvre sur la même période que la vue d'ensemble.
   const suitePeriode = new URLSearchParams(Object.entries({ periode: sp.periode, du: sp.du, au: sp.au }).filter((e): e is [string, string] => !!e[1])).toString();
   const q = suitePeriode ? `?${suitePeriode}` : "";
-  const lienVentes: Record<EspaceId, string> = { pm: `/pm/ventes${q}`, maya: `/maya/ventes${q}`, amari: `/amari/ventes${q}` };
+  const lienVentes: Record<EspaceId, string> = { pm: `/pm/ventes${q}`, maya: `/maya/ventes${q}`, amari: `/amari/ventes${q}`, sansmarque: `/sansmarque/ventes${q}` };
   const produits: ProduitStock[] = references
     .filter((r) => r.formats.length > 0 && estEspace(r.activiteId))
     .map((r) => ({
@@ -158,7 +165,7 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
                 <Link href={href} className="crm-rond">
                   <span><Icone aria-hidden="true" /></span>
                   <strong>{ESPACES[espace].court}</strong>
-                  <small>{espace === "pm" ? "Ventes" : espace === "amari" ? "Finances" : "Catalogue"}</small>
+                  <small>{espace === "pm" ? "Ventes" : espace === "amari" || espace === "sansmarque" ? "Finances" : "Catalogue"}</small>
                 </Link>
               </CouleurEspace>
             );

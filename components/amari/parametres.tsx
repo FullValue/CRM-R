@@ -27,22 +27,22 @@ function Declencheur({ edition, libelle, ...props }: { edition: boolean; libelle
   );
 }
 
-export function EditerPoste({ poste }: { poste?: { id: string; libelle: string; actif: boolean } }) {
+export function EditerPoste({ espace, poste }: { espace: string; poste?: { id: string; libelle: string; actif: boolean } }) {
   return (
-    <DialogueFormulaire declencheur={<Declencheur edition={!!poste} libelle={poste?.libelle ?? "Poste"} />} titre={poste ? "Modifier le poste" : "Nouveau poste"} action={(fd) => enregistrerPoste(poste?.id ?? null, fd)}>
+    <DialogueFormulaire declencheur={<Declencheur edition={!!poste} libelle={poste?.libelle ?? "Poste"} />} titre={poste ? "Modifier le poste" : "Nouveau poste"} action={(fd) => enregistrerPoste(espace, poste?.id ?? null, fd)}>
       <ChampTexte nom="libelle" libelle="Libellé" defaultValue={poste?.libelle} required />
       {poste && <ChampCase nom="actif" libelle="Actif pour les nouvelles saisies" defaut={poste.actif} aide="Un poste désactivé reste visible sur les dépenses existantes." />}
     </DialogueFormulaire>
   );
 }
 
-export function EditerParticipant({ participant }: { participant?: { id: string; nom: string; partDefautBp: number | null; actif: boolean } }) {
+export function EditerParticipant({ espace, participant }: { espace: string; participant?: { id: string; nom: string; partDefautBp: number | null; actif: boolean } }) {
   return (
     <DialogueFormulaire
       declencheur={<Declencheur edition={!!participant} libelle={participant?.nom ?? "Participant"} />}
       titre={participant ? "Modifier le participant" : "Nouveau participant"}
       description="La part par défaut pré-remplit la répartition ; la clé réellement appliquée reste figée sur chaque dépense."
-      action={(fd) => enregistrerParticipant(participant?.id ?? null, fd)}
+      action={(fd) => enregistrerParticipant(espace, participant?.id ?? null, fd)}
     >
       <ChampTexte nom="nom" libelle="Nom" defaultValue={participant?.nom} required />
       <ChampTexte nom="partDefaut" libelle="Part par défaut (%)" inputMode="decimal" defaultValue={participant?.partDefautBp != null ? String(participant.partDefautBp / 100).replace(".", ",") : ""} />
@@ -51,13 +51,13 @@ export function EditerParticipant({ participant }: { participant?: { id: string;
   );
 }
 
-export function EditerCoutFixe({ cout, postes }: { cout?: { id: string; libelle: string; posteId: string; montantCents: number; periodicite: string; actif: boolean }; postes: { id: string; libelle: string }[] }) {
+export function EditerCoutFixe({ espace, cout, postes }: { espace: string; cout?: { id: string; libelle: string; posteId: string; montantCents: number; periodicite: string; actif: boolean }; postes: { id: string; libelle: string }[] }) {
   return (
     <DialogueFormulaire
       declencheur={<Declencheur edition={!!cout} libelle={cout?.libelle ?? "Coût fixe"} />}
       titre={cout ? "Modifier le coût fixe" : "Nouveau coût fixe"}
       description="Modèle de référence : il sert de base à la saisie d'une dépense et n'est jamais compté tel quel."
-      action={(fd) => enregistrerCoutFixe(cout?.id ?? null, fd)}
+      action={(fd) => enregistrerCoutFixe(espace, cout?.id ?? null, fd)}
     >
       <ChampTexte nom="libelle" libelle="Libellé" defaultValue={cout?.libelle} required />
       <div className="grid gap-4 sm:grid-cols-2">
@@ -122,14 +122,14 @@ function PartsDetail({ participants, detail }: { participants: ParticipantRef[];
 }
 
 /** Ajout ou modification d'un détail de poste (ex. Logiciels → Shopify). */
-export function EditerDetail({ posteId, postes, participants, detail }: { posteId: string; postes: { id: string; libelle: string }[]; participants: ParticipantRef[]; detail?: DetailEditable }) {
+export function EditerDetail({ espace, posteId, postes, participants, detail }: { espace: string; posteId: string; postes: { id: string; libelle: string }[]; participants: ParticipantRef[]; detail?: DetailEditable }) {
   const libelleBouton = detail ? detail.libelle : "Détail";
   return (
     <DialogueFormulaire
       declencheur={<Declencheur edition={!!detail} libelle={libelleBouton} />}
       titre={detail ? "Modifier le détail" : "Nouveau détail"}
       description="Le nom précis (ex. le logiciel) et qui en paie quelle part. Cette clé pré-remplit la répartition des dépenses rattachées à ce détail."
-      action={(fd) => enregistrerDetailPoste(detail?.id ?? null, fd)}
+      action={(fd) => enregistrerDetailPoste(espace, detail?.id ?? null, fd)}
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <ChampTexte nom="libelle" libelle="Nom" placeholder="ex. Shopify, Canva…" defaultValue={detail?.libelle} required />

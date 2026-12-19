@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { ESPACES, estEspaceDepenses } from "@/lib/domaine";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { bpVersPourcent, euros } from "@/lib/argent";
@@ -23,17 +24,17 @@ function cumul<T>(lignes: T[], cle: (l: T) => string | null, montant: (l: T) => 
 
 export default async function Parametres({ params }: { params: Promise<{ espace: string }> }) {
   const { espace } = await params;
-  if (espace !== "amari") notFound();
+  if (!estEspaceDepenses(espace)) notFound();
   await exigerEspaceAdmin(espace);
   const [postes, participants, depenses, parts] = await Promise.all([
     prisma.poste.findMany({
-      where: { activiteId: "amari" },
+      where: { activiteId: espace },
       include: { _count: { select: { depenses: true } }, details: { include: { parts: true }, orderBy: [{ actif: "desc" }, { libelle: "asc" }] } },
       orderBy: [{ actif: "desc" }, { libelle: "asc" }],
     }),
-    prisma.participant.findMany({ where: { activiteId: "amari" }, orderBy: { nom: "asc" } }),
-    prisma.depense.findMany({ where: { activiteId: "amari", statut: "ACTIVE" }, select: { posteId: true, detailId: true, montantCents: true, _count: { select: { parts: true } } } }),
-    prisma.partDepense.findMany({ where: { depense: { activiteId: "amari", statut: "ACTIVE" } }, select: { participantId: true, montantCents: true, depense: { select: { posteId: true, detailId: true } } } }),
+    prisma.participant.findMany({ where: { activiteId: espace }, orderBy: { nom: "asc" } }),
+    prisma.depense.findMany({ where: { activiteId: espace, statut: "ACTIVE" }, select: { posteId: true, detailId: true, montantCents: true, _count: { select: { parts: true } } } }),
+    prisma.partDepense.findMany({ where: { depense: { activiteId: espace, statut: "ACTIVE" } }, select: { participantId: true, montantCents: true, depense: { select: { posteId: true, detailId: true } } } }),
   ]);
 
   const sommeDefaut = participants.filter((p) => p.actif).reduce((a, p) => a + (p.partDefautBp ?? 0), 0);
@@ -51,7 +52,7 @@ export default async function Parametres({ params }: { params: Promise<{ espace:
     <div className="space-y-8">
       <EntetePage
         titre="Postes et participants"
-        description="Qui participe aux dépenses d'Amari, le détail de chaque poste (ex. le logiciel précis) avec la part de chacun, et ce que chacun a réellement dépensé."
+        description={`Qui participe aux dépenses de ${ESPACES[espace].nom}, le détail de chaque poste (ex. le logiciel précis) avec la part de chacun, et ce que chacun a réellement dépensé.`}
       />
 
       <Card>
@@ -62,7 +63,7 @@ export default async function Parametres({ params }: { params: Promise<{ espace:
             {sommeDefaut !== 10000 && " (≠ 100 % : à compléter lors de la saisie)"}. Dépensé = total des parts sur les dépenses actives.
           </CardDescription>
           <CardAction>
-            <EditerParticipant />
+            <EditerParticipant espace={espace} />
           </CardAction>
         </CardHeader>
         <CardContent>
@@ -82,7 +83,7 @@ export default async function Parametres({ params }: { params: Promise<{ espace:
                       Dépensé <strong className="tabular-nums">{euros(parParticipant.get(p.id) ?? 0)}</strong>
                     </p>
                   </div>
-                  <EditerParticipant participant={p} />
+                  <EditerParticipant espace={espace} participant={p} />
                 </li>
               ))}
             </ul>
@@ -93,7 +94,7 @@ export default async function Parametres({ params }: { params: Promise<{ espace:
       <Section
         titre="Postes de dépense"
         description="Chaque poste se détaille (ex. Logiciels → Shopify, Canva) avec la part de chacun. Un poste ou un détail désactivé n'est plus proposé à la saisie."
-        actions={<EditerPoste />}
+        actions={<EditerPoste espace={espace} />}
       >
         <div className="grid gap-4 xl:grid-cols-2">
           {postes.map((poste) => {
@@ -110,8 +111,8 @@ export default async function Parametres({ params }: { params: Promise<{ espace:
                     {poste._count.depenses} dépense(s) · <strong className="text-foreground tabular-nums">{euros(parPoste.get(poste.id) ?? 0)}</strong> dépensés
                   </CardDescription>
                   <CardAction className="flex items-center gap-1">
-                    {poste.actif && <EditerDetail posteId={poste.id} postes={refsPostes} participants={refsParticipants} />}
-                    <EditerPoste poste={poste} />
+                    {poste.actif && <EditerDetail espace={espace} posteId={poste.id} postes={refsPostes} participants={refsParticipants} />}
+                    <EditerPoste espace={espace} poste={poste} />
                   </CardAction>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -163,7 +164,7 @@ export default async function Parametres({ params }: { params: Promise<{ espace:
                                 ))}
                             </TableCell>
                             <TableCell className="align-top">
-                              <EditerDetail posteId={poste.id} postes={refsPostes} participants={refsParticipants} detail={d} />
+                              <EditerDetail espace={espace} posteId={poste.id} postes={refsPostes} participants={refsParticipants} detail={d} />
                             </TableCell>
                           </TableRow>
                         ))}

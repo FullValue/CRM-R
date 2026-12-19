@@ -136,9 +136,9 @@ export function analyserImport(texte: string, skusExistants: ReadonlySet<string>
   };
 }
 
-/** Fichier modèle, avec le préfixe de codes de la marque (MM pour Maison Maya, AM pour Amari). */
-export function modeleCsv(marque: "maya" | "amari"): string {
-  const p = marque === "maya" ? "MM" : "AA";
+/** Fichier modèle, avec le préfixe de codes de la marque (MM pour Maison Maya, AA pour Amari, SM pour Sans marque). */
+export function modeleCsv(marque: "maya" | "amari" | "sansmarque"): string {
+  const p = marque === "maya" ? "MM" : marque === "sansmarque" ? "SM" : "AA";
   const nom = marque === "maya" ? "Réveil en Lusitanie" : "Ambre du Soir";
   const code = marque === "maya" ? "REV" : "AMB";
   return `code_reference;libelle;format;sku;prix;quantite;contenance_ml

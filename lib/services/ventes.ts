@@ -61,7 +61,7 @@ export async function coutApplicable(tx: Tx, referenceId: string, formatId: stri
   return { coutUnitaireCents: null, coutSource: "ABSENT" as const };
 }
 
-const PREFIXES: Record<EspaceId, string> = { pm: "V", maya: "M", amari: "A" };
+const PREFIXES: Record<EspaceId, string> = { pm: "V", maya: "M", amari: "A", sansmarque: "S" };
 
 async function prochainNumero(tx: Tx, dateVente: string, espace: EspaceId) {
   const annee = dateVente.slice(0, 4);

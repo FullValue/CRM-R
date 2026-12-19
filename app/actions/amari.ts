@@ -6,9 +6,14 @@ import { verifierEspaceAdmin } from "@/lib/auth/acces";
 import { journaliser } from "@/lib/audit";
 import { saisieVersBp, saisieVersCents } from "@/lib/argent";
 import { annulerDepense, creerDepense, modifierDepense, type SaisieDepense } from "@/lib/services/depenses";
+import { estEspaceDepenses, type EspaceDepenses } from "@/lib/domaine";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
 
-const E = "amari";
+/** Espace visé par une action : Amari ou « Sans marque », jamais un autre. */
+function espaceDepenses(espace: string): EspaceDepenses {
+  if (!estEspaceDepenses(espace)) throw new ErreurMetier("Espace inconnu.");
+  return espace;
+}
 
 function lireDepense(fd: FormData): SaisieDepense {
   const mode = champ(fd, "modeRepartition");
@@ -37,35 +42,39 @@ function lireDepense(fd: FormData): SaisieDepense {
   };
 }
 
-export async function creerDepenseAction(fd: FormData): Promise<Resultat> {
+export async function creerDepenseAction(espace: string, fd: FormData): Promise<Resultat> {
   return executer(async () => {
+    const E = espaceDepenses(espace);
     const u = await verifierEspaceAdmin(E);
-    await creerDepense(lireDepense(fd), u);
-    revalidatePath("/amari", "layout");
+    await creerDepense(lireDepense(fd), u, E);
+    revalidatePath(`/${E}`, "layout");
     return { ok: true, message: "Dépense enregistrée." };
   });
 }
 
-export async function modifierDepenseAction(id: string, fd: FormData): Promise<Resultat> {
+export async function modifierDepenseAction(espace: string, id: string, fd: FormData): Promise<Resultat> {
   return executer(async () => {
+    const E = espaceDepenses(espace);
     const u = await verifierEspaceAdmin(E);
-    await modifierDepense(id, lireDepense(fd), u);
-    revalidatePath("/amari", "layout");
+    await modifierDepense(id, lireDepense(fd), u, E);
+    revalidatePath(`/${E}`, "layout");
     return { ok: true, message: "Dépense modifiée : la modification est tracée." };
   });
 }
 
-export async function annulerDepenseAction(id: string, fd: FormData): Promise<Resultat> {
+export async function annulerDepenseAction(espace: string, id: string, fd: FormData): Promise<Resultat> {
   return executer(async () => {
+    const E = espaceDepenses(espace);
     const u = await verifierEspaceAdmin(E);
-    await annulerDepense(id, champ(fd, "motif"), u);
-    revalidatePath("/amari", "layout");
+    await annulerDepense(id, champ(fd, "motif"), u, E);
+    revalidatePath(`/${E}`, "layout");
     return { ok: true, message: "Dépense annulée : elle reste identifiable et sort des totaux actifs." };
   });
 }
 
-export async function enregistrerPoste(id: string | null, fd: FormData): Promise<Resultat> {
+export async function enregistrerPoste(espace: string, id: string | null, fd: FormData): Promise<Resultat> {
   return executer(async () => {
+    const E = espaceDepenses(espace);
     const u = await verifierEspaceAdmin(E);
     const libelle = champ(fd, "libelle");
     if (libelle.length < 2) throw new ErreurMetier("Libellé obligatoire.", { libelle: "Obligatoire." });
@@ -81,13 +90,14 @@ export async function enregistrerPoste(id: string | null, fd: FormData): Promise
       throw e;
     }
     await journaliser({ activiteId: E, auteur: u, action: id ? "poste.modification" : "poste.creation", entite: "Poste", entiteId: id, resume: `Poste ${libelle}${id && !actif ? " désactivé" : ""}` });
-    revalidatePath("/amari", "layout");
+    revalidatePath(`/${E}`, "layout");
     return { ok: true, message: id ? "Poste mis à jour." : "Poste créé." };
   });
 }
 
-export async function enregistrerParticipant(id: string | null, fd: FormData): Promise<Resultat> {
+export async function enregistrerParticipant(espace: string, id: string | null, fd: FormData): Promise<Resultat> {
   return executer(async () => {
+    const E = espaceDepenses(espace);
     const u = await verifierEspaceAdmin(E);
     const nom = champ(fd, "nom");
     const partTxt = champ(fd, "partDefaut");
@@ -106,13 +116,14 @@ export async function enregistrerParticipant(id: string | null, fd: FormData): P
       throw e;
     }
     await journaliser({ activiteId: E, auteur: u, action: id ? "participant.modification" : "participant.creation", entite: "Participant", entiteId: id, resume: `Participant ${nom}` });
-    revalidatePath("/amari", "layout");
+    revalidatePath(`/${E}`, "layout");
     return { ok: true, message: "Participant enregistré. Les dépenses existantes gardent la clé appliquée." };
   });
 }
 
-export async function enregistrerCoutFixe(id: string | null, fd: FormData): Promise<Resultat> {
+export async function enregistrerCoutFixe(espace: string, id: string | null, fd: FormData): Promise<Resultat> {
   return executer(async () => {
+    const E = espaceDepenses(espace);
     const u = await verifierEspaceAdmin(E);
     const libelle = champ(fd, "libelle");
     const posteId = champ(fd, "posteId");
@@ -131,7 +142,7 @@ export async function enregistrerCoutFixe(id: string | null, fd: FormData): Prom
       await prisma.coutFixe.update({ where: { id }, data });
     } else await prisma.coutFixe.create({ data: { ...data, activiteId: E } });
     await journaliser({ activiteId: E, auteur: u, action: id ? "cout_fixe.modification" : "cout_fixe.creation", entite: "CoutFixe", entiteId: id, resume: `Coût fixe ${libelle}` });
-    revalidatePath("/amari", "layout");
+    revalidatePath(`/${E}`, "layout");
     return { ok: true, message: "Coût fixe enregistré (modèle de saisie, non compté dans les totaux)." };
   });
 }
@@ -141,8 +152,9 @@ export async function enregistrerCoutFixe(id: string | null, fd: FormData): Prom
  * défaut, en pourcentages. Les parts vides sont ignorées ; si des parts sont
  * saisies, elles doivent totaliser 100 %.
  */
-export async function enregistrerDetailPoste(id: string | null, fd: FormData): Promise<Resultat> {
+export async function enregistrerDetailPoste(espace: string, id: string | null, fd: FormData): Promise<Resultat> {
   return executer(async () => {
+    const E = espaceDepenses(espace);
     const u = await verifierEspaceAdmin(E);
     const libelle = champ(fd, "libelle");
     const posteId = champ(fd, "posteId");
@@ -184,7 +196,7 @@ export async function enregistrerDetailPoste(id: string | null, fd: FormData): P
       if (estDoublon(e)) throw new ErreurMetier("Ce détail existe déjà dans ce poste.", { libelle: "Déjà utilisé." });
       throw e;
     }
-    revalidatePath("/amari", "layout");
+    revalidatePath(`/${E}`, "layout");
     return { ok: true, message: id ? "Détail mis à jour. Les dépenses déjà saisies gardent leur répartition." : "Détail ajouté au poste." };
   });
 }

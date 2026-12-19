@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRightIcon, CheckCircle2Icon, WrenchIcon } from "lucide-react";
 import { euros } from "@/lib/argent";
+import { ESPACE_AMORTISSEMENTS } from "@/lib/domaine";
 import { dateCourte } from "@/lib/dates";
 import type { CouvertureEspace } from "@/lib/requetes/couverture";
 import { Jauge } from "@/components/jauge";
@@ -35,7 +36,7 @@ export function WidgetAmortissements({ c, espace, lien = `/${espace}/amortisseme
       <header className="crm-widget-tete">
         <span className="crm-widget-icone"><WrenchIcon aria-hidden="true" /></span>
         <div>
-          <h2 id="titre-amortissements">Investissements de la Parfumerie Mobile</h2>
+          <h2 id="titre-amortissements">{espace === ESPACE_AMORTISSEMENTS || espace === "pm" ? "Investissements de la Parfumerie Mobile" : "Investissements à amortir"}</h2>
           <p>{c.amortissements.length === 0 ? "Aucun investissement à amortir (camion, aménagement, CRM…)" : `${euros(c.couvertCents)} amortis sur ${euros(c.totalCents)} par la marge des ventes${marque ? ` ${marque}` : ""}`}</p>
         </div>
         <Link href={lien} className="crm-widget-lien" aria-label="Ouvrir les amortissements">

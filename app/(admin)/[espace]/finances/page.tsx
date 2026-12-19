@@ -6,7 +6,7 @@ import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { euros } from "@/lib/argent";
 import { resoudrePeriode } from "@/lib/dates";
-import { PERIODICITES } from "@/lib/domaine";
+import { ESPACES, ESPACE_AMORTISSEMENTS, PERIODICITES, estEspaceDepenses } from "@/lib/domaine";
 import { filtreDepenses } from "@/lib/requetes/amari";
 import { couvertureEspace } from "@/lib/requetes/couverture";
 import { WidgetAmortissements } from "@/components/amortissements";
@@ -23,19 +23,19 @@ export const metadata: Metadata = { title: "Tableau de bord" };
 
 export default async function Finances({ params, searchParams }: { params: Promise<{ espace: string }>; searchParams: Promise<{ periode?: string; du?: string; au?: string }> }) {
   const { espace } = await params;
-  if (espace !== "amari") notFound();
+  if (!estEspaceDepenses(espace)) notFound();
   await exigerEspaceAdmin(espace);
   const sp = await searchParams;
   const periode = resoudrePeriode(sp);
   const q = new URLSearchParams(Object.entries(sp).filter(([, v]) => typeof v === "string") as [string, string][]).toString();
-  const lien = (extra: Record<string, string>) => `/amari/depenses?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(q)), ...extra })}`;
+  const lien = (extra: Record<string, string>) => `/${espace}/depenses?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(q)), ...extra })}`;
 
   const [depenses, coutsFixes, annulees, couverture, ventes] = await Promise.all([
-    prisma.depense.findMany({ where: filtreDepenses(periode), include: { poste: true, parts: true } }),
-    prisma.coutFixe.findMany({ where: { activiteId: "amari", actif: true }, include: { poste: true }, orderBy: { libelle: "asc" } }),
-    prisma.depense.count({ where: filtreDepenses(periode, { statut: "ANNULEE" }) }),
-    couvertureEspace("amari"),
-    prisma.vente.findMany({ where: { activiteId: "amari", statut: "CONFIRMEE", dateVente: { gte: periode.debut, lte: periode.fin } }, select: { montantCents: true, coutCents: true } }),
+    prisma.depense.findMany({ where: filtreDepenses(espace, periode), include: { poste: true, parts: true } }),
+    prisma.coutFixe.findMany({ where: { activiteId: espace, actif: true }, include: { poste: true }, orderBy: { libelle: "asc" } }),
+    prisma.depense.count({ where: filtreDepenses(espace, periode, { statut: "ANNULEE" }) }),
+    couvertureEspace(espace),
+    prisma.vente.findMany({ where: { activiteId: espace, statut: "CONFIRMEE", dateVente: { gte: periode.debut, lte: periode.fin } }, select: { montantCents: true, coutCents: true } }),
   ]);
   const ca = ventes.reduce((a, v) => a + v.montantCents, 0);
   const marge = ventes.reduce((a, v) => a + (v.coutCents === null ? 0 : v.montantCents - v.coutCents), 0);
@@ -66,20 +66,20 @@ export default async function Finances({ params, searchParams }: { params: Promi
   return (
     <div className="space-y-8">
       <EntetePage
-        titre="Tableau de bord Amari"
-        description="Ventes de la marque, investissements de la Parfumerie Mobile qu’elle amortit, et dépenses. La période s’applique à la date de rattachement. Les coûts fixes paramétrés sont des modèles : ils ne s’ajoutent jamais aux totaux."
+        titre={`Tableau de bord ${ESPACES[espace].nom}`}
+        description={`Ventes de la marque, ${espace === ESPACE_AMORTISSEMENTS ? "investissements de la Parfumerie Mobile qu’elle amortit" : "investissements à amortir"}, et dépenses. La période s’applique à la date de rattachement. Les coûts fixes paramétrés sont des modèles : ils ne s’ajoutent jamais aux totaux.`}
         actions={<Button asChild><Link href={lien({})}>Voir les dépenses <ArrowUpRightIcon /></Link></Button>}
       />
       <BarreFiltres periode />
       <div className="crm-kpi-grid">
-        <Indicateur titre="Chiffre d'affaires" vedette valeur={euros(ca)} detail={`${ventes.length} vente(s), tous canaux · marge ${euros(marge)}`} lien="/amari/ventes" />
+        <Indicateur titre="Chiffre d'affaires" vedette valeur={euros(ca)} detail={`${ventes.length} vente(s), tous canaux · marge ${euros(marge)}`} lien={`/${espace}/ventes`} />
         <Indicateur titre="Total des dépenses" valeur={euros(total)} detail={`${depenses.length} dépense(s) active(s)${annulees ? ` · ${annulees} annulée(s) exclue(s)` : ""}`} lien={lien({})} />
         <Indicateur titre="Dont charges fixes enregistrées" valeur={euros(fixes)} detail="Dépenses de type « fixe » saisies sur la période" lien={lien({ type: "FIXE" })} />
         <Indicateur titre="Dont ponctuelles" valeur={euros(total - fixes)} lien={lien({ type: "PONCTUELLE" })} />
         <Indicateur titre="Non réparti" valeur={euros(nonReparti)} detail="Dépenses sans clé de répartition" />
       </div>
 
-      <WidgetAmortissements c={couverture} espace="amari" marque="Amari" />
+      <WidgetAmortissements c={couverture} espace={espace} marque={ESPACES[espace].nom} />
 
       <div className="grid gap-4 min-[1180px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <Card>

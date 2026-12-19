@@ -57,6 +57,7 @@ export async function remplirDemo({ production = false }: { production?: boolean
     { id: "maya", nom: "Maison Maya", description: "Reprise du CRM existant : références, formats, prix, stocks et coûts de revient.", ordre: 1 },
     { id: "amari", nom: "Amari", description: "Catalogue, dépenses, coûts fixes, postes et parts.", ordre: 2 },
     { id: "pm", nom: "Parfumerie Mobile", description: "Ventes terrain, rentabilité, fonds de roulement, zones et livraisons.", ordre: 3 },
+    { id: "sansmarque", nom: "Sans marque", description: "Autre projet, sur le modèle d'Amari : catalogue, ventes, dépenses, postes et parts.", ordre: 4 },
   ]) {
     await prisma.activite.upsert({ where: { id: a.id }, create: a, update: { description: a.description } });
   }

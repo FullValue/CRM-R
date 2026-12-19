@@ -21,6 +21,7 @@ import { poserCoutsMayaRdm } from "./couts-maya-rdm";
 import { passerEnIdfOise } from "./zones-idf-oise";
 import { corrigerAmortissementCrm } from "./amortissement-crm";
 import { fusionnerByron, importerCommandePm, rattacherByron } from "./commande-pm";
+import { creerSansMarque, remettreAZero } from "./remise-a-zero";
 
 const REPERE = "demo.prod";
 
@@ -60,6 +61,10 @@ principal()
   .then(() => passerEnIdfOise())
   // Investissement CRM et site : 2 400 € (une fois).
   .then(() => corrigerAmortissementCrm())
+  // Remise à zéro du 19/12/2026 (Amari, Parfumerie Mobile, stock Maya) : une fois.
+  .then(() => remettreAZero())
+  // Espace « Sans marque », sur le modèle d'Amari : créé une fois.
+  .then(() => creerSansMarque())
   .catch((e) => {
     console.error(e);
     process.exit(1);

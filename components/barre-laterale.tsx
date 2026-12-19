@@ -28,7 +28,7 @@ type Groupe = { titre: string; liens: Lien[] };
 
 const VUE_ENSEMBLE: Lien = { titre: "Vue d’ensemble", href: "/tableau-de-bord", icone: LayoutDashboardIcon };
 
-const MENUS: Record<EspaceId, Groupe[]> = {
+const MENUS_MARQUES: Record<Exclude<EspaceId, "sansmarque">, Groupe[]> = {
   maya: [
     { titre: "Ventes", liens: [
       { titre: "Nouvelle vente", href: "/maya/ventes/nouvelle", icone: PlusIcon },
@@ -92,6 +92,13 @@ const MENUS: Record<EspaceId, Groupe[]> = {
   ],
 };
 
+/** « Sans marque » reprend tous les écrans d'Amari, sous sa propre adresse. */
+const versSansMarque = (href: string) => href.replace(/^\/amari\//, "/sansmarque/");
+const MENUS: Record<EspaceId, Groupe[]> = {
+  ...MENUS_MARQUES,
+  sansmarque: MENUS_MARQUES.amari.map((g) => ({ ...g, liens: g.liens.map((l) => ({ ...l, href: versSansMarque(l.href) })) })),
+};
+
 const ADMIN: Groupe = { titre: "Administration", liens: [
   { titre: "Utilisateurs et accès", href: "/admin/utilisateurs", icone: UsersIcon },
   { titre: "Réglages métier", href: "/admin/reglages", icone: Settings2Icon },
@@ -99,11 +106,11 @@ const ADMIN: Groupe = { titre: "Administration", liens: [
   { titre: "Journal d’audit", href: "/admin/journal", icone: FileClockIcon },
 ] };
 
-const ACCUEILS: Record<EspaceId, string> = { maya: "/maya/catalogue", amari: "/amari/finances", pm: "/pm/tableau-de-bord" };
+const ACCUEILS: Record<EspaceId, string> = { maya: "/maya/catalogue", amari: "/amari/finances", sansmarque: "/sansmarque/finances", pm: "/pm/tableau-de-bord" };
 
 /** Onglets du bas d'écran sur téléphone : les gestes du quotidien à portée de pouce. */
 type Onglet = Lien & { principal?: boolean };
-const ONGLETS: Record<EspaceId, Onglet[]> = {
+const ONGLETS_MARQUES: Record<Exclude<EspaceId, "sansmarque">, Onglet[]> = {
   pm: [
     { titre: "Accueil", href: "/pm/tableau-de-bord", icone: LayoutDashboardIcon },
     { titre: "Ventes", href: "/pm/ventes", icone: ShoppingBagIcon },
@@ -126,6 +133,10 @@ const ONGLETS: Record<EspaceId, Onglet[]> = {
     { titre: "Amortis.", href: "/amari/amortissements", icone: WrenchIcon },
   ],
 };
+const ONGLETS: Record<EspaceId, Onglet[]> = {
+  ...ONGLETS_MARQUES,
+  sansmarque: ONGLETS_MARQUES.amari.map((o) => ({ ...o, href: versSansMarque(o.href) })),
+};
 /** Mode livraison : la barre d'onglets ne garde que les gestes de la tournée. */
 const ONGLETS_LIVRAISON: Onglet[] = PLANIFICATION_LIVRAISONS
   ? [
@@ -144,8 +155,8 @@ const MENU_LIVRAISON: Groupe[] = PLANIFICATION_LIVRAISONS ? MENUS.pm : [{ titre:
   { titre: "Stock du camion", href: ROUTE_STOCK_CAMION, icone: BoxesIcon },
   { titre: "Nouvelle vente", href: "/pm/ventes/nouvelle", icone: PlusIcon },
 ] }];
-const TITRES_ONGLETS: Record<EspaceId, string> = { maya: ESPACES.maya.court, amari: ESPACES.amari.court, pm: ESPACES.pm.court };
-const ICONES_ESPACES: Record<EspaceId, LucideIcon> = { maya: BookOpenIcon, amari: BarChart3Icon, pm: ShoppingBagIcon };
+const TITRES_ONGLETS: Record<EspaceId, string> = { maya: ESPACES.maya.court, amari: ESPACES.amari.court, sansmarque: ESPACES.sansmarque.court, pm: ESPACES.pm.court };
+const ICONES_ESPACES: Record<EspaceId, LucideIcon> = { maya: BookOpenIcon, amari: BarChart3Icon, sansmarque: BarChart3Icon, pm: ShoppingBagIcon };
 
 function ongletsHorsEspace(espaces: EspaceId[]): Onglet[] {
   const onglets: Onglet[] = [{ ...VUE_ENSEMBLE, titre: "Accueil" }];
@@ -265,7 +276,7 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
         <aside className="crm-sidebar">
           <Link href={VUE_ENSEMBLE.href} className="crm-brand" aria-label="CRM centralisé" title="Vue d’ensemble">
             {espace === "maya" ? <span className="crm-logo crm-logo-maya" aria-hidden="true"><MarqueMaya /></span> : espace === "amari" ? <span className="crm-logo" aria-hidden="true"><EmblemeAmari /></span> : espace === "pm" ? <MotMarque marque="pm" /> : <Logo />}
-            {espace === "pm" ? <span className="crm-brand-sous">Parfumerie</span> : !enLivraison && (espace === "maya" || espace === "amari") ? <MotMarque marque={espace} /> : <span className="crm-brand-long">CRM centralisé</span>}<span className="crm-brand-court" aria-hidden="true">CRM</span>
+            {espace === "pm" ? <span className="crm-brand-sous">Parfumerie</span> : !enLivraison && (espace === "maya" || espace === "amari") ? <MotMarque marque={espace} /> : espace === "sansmarque" && !enLivraison ? <span className="crm-brand-long">Sans marque</span> : <span className="crm-brand-long">CRM centralisé</span>}<span className="crm-brand-court" aria-hidden="true">CRM</span>
           </Link>
           {navigation()}
           <button type="button" className="crm-nav-link crm-collapse" aria-label={replie ? "Déplier le menu" : "Réduire le menu"} onClick={() => setReplie(!replie)} aria-expanded={!replie}>

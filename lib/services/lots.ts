@@ -84,7 +84,7 @@ async function prochainNumero(tx: Tx, espace: EspaceId, date: string) {
   const annee = date.slice(2, 4);
   const cle = `lot-${espace}-20${annee}`;
   const c = await tx.compteur.upsert({ where: { cle }, create: { cle, valeur: 1 }, update: { valeur: { increment: 1 } } });
-  return `L${espace === "pm" ? "P" : espace === "maya" ? "M" : "A"}${annee}-${String(c.valeur).padStart(3, "0")}`;
+  return `L${espace === "pm" ? "P" : espace === "maya" ? "M" : espace === "sansmarque" ? "S" : "A"}${annee}-${String(c.valeur).padStart(3, "0")}`;
 }
 
 function validerLot(s: SaisieLot) {

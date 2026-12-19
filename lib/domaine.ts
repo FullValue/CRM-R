@@ -3,6 +3,7 @@
 export const ESPACES = {
   maya: { id: "maya", nom: "Maison Maya", court: "Maya" },
   amari: { id: "amari", nom: "Amari", court: "Amari" },
+  sansmarque: { id: "sansmarque", nom: "Sans marque", court: "Sans marque" },
   pm: { id: "pm", nom: "Parfumerie Mobile", court: "Parfumerie" },
 } as const;
 
@@ -18,7 +19,7 @@ export function estEspace(x: string): x is EspaceId {
  * mêmes écrans et les mêmes règles (séries de production, coûts de revient,
  * reprise du catalogue) ; la Parfumerie Mobile, elle, revend des produits finis.
  */
-export const MARQUES_MAISON = ["maya", "amari"] as const satisfies readonly EspaceId[];
+export const MARQUES_MAISON = ["maya", "amari", "sansmarque"] as const satisfies readonly EspaceId[];
 export type MarqueId = (typeof MARQUES_MAISON)[number];
 export function estMarqueMaison(x: string): x is MarqueId {
   return (MARQUES_MAISON as readonly string[]).includes(x);
@@ -28,6 +29,17 @@ export function estMarqueMaison(x: string): x is MarqueId {
  * amortis par la marge des ventes de cette marque.
  */
 export const ESPACE_AMORTISSEMENTS = "amari" satisfies MarqueId;
+
+/**
+ * Espaces qui suivent leurs dépenses (postes, participants et leurs parts,
+ * coûts fixes) : Amari, et « Sans marque », un autre projet bâti sur le même
+ * modèle qu'Amari.
+ */
+export const ESPACES_DEPENSES = ["amari", "sansmarque"] as const satisfies readonly MarqueId[];
+export type EspaceDepenses = (typeof ESPACES_DEPENSES)[number];
+export function estEspaceDepenses(x: string): x is EspaceDepenses {
+  return (ESPACES_DEPENSES as readonly string[]).includes(x);
+}
 
 export type Role = "ADMIN" | "VENDEUR";
 

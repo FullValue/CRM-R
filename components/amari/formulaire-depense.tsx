@@ -209,7 +209,7 @@ function ChampsDepense({ refs, d, aujourdhui }: { refs: RefsDepense; d?: Depense
   );
 }
 
-export function NouvelleDepense({ refs, aujourdhui }: { refs: RefsDepense; aujourdhui: string }) {
+export function NouvelleDepense({ espace, refs, aujourdhui }: { espace: string; refs: RefsDepense; aujourdhui: string }) {
   return (
     <DialogueFormulaire
       large
@@ -219,14 +219,14 @@ export function NouvelleDepense({ refs, aujourdhui }: { refs: RefsDepense; aujou
         </Button>
       }
       titre="Nouvelle dépense"
-      action={creerDepenseAction}
+      action={(fd) => creerDepenseAction(espace, fd)}
     >
       <ChampsDepense refs={refs} aujourdhui={aujourdhui} />
     </DialogueFormulaire>
   );
 }
 
-export function ModifierDepense({ refs, depense, aujourdhui }: { refs: RefsDepense; depense: DepenseEditable; aujourdhui: string }) {
+export function ModifierDepense({ espace, refs, depense, aujourdhui }: { espace: string; refs: RefsDepense; depense: DepenseEditable; aujourdhui: string }) {
   return (
     <DialogueFormulaire
       large
@@ -237,14 +237,14 @@ export function ModifierDepense({ refs, depense, aujourdhui }: { refs: RefsDepen
       }
       titre="Modifier la dépense"
       description="La modification est tracée dans le journal avec l'état précédent et votre motif."
-      action={(fd) => modifierDepenseAction(depense.id, fd)}
+      action={(fd) => modifierDepenseAction(espace, depense.id, fd)}
     >
       <ChampsDepense refs={refs} d={depense} aujourdhui={aujourdhui} />
     </DialogueFormulaire>
   );
 }
 
-export function AnnulerDepense({ id, libelle }: { id: string; libelle: string }) {
+export function AnnulerDepense({ espace, id, libelle }: { espace: string; id: string; libelle: string }) {
   return (
     <DialogueFormulaire
       declencheur={
@@ -254,7 +254,7 @@ export function AnnulerDepense({ id, libelle }: { id: string; libelle: string })
       }
       titre="Annuler la dépense"
       description={`« ${libelle} » restera identifiable mais sortira des totaux actifs.`}
-      action={(fd) => annulerDepenseAction(id, fd)}
+      action={(fd) => annulerDepenseAction(espace, id, fd)}
       varianteEnvoi="destructive"
       libelleEnvoi="Annuler la dépense"
     >
