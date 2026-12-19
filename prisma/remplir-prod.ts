@@ -21,6 +21,7 @@ import { poserCoutsMayaRdm } from "./couts-maya-rdm";
 import { passerEnIdfOise } from "./zones-idf-oise";
 import { corrigerAmortissementCrm } from "./amortissement-crm";
 import { fusionnerByron, importerCommandePm, rattacherByron } from "./commande-pm";
+import { rangerCatalogueSansMarque } from "./catalogue-sans-marque";
 import { creerSansMarque, effacerVentesClientsMaya, remettreAZero, retirerJasminDeMinuit, retirerZonesLyon } from "./remise-a-zero";
 
 const REPERE = "demo.prod";
@@ -71,6 +72,8 @@ principal()
   .then(() => retirerJasminDeMinuit())
   // Maison Maya : commandes et clients effacés, une fois.
   .then(() => effacerVentesClientsMaya())
+  // Catalogue Sans marque : une fiche par parfum, formats 50 ml et 10 ml (une fois).
+  .then(() => rangerCatalogueSansMarque())
   .catch((e) => {
     console.error(e);
     process.exit(1);
