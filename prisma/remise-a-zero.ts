@@ -149,10 +149,45 @@ export async function retirerZonesLyon() {
   });
 }
 
+/**
+ * Référence Maison Maya « Jasmin de Minuit » (MM-JAS), retirée à la demande
+ * le 19/12/2026 (repère « reference.mm-jas-retiree ») : effacée avec ses
+ * formats, mouvements, testeurs et lignes de séries. Si une vente la contient,
+ * elle est seulement archivée, pour ne pas modifier les ventes passées.
+ */
+export async function retirerJasminDeMinuit() {
+  const repere = "reference.mm-jas-retiree";
+  if (await prisma.reglage.findUnique({ where: { cle: repere } })) return;
+  await prisma.$transaction(async (tx) => {
+    const ref = await tx.reference.findFirst({ where: { activiteId: "maya", code: "MM-JAS" }, include: { formats: { select: { id: true } } } });
+    if (ref) {
+      const formats = { in: ref.formats.map((f) => f.id) };
+      if (await tx.ligneVente.count({ where: { formatId: formats } })) {
+        await tx.format.updateMany({ where: { id: formats }, data: { etat: "ARCHIVE" } });
+        await tx.reference.update({ where: { id: ref.id }, data: { etat: "ARCHIVE" } });
+        console.log("Jasmin de Minuit : présente dans des ventes, archivée.");
+      } else {
+        await tx.operationSync.deleteMany({ where: { formatId: formats } });
+        await tx.mouvementStock.deleteMany({ where: { formatId: formats } });
+        await tx.testeur.deleteMany({ where: { referenceId: ref.id } });
+        const lots = (await tx.ligneLot.findMany({ where: { formatId: formats }, select: { lotId: true } })).map((l) => l.lotId);
+        await tx.ligneLot.deleteMany({ where: { formatId: formats } });
+        // Une série qui ne contenait que ce parfum n'a plus de raison d'être.
+        await tx.lot.deleteMany({ where: { id: { in: lots }, lignes: { none: {} } } });
+        await tx.format.deleteMany({ where: { id: formats } });
+        await tx.reference.delete({ where: { id: ref.id } });
+        console.log("Jasmin de Minuit : référence effacée.");
+      }
+    }
+    await tx.reglage.create({ data: { cle: repere, valeur: new Date().toISOString() } });
+  });
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   remettreAZero()
     .then(() => creerSansMarque())
     .then(() => retirerZonesLyon())
+    .then(() => retirerJasminDeMinuit())
     .catch((e) => {
       console.error(e);
       process.exit(1);

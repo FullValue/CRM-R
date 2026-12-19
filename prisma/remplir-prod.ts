@@ -21,7 +21,7 @@ import { poserCoutsMayaRdm } from "./couts-maya-rdm";
 import { passerEnIdfOise } from "./zones-idf-oise";
 import { corrigerAmortissementCrm } from "./amortissement-crm";
 import { fusionnerByron, importerCommandePm, rattacherByron } from "./commande-pm";
-import { creerSansMarque, remettreAZero, retirerZonesLyon } from "./remise-a-zero";
+import { creerSansMarque, remettreAZero, retirerJasminDeMinuit, retirerZonesLyon } from "./remise-a-zero";
 
 const REPERE = "demo.prod";
 
@@ -67,6 +67,8 @@ principal()
   .then(() => creerSansMarque())
   // Anciennes zones lyonnaises (inactives) : retirées une fois.
   .then(() => retirerZonesLyon())
+  // Référence Maison Maya « Jasmin de Minuit » : retirée une fois.
+  .then(() => retirerJasminDeMinuit())
   .catch((e) => {
     console.error(e);
     process.exit(1);
