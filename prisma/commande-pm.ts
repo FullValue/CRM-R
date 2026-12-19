@@ -200,6 +200,18 @@ export async function rattacherByron() {
   await prisma.reglage.create({ data: { cle: repere, valeur: new Date().toISOString() } });
 }
 
+/**
+ * Stock réel de la Parfumerie Mobile après la remise à zéro du 19/12/2026 :
+ * la même liste (quantités, coûts, reventes, testeurs) est réenregistrée en
+ * lots d'achat, une fois. Rien n'est modifié sur Shopify.
+ */
+export async function reprendreStockPm() {
+  const repere = "commande-pm.reprise-2026-12-19";
+  if (await prisma.reglage.findUnique({ where: { cle: repere } })) return;
+  await importerCommandePm({ forcer: true });
+  await prisma.reglage.create({ data: { cle: repere, valeur: new Date().toISOString() } });
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   importerCommandePm({ forcer: process.argv.includes("--forcer") })
     .then(() => fusionnerByron())
