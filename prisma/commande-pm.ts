@@ -284,6 +284,23 @@ export async function ajouterArticlesSite() {
   return pieces;
 }
 
+/**
+ * Fiches renommées à tort par le complément Vanora (appariement par nom) :
+ * Nota « Sugar » avait reçu la marque et les notes de Fazaya « Sugar » ;
+ * Daiquiri, la marque « Byron Parfums » au lieu de « Byron ». Une fois.
+ */
+export async function corrigerMarquesPm() {
+  const repere = "pm.marques-corrigees-2026-12-19";
+  if (await prisma.reglage.findUnique({ where: { cle: repere } })) return;
+  const sugar = await prisma.reference.updateMany({
+    where: { activiteId: "pm", libelle: "Sugar", marque: "Fazaya" },
+    data: { marque: "Nota", famille: null, notesTete: null, notesCoeur: null, notesFond: null, accords: null, description: null },
+  });
+  const daiquiri = await prisma.reference.updateMany({ where: { activiteId: "pm", libelle: "Daiquiri", marque: "Byron Parfums" }, data: { marque: "Byron" } });
+  await prisma.reglage.create({ data: { cle: repere, valeur: new Date().toISOString() } });
+  console.log(`Marques Parfumerie Mobile corrigées : Sugar ${sugar.count}, Daiquiri ${daiquiri.count}.`);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   importerCommandePm({ forcer: process.argv.includes("--forcer") })
     .then(() => fusionnerByron())

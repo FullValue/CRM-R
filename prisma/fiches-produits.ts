@@ -71,10 +71,13 @@ export async function completerFiches() {
     const p = vanora.get(cle(r.libelle));
     // La marque du fichier doit concorder quand la fiche en porte une (ancienne famille = marque).
     if (!p || (r.famille && r.marque === null && cle(r.famille) !== cle(p.marque) && r.famille !== p.famille)) continue;
+    // Une fiche qui porte déjà une marque ne reçoit que les notes de la même maison (« Byron » ≈ « Byron Parfums ») :
+    // un homonyme d'une autre marque (Nota « Sugar » ≠ Fazaya « Sugar ») est ignoré.
+    if (r.marque && !cle(p.marque).startsWith(cle(r.marque)) && !cle(r.marque).startsWith(cle(p.marque))) continue;
     await prisma.reference.update({
       where: { id: r.id },
       data: {
-        marque: p.marque,
+        marque: r.marque ?? p.marque,
         famille: p.famille,
         notesTete: p.notesTete,
         notesCoeur: p.notesCoeur,

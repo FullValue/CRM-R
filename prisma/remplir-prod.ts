@@ -20,7 +20,7 @@ import { creerComptesEquipe } from "./comptes-equipe";
 import { poserCoutsMayaRdm } from "./couts-maya-rdm";
 import { passerEnIdfOise } from "./zones-idf-oise";
 import { corrigerAmortissementCrm } from "./amortissement-crm";
-import { fusionnerByron, importerCommandePm, rattacherByron, reprendreStockPm, ajouterArticlesSite } from "./commande-pm";
+import { fusionnerByron, importerCommandePm, rattacherByron, reprendreStockPm, ajouterArticlesSite, corrigerMarquesPm } from "./commande-pm";
 import { rangerCatalogueSansMarque } from "./catalogue-sans-marque";
 import { creerSansMarque, effacerVentesClientsMaya, remettreAZero, retirerJasminDeMinuit, retirerZonesLyon } from "./remise-a-zero";
 
@@ -78,6 +78,8 @@ principal()
   .then(() => reprendreStockPm())
   // Autres articles du site RDM, une pièce par format, sans prix d'achat : une fois.
   .then(() => ajouterArticlesSite())
+  // Nota Sugar et Daiquiri : marques remises après un appariement Vanora erroné (une fois).
+  .then(() => corrigerMarquesPm())
   .catch((e) => {
     console.error(e);
     process.exit(1);
