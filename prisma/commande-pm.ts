@@ -18,6 +18,7 @@
 import { pathToFileURL } from "node:url";
 import { prisma } from "../lib/db";
 import { creerLot, mettreEnPlaceTesteur } from "../lib/services/lots";
+import { appliquerMouvement } from "../lib/services/stock";
 
 const REPERE = "commande-pm.2026-12-02";
 const DATE = "2026-12-02";
@@ -210,6 +211,77 @@ export async function reprendreStockPm() {
   if (await prisma.reglage.findUnique({ where: { cle: repere } })) return;
   await importerCommandePm({ forcer: true });
   await prisma.reglage.create({ data: { cle: repere, valeur: new Date().toISOString() } });
+}
+
+/**
+ * Autres articles du site RDM (hors « sur demande » et kit découverte), une
+ * pièce par format, au prix du site. Prix d'achat inconnu : entrée de stock
+ * tracée sans lot, le coût reste « non renseigné » jusqu'à sa saisie.
+ */
+type ArticleSite = { marque: string; libelle: string; famille: string | null; formats: { libelle: string; ml: number | null; prixCents: number }[] };
+
+const MAYA = (libelle: string, famille: string): ArticleSite => ({
+  marque: "Maison Maya",
+  libelle,
+  famille,
+  formats: [
+    { libelle: "2 ml", ml: 2, prixCents: 590 },
+    { libelle: "10 ml", ml: 10, prixCents: 2490 },
+    { libelle: "50 ml", ml: 50, prixCents: 10000 },
+  ],
+});
+const FLACON_SITE = (prixCents: number) => [{ libelle: "Flacon", ml: null, prixCents }];
+
+export const ARTICLES_SITE: ArticleSite[] = [
+  { marque: "Saimeti", libelle: "Daylight", famille: "Fruité, Gourmand", formats: FLACON_SITE(16000) },
+  { marque: "Atelier des Fèves", libelle: "Liqueur Framboise", famille: "Fruité, Gourmand", formats: FLACON_SITE(8500) },
+  { marque: "In Senso", libelle: "Note Secrète", famille: "Oriental, Vanille", formats: FLACON_SITE(18000) },
+  { marque: "Oman Luxury", libelle: "Wanderlust", famille: "Boisé, Frais", formats: FLACON_SITE(19000) },
+  { marque: "Oman Luxury", libelle: "Caden", famille: "Ambré, Gourmand", formats: FLACON_SITE(19000) },
+  { marque: "Les Princes du Golfe", libelle: "Cherry of Cashmere", famille: "Fruité, Oriental", formats: FLACON_SITE(17000) },
+  { marque: "Les Princes du Golfe", libelle: "Exquisite Pear", famille: "Oriental, Vanille", formats: FLACON_SITE(17000) },
+  { marque: "Katana", libelle: "Vanille Nacré", famille: "Gourmand, Vanille", formats: FLACON_SITE(18900) },
+  { marque: "Les Eaux Primordiales", libelle: "Ambre Supermassive", famille: "Ambré, Épicé", formats: [{ libelle: "100 ml", ml: 100, prixCents: 31500 }, { libelle: "50 ml", ml: 50, prixCents: 21500 }] },
+  { marque: "Maison 4 Saisons", libelle: "Le Jardin de Lilas", famille: "Floral", formats: FLACON_SITE(18500) },
+  MAYA("Place Vendôme", "Floral, Vanille"),
+  MAYA("Suave", "Floral, Gourmand"),
+  MAYA("Royal Safran", "Boisé, Épicé"),
+  MAYA("Mandoria", "Floral, Gourmand"),
+  MAYA("Noyau Blanc", "Boisé, Gourmand"),
+  MAYA("Réveil en Lusitanie", "Floral, Hespéridé"),
+];
+
+export async function ajouterArticlesSite() {
+  const repere = "pm.articles-site-2026-12-19";
+  if (await prisma.reglage.findUnique({ where: { cle: repere } })) return 0;
+  if (!(await prisma.activite.findUnique({ where: { id: "pm" } }))) return 0;
+  const admin = await prisma.utilisateur.findFirst({ where: { role: "ADMIN", actif: true }, orderBy: [{ gestionnaire: "desc" }, { createdAt: "asc" }] });
+  if (!admin) return 0;
+  const auteur = { id: admin.id, nom: admin.nom };
+  const existantes = await prisma.reference.findMany({ where: { activiteId: "pm" }, include: { formats: true } });
+  let numero = Math.max(0, ...existantes.map((r) => Number(/^PM-(\d+)$/.exec(r.code)?.[1] ?? 0)));
+  let pieces = 0;
+  for (const a of ARTICLES_SITE) {
+    let ref = existantes.find((r) => cle(r.libelle) === cle(a.libelle) && cle(r.marque) === cle(a.marque));
+    if (!ref) {
+      const code = `PM-${String(++numero).padStart(3, "0")}`;
+      ref = await prisma.reference.create({ data: { activiteId: "pm", code, libelle: a.libelle, marque: a.marque, famille: a.famille }, include: { formats: true } });
+    }
+    for (const f of a.formats) {
+      const existant = ref.formats.find((x) => (f.ml ? x.contenanceMl === f.ml : cle(x.libelle) === cle(f.libelle)));
+      const format =
+        existant ??
+        (await prisma.format.create({ data: { activiteId: "pm", referenceId: ref.id, sku: `${ref.code}-${suffixe(f)}`, libelle: f.libelle, contenanceMl: f.ml, prixVenteCents: f.prixCents, quantite: 0 } }));
+      if (format.quantite > 0) continue;
+      await prisma.$transaction((tx) =>
+        appliquerMouvement(tx, { formatId: format.id, quantite: 1, type: "ENTREE", origine: "CRM", auteur, motif: "Stock du site RDM (19/12/2026) · prix d'achat à renseigner", cleUnique: `${repere}:${format.id}` }),
+      );
+      pieces++;
+    }
+  }
+  await prisma.reglage.create({ data: { cle: repere, valeur: new Date().toISOString() } });
+  console.log(`Articles du site RDM ajoutés à la Parfumerie Mobile : ${ARTICLES_SITE.length} fiche(s), ${pieces} pièce(s).`);
+  return pieces;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

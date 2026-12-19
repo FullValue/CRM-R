@@ -20,7 +20,7 @@ import { creerComptesEquipe } from "./comptes-equipe";
 import { poserCoutsMayaRdm } from "./couts-maya-rdm";
 import { passerEnIdfOise } from "./zones-idf-oise";
 import { corrigerAmortissementCrm } from "./amortissement-crm";
-import { fusionnerByron, importerCommandePm, rattacherByron, reprendreStockPm } from "./commande-pm";
+import { fusionnerByron, importerCommandePm, rattacherByron, reprendreStockPm, ajouterArticlesSite } from "./commande-pm";
 import { rangerCatalogueSansMarque } from "./catalogue-sans-marque";
 import { creerSansMarque, effacerVentesClientsMaya, remettreAZero, retirerJasminDeMinuit, retirerZonesLyon } from "./remise-a-zero";
 
@@ -76,6 +76,8 @@ principal()
   .then(() => rangerCatalogueSansMarque())
   // Stock réel Parfumerie Mobile (liste du 02/12, réenregistrée après la remise à zéro) : une fois.
   .then(() => reprendreStockPm())
+  // Autres articles du site RDM, une pièce par format, sans prix d'achat : une fois.
+  .then(() => ajouterArticlesSite())
   .catch((e) => {
     console.error(e);
     process.exit(1);
