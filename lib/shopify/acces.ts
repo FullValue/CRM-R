@@ -95,7 +95,9 @@ export async function renouvelerJeton(b: BoutiqueAcces, d: DependancesAcces = DE
     if (rep.status >= 500) throw new ErreurAcces(`Shopify a répondu ${rep.status} à la demande de jeton.`, true);
     const code = json?.error ?? "";
     const connu = Object.entries(ERREURS_OAUTH).find(([k]) => code.includes(k) || json?.error_description?.includes(k));
-    throw new ErreurAcces(connu ? connu[1] : `Jeton refusé par Shopify (${rep.status}${code ? ` · ${code}` : ""}).`);
+    // La description de Shopify ne contient jamais le secret ; tronquée par prudence.
+    const detail = json?.error_description ? ` : ${json.error_description.slice(0, 200)}` : "";
+    throw new ErreurAcces(connu ? connu[1] : `Jeton refusé par Shopify (${rep.status}${code ? ` · ${code}` : ""})${detail}.`);
   }
   const duree = typeof json.expires_in === "number" && json.expires_in > 0 ? json.expires_in : 86399;
   const jetonExpireLe = new Date(d.maintenant().getTime() + duree * 1000);
