@@ -21,7 +21,7 @@ import { poserCoutsMayaRdm } from "./couts-maya-rdm";
 import { passerEnIdfOise } from "./zones-idf-oise";
 import { corrigerAmortissementCrm } from "./amortissement-crm";
 import { fusionnerByron, importerCommandePm, rattacherByron } from "./commande-pm";
-import { creerSansMarque, remettreAZero } from "./remise-a-zero";
+import { creerSansMarque, remettreAZero, retirerZonesLyon } from "./remise-a-zero";
 
 const REPERE = "demo.prod";
 
@@ -65,6 +65,8 @@ principal()
   .then(() => remettreAZero())
   // Espace « Sans marque », sur le modèle d'Amari : créé une fois.
   .then(() => creerSansMarque())
+  // Anciennes zones lyonnaises (inactives) : retirées une fois.
+  .then(() => retirerZonesLyon())
   .catch((e) => {
     console.error(e);
     process.exit(1);

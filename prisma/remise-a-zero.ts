@@ -128,9 +128,31 @@ export async function creerSansMarque() {
   });
 }
 
+/**
+ * Anciennes zones lyonnaises, désactivées depuis le passage en Île-de-France
+ * et Oise : retirées le 19/12/2026 (repère « zones.lyon-retirees »), avec
+ * leurs créneaux et fermetures. Île-de-France et Oise restent. Une vente
+ * encore rattachée garde le libellé de sa zone.
+ */
+const ZONES_LYON = ["Lyon Presqu'île", "Lyon Part-Dieu", "Villeurbanne Gratte-Ciel", "Vénissieux Centre", "Bron", "Caluire-et-Cuire", "Oullins"];
+
+export async function retirerZonesLyon() {
+  const repere = "zones.lyon-retirees";
+  if (await prisma.reglage.findUnique({ where: { cle: repere } })) return;
+  await prisma.$transaction(async (tx) => {
+    const zones = await tx.zone.findMany({ where: { activiteId: "pm", active: false, libelle: { in: ZONES_LYON } }, select: { id: true } });
+    const ids = zones.map((z) => z.id);
+    await tx.vente.updateMany({ where: { zoneId: { in: ids } }, data: { zoneId: null } });
+    const n = (await tx.zone.deleteMany({ where: { id: { in: ids } } })).count;
+    await tx.reglage.create({ data: { cle: repere, valeur: new Date().toISOString() } });
+    console.log(`Zones lyonnaises retirées : ${n}.`);
+  });
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   remettreAZero()
     .then(() => creerSansMarque())
+    .then(() => retirerZonesLyon())
     .catch((e) => {
       console.error(e);
       process.exit(1);
