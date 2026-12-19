@@ -38,8 +38,10 @@ export type LigneCoutMaya = {
 /** Coûts de revient des formats d'une marque maison à une date, avec marge sur prix de vente HT. */
 export async function coutsFormatsMaya(marque: MarqueId, referenceIds: string[] | null, date = new Date()): Promise<LigneCoutMaya[]> {
   const [reg, refs] = await Promise.all([registreMaya(marque), prisma.reference.findMany({
-    where: { activiteId: marque, ...(referenceIds ? { id: { in: referenceIds } } : {}) },
-    include: { formats: { orderBy: { contenanceMl: "desc" } }, prixLiquides: true },
+    // Liste complète : références et formats archivés écartés. Une référence
+    // demandée nommément (fiche, testeurs) garde tous ses formats.
+    where: { activiteId: marque, ...(referenceIds ? { id: { in: referenceIds } } : { etat: "ACTIF" }) },
+    include: { formats: { where: referenceIds ? {} : { etat: "ACTIF" }, orderBy: { contenanceMl: "desc" } }, prixLiquides: true },
     orderBy: { code: "asc" },
   })]);
   const res: LigneCoutMaya[] = [];

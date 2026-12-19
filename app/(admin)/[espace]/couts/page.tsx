@@ -30,7 +30,7 @@ export default async function CoutsRevient({ params }: { params: Promise<{ espac
   const [reg, lignes, parfums] = await Promise.all([
     registreMaya(espace),
     coutsFormatsMaya(espace, null, maintenant),
-    prisma.reference.findMany({ where: { activiteId: espace }, include: { prixLiquides: { orderBy: { dateEffet: "desc" } } }, orderBy: { code: "asc" } }),
+    prisma.reference.findMany({ where: { activiteId: espace, etat: "ACTIF" }, include: { prixLiquides: { orderBy: { dateEffet: "desc" } } }, orderBy: { code: "asc" } }),
   ]);
   const taux = valeurAuJour(reg.parametres.filter((p) => p.cle === "taux_perte"), maintenant);
   const contenances = [...new Set([...reg.composants.map((c) => c.contenanceMl), ...reg.faconnages.map((f) => f.contenanceMl)])].sort((a, b) => b - a);
