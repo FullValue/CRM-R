@@ -183,11 +183,55 @@ export async function retirerJasminDeMinuit() {
   });
 }
 
+/**
+ * Maison Maya : commandes (ventes) et fiches clients effacées le 19/12/2026
+ * (repère « maya.ventes-clients-effaces »), avec ce qui en découle :
+ * règlements en trésorerie, sorties de stock liées, journal des ventes et des
+ * clients. Le catalogue, le registre RDM et les séries restent. Puis
+ * « Jasmin de Minuit », qui n'était gardée qu'à cause de ces ventes, est
+ * effacée pour de bon.
+ */
+export async function effacerVentesClientsMaya() {
+  const repere = "maya.ventes-clients-effaces";
+  if (await prisma.reglage.findUnique({ where: { cle: repere } })) return;
+  await prisma.$transaction(
+    async (tx) => {
+      const ventes = (await tx.vente.findMany({ where: { activiteId: "maya" }, select: { id: true } })).map((v) => v.id);
+      const n: Record<string, number> = {};
+      n.operationsShopify = (await tx.operationSync.deleteMany({ where: { venteId: { in: ventes } } })).count;
+      n.mouvements = (await tx.mouvementStock.deleteMany({ where: { venteId: { in: ventes } } })).count;
+      n.tresorerie = (await tx.mouvementTresorerie.deleteMany({ where: { activiteId: "maya", OR: [{ venteId: { not: null } }, { origine: "VENTE" }] } })).count;
+      n.ventes = (await tx.vente.deleteMany({ where: { activiteId: "maya" } })).count;
+      n.clients = (await tx.client.deleteMany({ where: { activiteId: "maya" } })).count;
+      n.journal = (await tx.journalAudit.deleteMany({ where: { activiteId: "maya", entite: { in: ["Vente", "Client"] } } })).count;
+      await tx.compteur.deleteMany({ where: { cle: { startsWith: "vente-maya-" } } });
+      // Jasmin de Minuit, archivée faute de pouvoir toucher aux ventes : effacée.
+      const ref = await tx.reference.findFirst({ where: { activiteId: "maya", code: "MM-JAS" }, include: { formats: { select: { id: true } } } });
+      if (ref) {
+        const formats = { in: ref.formats.map((f) => f.id) };
+        await tx.operationSync.deleteMany({ where: { formatId: formats } });
+        await tx.mouvementStock.deleteMany({ where: { formatId: formats } });
+        await tx.testeur.deleteMany({ where: { referenceId: ref.id } });
+        const lots = (await tx.ligneLot.findMany({ where: { formatId: formats }, select: { lotId: true } })).map((l) => l.lotId);
+        await tx.ligneLot.deleteMany({ where: { formatId: formats } });
+        await tx.lot.deleteMany({ where: { id: { in: lots }, lignes: { none: {} } } });
+        await tx.format.deleteMany({ where: { id: formats } });
+        await tx.reference.delete({ where: { id: ref.id } });
+        n.jasmin = 1;
+      }
+      await tx.reglage.create({ data: { cle: repere, valeur: new Date().toISOString() } });
+      console.log("Maison Maya, ventes et clients effacés :", n);
+    },
+    { timeout: 120_000, maxWait: 30_000 },
+  );
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   remettreAZero()
     .then(() => creerSansMarque())
     .then(() => retirerZonesLyon())
     .then(() => retirerJasminDeMinuit())
+    .then(() => effacerVentesClientsMaya())
     .catch((e) => {
       console.error(e);
       process.exit(1);
