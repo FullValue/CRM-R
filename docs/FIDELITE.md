@@ -47,6 +47,7 @@ Créer un compte émetteur (pay.google.com/business/console), activer l'API Goog
 Tous les quarts d'heure, la tâche planifiée relit les commandes modifiées (`lib/fidelite/commandes-site.ts`) et met les points en accord avec le montant payé : articles seulement, remises déduites, sans la livraison. Une commande remboursée ou annulée rend ses points. Rejouer une commande ne crédite jamais deux fois.
 
 - **À faire une fois** : ajouter `read_orders` à l'app Shopify « CRM RDM » (Dev Dashboard, nouvelle version, puis accord sur la boutique) et déclarer l'accès aux données client protégées. Les commandes passées depuis la première carte, dans la limite de 60 jours, sont alors rattrapées, et le panier du site affiche la carte et la jauge.
+- **Un seul champ dans le panier** (tiroir et page) : « Code promo ou carte de fidélité ». Il reconnaît un numéro de carte, sinon il l'essaie comme code promo Shopify. Toujours visible ; la jauge et les points annoncés, eux, attendent que le relevé des commandes marche. Le champ de code promo de la page de paiement Shopify n'accepte pas le numéro de carte.
 - **Carte reconnue** par le numéro joint au panier (attribut `Carte RDM`), sinon par l'e-mail ou le téléphone si la formule Shopify les donne. Un achat direct par Apple Pay depuis la fiche produit ne passe pas par le panier : sans e-mail lisible, ses points s'ajoutent à la main.
 - **État** : Points et cadeaux > Raccordements > « Commandes du site ».
 

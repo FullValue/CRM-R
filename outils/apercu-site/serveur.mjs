@@ -54,14 +54,19 @@ const resoudre = (v) => {
 const lireSchema = (texte) => { const m = texte.match(/\{%-?\s*schema\s*-?%\}([\s\S]*?)\{%-?\s*endschema/); return m ? JSON.parse(m[1].replace(/,(\s*[\]}])/g, "$1")) : {}; };
 const defauts = (champs = []) => Object.fromEntries(champs.filter((c) => c.id).map((c) => [c.id, c.default ?? ""]));
 
-const panier = { articles: [], attributs: {} };
+const panier = { articles: [], attributs: {}, codes: [] };
+/** Codes promo d'exemple : part retirée du panier. */
+const CODES = { TEST10: 0.1, NOEL2026: 0.2 };
 const vuePanier = () => {
   const items = panier.articles.map((a) => {
     const p = produits.find((x) => x.variants.some((v) => v.id === a.id)) ?? produits[0];
     const v = p.variants.find((x) => x.id === a.id) ?? p.variants[0];
     return { key: `${a.id}:x`, id: a.id, quantity: a.quantity, title: p.title, product_title: p.title, variant_title: v.title, product: p, variant: v, image: p.featured_media, url: p.url, price: v.price, final_price: v.price, original_price: v.price, final_line_price: v.price * a.quantity, original_line_price: v.price * a.quantity, line_price: v.price * a.quantity, properties: {}, options_with_values: [] };
   });
-  return { items, item_count: items.reduce((n, i) => n + i.quantity, 0), total_price: items.reduce((n, i) => n + i.final_line_price, 0), attributes: panier.attributs, note: "" };
+  const brut = items.reduce((n, i) => n + i.final_line_price, 0);
+  const discount_codes = panier.codes.map((code) => ({ code, applicable: code.toUpperCase() in CODES }));
+  const discount_applications = discount_codes.filter((d) => d.applicable).map((d) => ({ type: "discount_code", title: d.code, total_allocated_amount: Math.round(brut * CODES[d.code.toUpperCase()]) }));
+  return { items, discount_codes, discount_applications, item_count: items.reduce((n, i) => n + i.quantity, 0), total_price: brut - discount_applications.reduce((n, d) => n + d.total_allocated_amount, 0), attributes: panier.attributs, note: "" };
 };
 
 const moteur = new Liquid({ root: [path.join(THEME, "snippets")], partials: [path.join(THEME, "snippets")], extname: ".liquid", strictFilters: false, strictVariables: false, jsTruthy: false, cache: false });
@@ -177,15 +182,15 @@ http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": TYPES[path.extname(f)] ?? "application/octet-stream", "Cache-Control": "no-cache" });
       return fs.createReadStream(f).pipe(res);
     }
-    if (u.pathname.startsWith("/cart/")) {
+    if (u.pathname.startsWith("/cart/") || u.pathname === "/cart.js") {
       const texte = await corps(req);
       let c = {};
       try { c = JSON.parse(texte); } catch { const m = texte.match(/name="id"\s+(\d+)/); c = { items: [{ id: Number(m?.[1] ?? produits[0].variants[0].id), quantity: 1 }] }; }
       if (u.pathname.startsWith("/cart/add")) for (const i of c.items ?? [c]) { const a = panier.articles.find((x) => x.id === Number(i.id)); if (a) a.quantity += i.quantity ?? 1; else panier.articles.push({ id: Number(i.id), quantity: i.quantity ?? 1 }); }
       if (u.pathname.startsWith("/cart/change")) { panier.articles = panier.articles.map((a) => (`${a.id}:x` === c.id ? { ...a, quantity: c.quantity } : a)).filter((a) => a.quantity > 0); }
-      if (u.pathname.startsWith("/cart/update")) { Object.assign(panier.attributs, c.attributes); }
+      if (u.pathname.startsWith("/cart/update")) { Object.assign(panier.attributs, c.attributes); if (typeof c.discount === "string") panier.codes = c.discount.split(",").filter(Boolean); }
       const v = vuePanier();
-      return envoyer(JSON.stringify({ item_count: v.item_count, total_price: v.total_price, attributes: v.attributes, items: panier.articles }));
+      return envoyer(JSON.stringify({ item_count: v.item_count, total_price: v.total_price, attributes: v.attributes, discount_codes: v.discount_codes, items: panier.articles }));
     }
     if (u.searchParams.get("sections")) return envoyer(JSON.stringify(Object.fromEntries(await Promise.all(u.searchParams.get("sections").split(",").map(async (s) => [s, await section(s, s, {})])))));
     if (u.pathname === "/cart") return envoyer(await page(true), "text/html");
