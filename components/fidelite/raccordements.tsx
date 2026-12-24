@@ -4,12 +4,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 type R = { apple: boolean; google: boolean; email: boolean; bloque: boolean };
 
 /** Ce qui est branché et ce qui manque pour que les messages arrivent sur le téléphone. */
-export function Raccordements({ r, whatsapp }: { r: R; whatsapp?: boolean }) {
+export function Raccordements({ r, whatsapp, commandes }: { r: R; whatsapp?: boolean; commandes?: boolean }) {
   const liste = [
     { nom: "Page de la carte", ok: true },
     { nom: "Apple Wallet", ok: r.apple },
     { nom: "Google Wallet", ok: r.google },
     { nom: "E-mail", ok: r.email },
+    ...(commandes === undefined ? [] : [{ nom: "Commandes du site", ok: commandes }]),
     ...(whatsapp === undefined ? [] : [{ nom: "Chaîne WhatsApp", ok: whatsapp }]),
   ];
   return (

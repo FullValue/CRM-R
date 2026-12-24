@@ -4,9 +4,10 @@ import { prisma, estDoublon } from "@/lib/db";
 import { apercuCarte, type ApercuCarte } from "./apercu";
 import { programmeFidelite } from "./cartes";
 import { bandeRoute, FOURGON, paquet, TEINTES } from "./bande";
+import { etatCommandesSite } from "./commandes-site";
 import { dessinCadeau } from "./objets";
 import { etatRaccordements, lienCarte, urlPublique } from "./config";
-import { trier } from "./parcours";
+import { lireNumero, pointsEnCours, trier } from "./parcours";
 
 /** API lue par le site RDM : elle ne donne rien sans le jeton secret de la carte. */
 
@@ -74,6 +75,8 @@ export async function programmePublic() {
     bonusBienvenue: p.bonusBienvenue,
     whatsapp: p.lienWhatsapp,
     wallets: { apple: etatWallet(r.apple), google: etatWallet(r.google) },
+    // Le panier ne promet des points que si les commandes du site sont bien relevées.
+    panier: process.env.NODE_ENV !== "production" || !!(await etatCommandesSite())?.ok,
     paliers: trier(p.paliers.filter((x) => x.actif)).map((x) => ({ points: x.points, libelle: x.libelle, description: x.description, icone: x.icone, dessin: dessinCadeau(x.icone, String(x.points)) })),
     // Dessins de la scène animée : les mêmes que sur la carte Wallet.
     scene: { teintes: TEINTES, fourgon: FOURGON, avenir: paquet("cible"), pris: paquet("pris") },
@@ -109,10 +112,20 @@ export async function vueCarte(a: ApercuCarte) {
     // Aperçu local : montre aussi ce qui n'est pas encore raccordé.
     demo: process.env.NODE_ENV !== "production",
     wallets: { apple: etatWallet(r.apple), google: etatWallet(r.google) },
+    // Prouvé par l'iPhone lui-même : il s'inscrit au service Wallet dès que la carte est ajoutée.
+    dansWallet: { apple: a.carte._count.appareils > 0 },
     ajouter: { apple: `${base}/apple`, google: `${base}/google` },
   };
 }
 export type VueCarte = Awaited<ReturnType<typeof vueCarte>>;
+
+/** Carte désignée par son numéro, tapé dans le panier : ses points, jamais l'identité du client. */
+export async function vueParNumero(brut: string) {
+  const numero = lireNumero(brut);
+  const c = numero && (await prisma.carteFidelite.findUnique({ where: { numero } }));
+  if (!c || c.statut !== "ACTIVE") return null;
+  return { numero: c.numero, points: pointsEnCours({ total: c.pointsTotal, base: c.pointsBase, tour: c.tour }) };
+}
 
 export async function vueParJeton(jeton: string) {
   if (!/^[\w-]{20,64}$/.test(jeton)) return null;

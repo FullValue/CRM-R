@@ -44,7 +44,15 @@ Créer un compte émetteur (pay.google.com/business/console), activer l'API Goog
 
 ### Commandes du site
 
-Les achats du site donnent des points par les notifications Shopify `orders/paid` et `orders/cancelled` (droit `read_orders`). La carte est reconnue par l'attribut de panier `Carte RDM`, sinon par l'e-mail ou le téléphone.
+Tous les quarts d'heure, la tâche planifiée relit les commandes modifiées (`lib/fidelite/commandes-site.ts`) et met les points en accord avec le montant payé : articles seulement, remises déduites, sans la livraison. Une commande remboursée ou annulée rend ses points. Rejouer une commande ne crédite jamais deux fois.
+
+- **À faire une fois** : ajouter `read_orders` à l'app Shopify « CRM RDM » (Dev Dashboard, nouvelle version, puis accord sur la boutique) et déclarer l'accès aux données client protégées. Les commandes passées depuis la première carte, dans la limite de 60 jours, sont alors rattrapées, et le panier du site affiche la carte et la jauge.
+- **Carte reconnue** par le numéro joint au panier (attribut `Carte RDM`), sinon par l'e-mail ou le téléphone si la formule Shopify les donne. Un achat direct par Apple Pay depuis la fiche produit ne passe pas par le panier : sans e-mail lisible, ses points s'ajoutent à la main.
+- **État** : Points et cadeaux > Raccordements > « Commandes du site ».
+
+### Ajout à Apple Wallet
+
+Safari ne dit pas à la page que la carte est ajoutée. L'iPhone, lui, s'inscrit auprès du CRM : le site interroge `/api/public/fidelite/carte/<jeton>/wallet` après l'appui, puis affiche le remerciement.
 
 ## Dessins
 

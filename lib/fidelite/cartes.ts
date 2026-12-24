@@ -161,7 +161,8 @@ export async function crediter(tx: Tx, carteId: string, points: number, m: { typ
  */
 export async function alignerPointsVente(tx: Tx, venteId: string, auteur: Auteur = null) {
   const v = await tx.vente.findUnique({ where: { id: venteId }, include: { points: true, fiche: { include: { carte: true } } } });
-  if (!v) return null;
+  // Commande du site : ses points suivent le montant payé (commandes-site.ts), jamais les deux.
+  if (!v || v.canal === "SHOPIFY") return null;
   const carte = v.fiche?.carte ?? null;
   if (!carte && v.points.length === 0) return null;
   const programme = await tx.programmeFidelite.findUnique({ where: { activiteId: v.activiteId } });
@@ -200,7 +201,7 @@ export async function lireCarteScannee(brut: string, activiteId: string = ESPACE
   const points = pointsEnCours({ total: c.pointsTotal, base: c.pointsBase, tour: c.tour });
   const depuis = new Date(Date.now() - 2 * 86_400_000);
   const ventes = await prisma.vente.findMany({
-    where: { activiteId, statut: "CONFIRMEE", saisieLe: { gte: depuis }, points: { none: {} }, OR: [{ clientId: null }, { clientId: c.clientId }, { fiche: { carte: null } }] },
+    where: { activiteId, statut: "CONFIRMEE", canal: { not: "SHOPIFY" }, saisieLe: { gte: depuis }, points: { none: {} }, OR: [{ clientId: null }, { clientId: c.clientId }, { fiche: { carte: null } }] },
     include: { lignes: { select: { quantite: true, referenceLibelle: true } } },
     orderBy: { saisieLe: "desc" },
     take: 6,
@@ -238,6 +239,7 @@ export async function rattacherVente(carteId: string, venteId: string, auteur: N
     const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: c.activiteId }, include: { points: { select: { id: true } }, fiche: { include: { carte: true } } } });
     if (!v) throw new ErreurMetier("Vente introuvable.");
     if (v.statut !== "CONFIRMEE") throw new ErreurMetier("Cette vente est annulée.");
+    if (v.canal === "SHOPIFY") throw new ErreurMetier("Les commandes du site donnent leurs points toutes seules.");
     if (v.points.length || (v.fiche?.carte && v.fiche.carte.id !== carteId)) throw new ErreurMetier("Cette vente a déjà donné des points.");
     if (v.clientId !== c.clientId) {
       const fiche = await tx.client.findUniqueOrThrow({ where: { id: c.clientId } });
@@ -313,7 +315,7 @@ export async function carteDeCommande(activiteId: string, c: { numero?: string |
   for (const where of [numero && { numero }, c.email && { email: c.email.trim().toLowerCase() }, telephone && { telephoneNormalise: telephone }]) {
     if (!where) continue;
     const carte = await prisma.carteFidelite.findFirst({ where: { activiteId, statut: "ACTIVE", ...where }, include: { client: true } });
-    if (carte) return { clientId: carte.clientId, nom: carte.client.nom };
+    if (carte) return { carteId: carte.id, clientId: carte.clientId, nom: carte.client.nom, creeeLe: carte.createdAt, parNumero: "numero" in where };
   }
   return null;
 }

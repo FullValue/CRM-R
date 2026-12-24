@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { retirerPalierAction } from "@/app/actions/fidelite";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { programmeFidelite } from "@/lib/fidelite/cartes";
+import { etatCommandesSite } from "@/lib/fidelite/commandes-site";
 import { etatRaccordements } from "@/lib/fidelite/config";
 import { ESPACE_FIDELITE } from "@/lib/fidelite/domaine";
 import { trier } from "@/lib/fidelite/parcours";
@@ -20,6 +21,7 @@ export default async function PageReglages() {
   await exigerEspaceAdmin(ESPACE_FIDELITE);
   const p = await programmeFidelite();
   const r = etatRaccordements();
+  const site = await etatCommandesSite();
   const paliers = trier(p.paliers.filter((x) => x.actif));
   return (
     <div className="space-y-8">
@@ -44,7 +46,11 @@ export default async function PageReglages() {
         </ol>
       </Section>
       <Section titre="Programme et site"><ReglagesProgramme key={p.updatedAt.toISOString()} p={p} /></Section>
-      <Section titre="Raccordements" description="Les clés se posent dans les variables du serveur, jamais dans cet écran."><Raccordements r={r} whatsapp={!!p.lienWhatsapp} /></Section>
+      <Section titre="Raccordements" description="Les clés se posent dans les variables du serveur, jamais dans cet écran."><div className="space-y-3">
+        <Raccordements r={r} commandes={!!site?.ok} whatsapp={!!p.lienWhatsapp} />
+        {!site?.ok && <p className="max-w-prose text-sm text-muted-foreground">Commandes du site : l&apos;app Shopify « CRM RDM » doit avoir le droit <code>read_orders</code>. Dès qu&apos;il est accordé, les commandes déjà passées sont rattrapées et le panier affiche la carte.{site && ` Dernier essai : ${site.message}`}</p>}
+        {site?.ok && site.message && <p className="text-sm text-muted-foreground">Commandes du site : {site.message}</p>}
+      </div></Section>
     </div>
   );
 }

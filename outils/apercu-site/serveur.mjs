@@ -157,10 +157,10 @@ async function groupe(nom) {
   const g = json(`sections/${nom}.json`);
   return (await Promise.all(g.order.map((id) => section(id, g.sections[id].type, g.sections[id])))).join("");
 }
-async function page() {
+async function page(panierSeul = false) {
   styles = new Set(); scripts = new Set();
   const t = json("templates/index.json");
-  const contenu = await Promise.all(t.order.filter((id) => !t.sections[id].disabled).map((id) => section(id, t.sections[id].type, t.sections[id])));
+  const contenu = panierSeul ? [await section("cart", "cart", {})] : await Promise.all(t.order.filter((id) => !t.sections[id].disabled).map((id) => section(id, t.sections[id].type, t.sections[id])));
   const html = await moteur.parseAndRender(lire("layout/theme.liquid"), { content_for_header: '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><!--STYLES-->', content_for_layout: contenu.join("") }, { globals: communs() });
   return html.replace("<!--STYLES-->", () => `<style>${[...styles].join("\n")}</style>`).replace("</body>", () => `${[...scripts].map((s) => `<script>${s}</script>`).join("")}</body>`);
 }
@@ -188,6 +188,7 @@ http.createServer(async (req, res) => {
       return envoyer(JSON.stringify({ item_count: v.item_count, total_price: v.total_price, attributes: v.attributes, items: panier.articles }));
     }
     if (u.searchParams.get("sections")) return envoyer(JSON.stringify(Object.fromEntries(await Promise.all(u.searchParams.get("sections").split(",").map(async (s) => [s, await section(s, s, {})])))));
+    if (u.pathname === "/cart") return envoyer(await page(true), "text/html");
     if (u.pathname !== "/") { res.writeHead(302, { Location: "/" }); return res.end(); }
     envoyer(await page(), "text/html");
   } catch (e) {

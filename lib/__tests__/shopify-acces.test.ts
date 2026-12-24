@@ -184,10 +184,11 @@ describe("Test en lecture seule", () => {
     expect(r.problemes.join(" ")).toMatch(/manquants : read_locations/);
   });
 
-  it("droits d'écriture, clients ou commandes refusés", () => {
-    const r = analyserTest({ ...ok, currentAppInstallation: { accessScopes: [...ok.currentAppInstallation!.accessScopes, { handle: "write_inventory" }, { handle: "read_orders" }, { handle: "read_customers" }] } }, attendu);
+  it("lecture des commandes admise (points de fidélité), droits d'écriture et clients refusés", () => {
+    expect(analyserTest({ ...ok, currentAppInstallation: { accessScopes: [...ok.currentAppInstallation!.accessScopes, { handle: "read_orders" }] } }, attendu).ok).toBe(true);
+    const r = analyserTest({ ...ok, currentAppInstallation: { accessScopes: [...ok.currentAppInstallation!.accessScopes, { handle: "write_inventory" }, { handle: "write_orders" }, { handle: "read_customers" }] } }, attendu);
     expect(r.ok).toBe(false);
-    expect(r.problemes.join(" ")).toMatch(/write_inventory, read_orders, read_customers/);
+    expect(r.problemes.join(" ")).toMatch(/write_inventory, write_orders, read_customers/);
   });
 
   it("emplacement introuvable ou désactivé", () => {

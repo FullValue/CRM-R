@@ -12,8 +12,9 @@ export type ResultatTestShopify = {
   location: { id: string; name: string; isActive: boolean } | null;
 };
 
-/** Droits interdits ici : toute écriture, clients et commandes. */
+/** Droits interdits ici : toute écriture, fiches clients. Seule la lecture des commandes est admise (points de fidélité). */
 const DROIT_INTERDIT = /^(write_|unauthenticated_write_)|customer|order/;
+const DROITS_ADMIS = new Set(["read_orders"]);
 
 /** Vérifie la réponse du test en lecture seule ; renvoie les problèmes trouvés. */
 export function analyserTest(data: ResultatTestShopify, attendu: { domaine: string; emplacementId: string }) {
@@ -22,7 +23,7 @@ export function analyserTest(data: ResultatTestShopify, attendu: { domaine: stri
   const droits = data.currentAppInstallation?.accessScopes.map((s) => s.handle) ?? [];
   const manquants = DROITS_REQUIS.filter((d) => !droits.includes(d) && !(d === "read_inventory" && droits.includes("write_inventory")));
   if (manquants.length) problemes.push(`Droits manquants : ${manquants.join(", ")}.`);
-  const enTrop = droits.filter((d) => DROIT_INTERDIT.test(d));
+  const enTrop = droits.filter((d) => DROIT_INTERDIT.test(d) && !DROITS_ADMIS.has(d));
   if (enTrop.length) problemes.push(`Droits trop larges à retirer de l'app : ${enTrop.join(", ")}.`);
   const variante = data.productVariants.nodes[0];
   if (!variante) problemes.push("Aucune variante lisible : vérifiez read_products et le catalogue.");

@@ -6,6 +6,7 @@ export async function apercuCarte(ou: { id: string } | { jeton: string }) {
   const c = await prisma.carteFidelite.findUnique({
     where: ou,
     include: {
+      _count: { select: { appareils: true } },
       recompenses: { where: { statut: { in: ["DISPONIBLE", "REMISE"] } }, orderBy: { debloqueeLe: "desc" } },
       mouvements: { orderBy: { createdAt: "desc" }, take: 8 },
       envois: { where: { statut: "ENVOYE" }, orderBy: { envoyeLe: "desc" }, take: 5 },

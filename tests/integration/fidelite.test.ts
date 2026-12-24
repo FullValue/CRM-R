@@ -9,6 +9,9 @@ import forge from "node-forge";
 import { contenuPass, fabriquerPass } from "@/lib/fidelite/apple";
 import { rafraichirToutesLesCartes } from "@/lib/fidelite/canaux";
 import { importerCommande } from "@/lib/shopify/commandes";
+import { alignerCommandeSite, depuisNotification, etatCommandesSite, montantFidelite, releverCommandesSite, type CommandeSite } from "@/lib/fidelite/commandes-site";
+import { vueParNumero } from "@/lib/fidelite/public";
+import { ErreurShopify } from "@/lib/shopify/client";
 import { aujourdhui } from "@/lib/dates";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
 
@@ -165,14 +168,92 @@ describe("messages", () => {
 });
 
 describe("site et Wallet", () => {
-  it("commande Shopify : rattachée par le numéro de carte puis par l'e-mail", async () => {
+  const commande = (p: Partial<CommandeSite> = {}): CommandeSite => ({ id: `c${++n}`, nom: "#1001", creeLe: new Date(), payee: true, annulee: false, articlesCents: 6000, encaisseCents: 6500, ...p });
+
+  it("commande du site : points sur les articles payés, sans livraison, même sans article connu du CRM", async () => {
     const p = personne();
     const i = await inscrire(p);
     const { carte } = await carteDe(i.carteId);
-    const base = { created_at: new Date().toISOString(), line_items: [{ sku: "PM-FID-50", quantity: 1, price: "50.00" }] };
-    await importerCommande("pm", { id: "fid-1", ...base, note_attributes: [{ name: "Carte RDM", value: carte.numero }] });
-    await importerCommande("pm", { id: "fid-2", ...base, email: p.email, customer: { first_name: "Autre", last_name: "Nom" } });
-    expect((await carteDe(i.carteId)).points).toBe(100);
+    await alignerCommandeSite(commande({ numeroCarte: carte.numero }));
+    expect((await carteDe(i.carteId)).points).toBe(60);
+    await alignerCommandeSite(commande({ email: p.email.toUpperCase() }));
+    await alignerCommandeSite(commande({ telephone: p.telephone }));
+    const a = await carteDe(i.carteId);
+    expect(a.points).toBe(180);
+    expect(a.cadeaux).toEqual(["HUILE"]);
+    expect(a.carte.mouvements[0].libelle).toBe("Commande #1001 sur le site");
+  });
+  it("commande relue : jamais deux fois ; remboursée ou annulée : les points repartent", async () => {
+    const i = await inscrire(personne());
+    const numeroCarte = (await carteDe(i.carteId)).carte.numero;
+    const c = commande({ numeroCarte, articlesCents: 12000, encaisseCents: 12500 });
+    expect(await alignerCommandeSite(c)).toBe(i.carteId);
+    expect(await alignerCommandeSite(c)).toBeNull();
+    expect((await carteDe(i.carteId)).cadeaux).toEqual(["HUILE"]);
+    await alignerCommandeSite({ ...c, articlesCents: 8000, encaisseCents: 8500 });
+    expect(await carteDe(i.carteId)).toMatchObject({ points: 80, cadeaux: [] });
+    // Remboursement en argent sans retour d'article.
+    await alignerCommandeSite({ ...c, articlesCents: 8000, encaisseCents: 5000 });
+    expect((await carteDe(i.carteId)).points).toBe(50);
+    await alignerCommandeSite({ ...c, annulee: true });
+    await alignerCommandeSite({ ...c, annulee: true });
+    expect((await carteDe(i.carteId)).points).toBe(0);
+  });
+  it("deux lectures au même instant ne créditent qu'une fois", async () => {
+    const i = await inscrire(personne());
+    const c = commande({ numeroCarte: (await carteDe(i.carteId)).carte.numero });
+    await Promise.all([alignerCommandeSite(c), alignerCommandeSite(c)]);
+    expect((await carteDe(i.carteId)).points).toBe(60);
+  });
+  it("aucun point : non payée, sans carte, carte bloquée, ou achat d'avant la carte reconnu par e-mail", async () => {
+    const p = personne();
+    const i = await inscrire(p);
+    const numeroCarte = (await carteDe(i.carteId)).carte.numero;
+    expect(await alignerCommandeSite(commande({ numeroCarte, payee: false }))).toBeNull();
+    expect(await alignerCommandeSite(commande({ email: "inconnu@test.fr" }))).toBeNull();
+    expect(await alignerCommandeSite(commande({ email: p.email, creeLe: new Date(Date.now() - 86_400_000) }))).toBeNull();
+    await prisma.carteFidelite.update({ where: { id: i.carteId }, data: { statut: "BLOQUEE" } });
+    expect(await alignerCommandeSite(commande({ numeroCarte }))).toBeNull();
+    expect((await carteDe(i.carteId)).points).toBe(0);
+    expect(montantFidelite({ payee: true, annulee: false, articlesCents: 0, encaisseCents: 500 })).toBe(0);
+  });
+  it("commande importée aussi comme vente : les points ne sont comptés qu'une fois", async () => {
+    const i = await inscrire(personne());
+    const notif = { id: 990001, name: "#1002", created_at: new Date().toISOString(), financial_status: "paid", current_subtotal_price: "50.00", total_price: "55.00", line_items: [{ sku: "PM-FID-50", quantity: 1, price: "50.00" }], note_attributes: [{ name: "Carte RDM", value: (await carteDe(i.carteId)).carte.numero }] };
+    await importerCommande("pm", notif);
+    await alignerCommandeSite(depuisNotification(notif));
+    expect((await carteDe(i.carteId)).points).toBe(50);
+    await alignerCommandeSite(depuisNotification({ ...notif, financial_status: "partially_refunded", refunds: [{ transactions: [{ kind: "refund", status: "success", amount: "25.00" }] }] }));
+    expect((await carteDe(i.carteId)).points).toBe(30);
+  });
+  it("relevé : pages suivies, e-mails masqués par Shopify, panne reprise au passage suivant", async () => {
+    const i = await inscrire(personne());
+    const numero = (await carteDe(i.carteId)).carte.numero;
+    const b = await prisma.boutique.create({ data: { activiteId: "pm", nom: "Site", domaine: "test.myshopify.com", jetonChiffre: "x" } });
+    const noeud = (id: number, montant: string) => ({ id: `gid://shopify/Order/${id}`, name: `#${id}`, createdAt: new Date().toISOString(), updatedAt: new Date(Date.now() + id).toISOString(), cancelledAt: null, displayFinancialStatus: "PAID", customAttributes: [{ key: "Carte RDM", value: numero }], currentSubtotalPriceSet: { shopMoney: { amount: montant } }, netPaymentSet: { shopMoney: { amount: montant } } });
+    const pages: Record<string, unknown> = { debut: { orders: { pageInfo: { hasNextPage: true, endCursor: "p2" }, nodes: [noeud(7001, "20.00")] } }, p2: { orders: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [noeud(7002, "30.50")] } } };
+    let panne = true;
+    const lecteur = (async (_b: unknown, requete: string, v: Record<string, unknown>) => {
+      if (/email phone/.test(requete)) throw new ErreurShopify("This app is not approved to use the email field.");
+      if (v.apres && panne) throw new ErreurShopify("Shopify a répondu 502.", true);
+      return pages[(v.apres as string) ?? "debut"];
+    }) as Parameters<typeof releverCommandesSite>[0];
+    expect(await releverCommandesSite(lecteur)).toMatchObject({ lues: 1, erreur: "Shopify a répondu 502." });
+    expect((await etatCommandesSite())?.ok).toBe(false);
+    panne = false;
+    expect(await releverCommandesSite(lecteur)).toMatchObject({ lues: 2, cartes: [i.carteId] });
+    expect((await etatCommandesSite())?.ok).toBe(true);
+    await releverCommandesSite(lecteur);
+    expect((await carteDe(i.carteId)).points).toBe(50);
+    await prisma.boutique.delete({ where: { id: b.id } });
+  });
+  it("numéro tapé dans le panier : points sans identité, refus si inconnu ou bloqué", async () => {
+    const i = await inscrire(personne());
+    const { numero } = (await carteDe(i.carteId)).carte;
+    expect(await vueParNumero(` ${numero.toLowerCase().replaceAll("-", " ")} `)).toEqual({ numero, points: 0 });
+    expect(await vueParNumero("RDM-0000-0000")).toBeNull();
+    await prisma.carteFidelite.update({ where: { id: i.carteId }, data: { statut: "BLOQUEE" } });
+    expect(await vueParNumero(numero)).toBeNull();
   });
   it("la carte Apple contient le QR code, les points et le prochain cadeau", async () => {
     const i = await inscrire(personne());

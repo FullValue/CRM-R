@@ -5,6 +5,8 @@ import { appliquerMouvement } from "@/lib/services/stock";
 import { journaliser } from "@/lib/audit";
 import { annulerCommande, importerCommande } from "@/lib/shopify/commandes";
 import { envoyerEnsuite } from "@/lib/fidelite/apres";
+import { alignerCommandeSite, depuisNotification } from "@/lib/fidelite/commandes-site";
+import { ESPACE_FIDELITE } from "@/lib/fidelite/domaine";
 
 /**
  * Notifications Shopify (SHP-02, SHP-03, SHP-04) :
@@ -87,9 +89,9 @@ export async function POST(req: NextRequest) {
       await fin("IGNORE", "Sujet non traité");
     }
     // Points de fidélité gagnés ou retirés par la commande : messages et cartes à jour.
-    if (topic.startsWith("orders/")) {
-      const v = await prisma.vente.findUnique({ where: { cleIdempotence: `shopify:${p.id}` }, select: { id: true } });
-      if (v) envoyerEnsuite({ venteId: v.id });
+    if (topic.startsWith("orders/") && boutique.activiteId === ESPACE_FIDELITE) {
+      const carteId = await alignerCommandeSite(depuisNotification(p));
+      if (carteId) envoyerEnsuite({ carteId });
     }
     return NextResponse.json({ ok: true });
   } catch (e) {
