@@ -17,7 +17,7 @@ import { DECLENCHEURS, estDeclencheur, libelleDelai, SEGMENTS, VARIABLES, type D
 import { composer } from "@/lib/fidelite/parcours";
 import { ApercuNotif, BoutonAction } from "./gestes";
 
-const EXEMPLE = { prenom: "Lina", points: 145, gagnes: 45, cadeau: "une huile parfumée offerte", prochain: "une cire parfumée offerte", manquants: 105 };
+const EXEMPLE = { prenom: "Lina", points: 145, gagnes: 45, cadeau: "une huile parfumée offerte", prochain: "une cire parfumée", manquants: 105 };
 const heureMaintenant = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
 function Variables({ onChoisir }: { onChoisir: (v: string) => void }) {

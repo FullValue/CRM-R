@@ -15,9 +15,9 @@ export function estIconePalier(x: string): x is IconePalier {
   return Object.hasOwn(ICONES_PALIER, x);
 }
 
-export const PALIERS_DEFAUT: { points: number; libelle: string; description: string; icone: IconePalier }[] = [
+export const PALIERS_DEFAUT: { points: number; libelle: string; description: string | null; icone: IconePalier }[] = [
   { points: 100, libelle: "Une huile parfumée offerte", description: "Ton premier cadeau, à récupérer à ton prochain achat.", icone: "HUILE" },
-  { points: 250, libelle: "Une cire parfumée offerte", description: "Pour parfumer la maison.", icone: "CIRE" },
+  { points: 250, libelle: "Une cire parfumée", description: null, icone: "CIRE" },
   { points: 500, libelle: "Un 10 ml Maison Maya offert", description: "Le parfum Maison Maya de ton choix, en 10 ml.", icone: "FLACON" },
   { points: 1000, libelle: "Un parfum mystère 50 ml offert", description: "Un flacon de 50 ml, choisi par RDM. La surprise est totale.", icone: "MYSTERE" },
 ];
