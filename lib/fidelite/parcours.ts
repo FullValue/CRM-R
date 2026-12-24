@@ -12,6 +12,9 @@ export function trier<T extends { points: number }>(paliers: T[]): T[] {
   return [...paliers].sort((a, b) => a.points - b.points);
 }
 
+/** Nom d'un cadeau dans une phrase : seule l'initiale change, « Maison Maya » reste tel quel. */
+export const dansPhrase = (libelle: string) => libelle.charAt(0).toLowerCase() + libelle.slice(1);
+
 /** Points affichés sur la carte : ceux du tour en cours. */
 export function pointsEnCours(p: Position): number {
   return Math.max(0, p.total - p.base);

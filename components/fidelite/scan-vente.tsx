@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { lireCarteAction } from "@/app/actions/fidelite";
 import type { CarteScannee } from "@/lib/fidelite/cartes";
-import { avancer, pointsPourMontant } from "@/lib/fidelite/parcours";
+import { dansPhrase, avancer, pointsPourMontant } from "@/lib/fidelite/parcours";
 import { euros } from "@/lib/argent";
 import { CadeauxARemettre } from "./cadeaux-a-remettre";
 import { LecteurCarte } from "./lecteur-carte";
@@ -85,7 +85,7 @@ export function ScanVente({ carte, totalCents, ouvert, onOuvert, onChange }: {
                 <p className="text-xl font-semibold tracking-tight">{lue.prenom} {lue.nom}</p>
                 <p className="mt-4 flex items-baseline gap-2"><strong className="text-5xl font-semibold tracking-tighter tabular-nums">+{g.gagnes}</strong><span className="opacity-70">points</span></p>
                 <p className="mt-2 text-sm opacity-80">{totalCents > 0 ? `De ${lue.points} à ${g.apres} points après la vente` : "Aucun article pour l'instant : les points suivront le total."}</p>
-                {g.cadeaux.length > 0 && <p className="mt-2 text-sm font-medium text-[#e7cf96]">Débloque : {g.cadeaux.join(", ").toLowerCase()}</p>}
+                {g.cadeaux.length > 0 && <p className="mt-2 text-sm font-medium text-[#dccfb9]">Débloque : {g.cadeaux.map(dansPhrase).join(", ")}</p>}
               </div>
               <Button type="button" size="lg" className="h-14 w-full text-base" onClick={() => { onChange(lue); onOuvert(false); navigator.vibrate?.(20); }}><CheckIcon /> Valider la carte</Button>
               <Button type="button" variant="ghost" className="w-full" onClick={() => setLue(null)}>Scanner une autre carte</Button>

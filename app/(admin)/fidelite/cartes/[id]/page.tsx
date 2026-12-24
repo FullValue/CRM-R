@@ -7,7 +7,7 @@ import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { detailCarte } from "@/lib/requetes/fidelite";
 import { CANAUX_MESSAGE, ESPACE_FIDELITE, STATUTS_ENVOI, TYPES_POINTS } from "@/lib/fidelite/domaine";
 import { lienCarte } from "@/lib/fidelite/config";
-import { afficherTelephone } from "@/lib/fidelite/parcours";
+import { afficherTelephone, dansPhrase } from "@/lib/fidelite/parcours";
 import { qrSvg } from "@/lib/fidelite/public";
 import { nombre } from "@/lib/argent";
 import { dateCourte, dateParis, horodatage } from "@/lib/dates";
@@ -51,7 +51,7 @@ export default async function PageCarteClient({ params }: { params: Promise<{ id
           <section className="fid-client">
             <p className="flex items-baseline gap-2"><strong className="text-6xl font-semibold tracking-tighter tabular-nums">{nombre(c.points)}</strong><span className="opacity-70">points{c.tour > 1 ? `, tour ${c.tour}` : ""}</span></p>
             <JaugePaliers points={c.points} paliers={c.paliers} className="mt-6" />
-            {c.prochain && <p className="mt-4 text-sm opacity-80">Encore {nombre(c.prochain.manquants)} points : {c.prochain.palier.libelle.toLowerCase()}</p>}
+            {c.prochain && <p className="mt-4 text-sm opacity-80">Encore {nombre(c.prochain.manquants)} points : {dansPhrase(c.prochain.palier.libelle)}</p>}
           </section>
           {cadeaux.length > 0 && <Section titre="Cadeaux à remettre"><CadeauxARemettre cadeaux={cadeaux} /></Section>}
         </div>

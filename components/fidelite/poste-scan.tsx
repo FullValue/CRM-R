@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ajouterPointsMontantAction, ajouterPointsVenteAction, lireCarteAction, type GainPoints } from "@/app/actions/fidelite";
 import type { CarteScannee } from "@/lib/fidelite/cartes";
-import { pointsPourMontant, prochainPalier } from "@/lib/fidelite/parcours";
+import { dansPhrase, pointsPourMontant, prochainPalier } from "@/lib/fidelite/parcours";
 import { euros, saisieVersCents } from "@/lib/argent";
 import { CadeauxARemettre } from "./cadeaux-a-remettre";
 import { JaugePaliers } from "./icones";
@@ -76,13 +76,13 @@ export function PosteScan({ lienVente }: { lienVente: string }) {
         </div>
         <p className="mt-5 flex items-baseline gap-2"><strong className="text-5xl font-semibold tracking-tighter tabular-nums">{carte.points}</strong><span className="opacity-70">points</span></p>
         <JaugePaliers points={carte.points} paliers={carte.paliers} className="mt-4" />
-        {suivant && <p className="mt-3 text-sm opacity-80">Encore {pluriel(suivant.manquants)} : {suivant.palier.libelle.toLowerCase()}</p>}
+        {suivant && <p className="mt-3 text-sm opacity-80">Encore {pluriel(suivant.manquants)} : {dansPhrase(suivant.palier.libelle)}</p>}
       </section>
 
       {gain ? (
         <section className="space-y-4 text-center" aria-live="polite">
           <p className="flex items-center justify-center gap-2 text-2xl font-semibold tracking-tight"><CheckIcon className="size-7 text-emerald-600" aria-hidden="true" />+{pluriel(gain.gagnes)}</p>
-          {gain.nouveaux.length > 0 && <p className="flex items-center justify-center gap-2 font-medium"><GiftIcon className="size-5 text-primary" aria-hidden="true" />Cadeau débloqué : {gain.nouveaux.join(", ").toLowerCase()}</p>}
+          {gain.nouveaux.length > 0 && <p className="flex items-center justify-center gap-2 font-medium"><GiftIcon className="size-5 text-primary" aria-hidden="true" />Cadeau débloqué : {gain.nouveaux.map(dansPhrase).join(", ")}</p>}
         </section>
       ) : (
         <section className="space-y-3">

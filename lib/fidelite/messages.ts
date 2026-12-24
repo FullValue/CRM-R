@@ -1,6 +1,6 @@
 import { prisma, type Tx } from "@/lib/db";
 import { DECLENCHEURS, estDeclencheur, type Declencheur, type Segment } from "./domaine";
-import { composer, heureConvenable, pointsEnCours, prochainPalier } from "./parcours";
+import { dansPhrase, composer, heureConvenable, pointsEnCours, prochainPalier } from "./parcours";
 import { diffuser } from "./canaux";
 
 const MINUTE = 60_000;
@@ -109,7 +109,7 @@ export async function traiterFile(options: { forcer?: boolean; carteId?: string;
       paliers.set(e.carte.activiteId, await prisma.palierFidelite.findMany({ where: { programme: { activiteId: e.carte.activiteId }, actif: true } }));
     const points = pointsEnCours({ total: e.carte.pointsTotal, base: e.carte.pointsBase, tour: e.carte.tour });
     const prochain = prochainPalier(points, paliers.get(e.carte.activiteId)!);
-    const valeurs = { prenom: e.carte.prenom, points, prochain: prochain?.palier.libelle.toLowerCase(), manquants: prochain?.manquants };
+    const valeurs = { prenom: e.carte.prenom, points, prochain: prochain ? dansPhrase(prochain.palier.libelle) : undefined, manquants: prochain?.manquants };
     const titre = composer(e.titre, valeurs);
     const message = composer(e.message, valeurs);
     // Texte définitif enregistré d'abord : la carte Apple le relit en base au moment du push.

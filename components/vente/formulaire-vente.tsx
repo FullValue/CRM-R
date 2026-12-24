@@ -30,6 +30,7 @@ import { ChampClient } from "@/components/vente/champ-client";
 import type { TypeVente } from "@/lib/services/ventes";
 import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 import { ScanVente } from "@/components/fidelite/scan-vente";
+import { pointsPourMontant } from "@/lib/fidelite/parcours";
 import type { CarteScannee } from "@/lib/fidelite/cartes";
 
 const ICONES_PAIEMENT: Record<(typeof MOYENS_PAIEMENT_PROPOSES)[number], LucideIcon> = { ESPECES: BanknoteIcon, CARTE: CreditCardIcon, VIREMENT: LandmarkIcon };
@@ -773,7 +774,7 @@ export function FormulaireVente({
 
         <div className="crm-barre-action lg:hidden">
           <div>
-            <small>{nbArticles > 0 ? `${nbArticles} article${nbArticles > 1 ? "s" : ""} · ${donnees.base}` : "Aucun article choisi"}</small>
+            <small>{carte ? `Carte de ${carte.prenom}, +${pointsPourMontant(total, carte.pointsParEuro)} pts` : nbArticles > 0 ? `${nbArticles} article${nbArticles > 1 ? "s" : ""} · ${donnees.base}` : "Aucun article choisi"}</small>
             <strong key={total} data-anime>{euros(total)}</strong>
           </div>
           {!carte && (

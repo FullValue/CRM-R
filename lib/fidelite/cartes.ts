@@ -6,7 +6,7 @@ import type { EspaceId } from "@/lib/domaine";
 import { ErreurMetier } from "@/lib/services/resultat";
 import { DECLENCHEURS, ESPACE_FIDELITE, PALIERS_DEFAUT, SCENARIOS_DEFAUT, type Declencheur } from "./domaine";
 import { annulerPrevus, programmer } from "./messages";
-import { avancer, lireNumero, normaliserTelephone, numeroDepuisOctets, pointsEnCours, pointsPourMontant, prochainPalier, trier } from "./parcours";
+import { dansPhrase, avancer, lireNumero, normaliserTelephone, numeroDepuisOctets, pointsEnCours, pointsPourMontant, prochainPalier, trier } from "./parcours";
 
 type Auteur = { id: string; nom: string } | null;
 
@@ -140,7 +140,7 @@ export async function crediter(tx: Tx, carteId: string, points: number, m: { typ
       const rec = e
         ? await tx.recompenseFidelite.update({ where: { id: e.id }, data: { statut: "DISPONIBLE", debloqueeLe: new Date() } })
         : await tx.recompenseFidelite.create({ data: { carteId, palierId: palier.id, tour, libelle: palier.libelle, icone: palier.icone, points: palier.points } });
-      await programmer(tx, c, "PALIER_ATTEINT", `palier:${rec.id}`, { cadeau: palier.libelle.toLowerCase() });
+      await programmer(tx, c, "PALIER_ATTEINT", `palier:${rec.id}`, { cadeau: dansPhrase(palier.libelle) });
     }
     const suivant = prochainPalier(enCours, paliers);
     if (suivant) await programmer(tx, c, "PROCHE_PALIER", `proche:${carteId}:${suivant.palier.id}:${r.tour}`, { points: suivant.manquants });
@@ -278,7 +278,7 @@ export async function remettreRecompense(recompenseId: string, auteur: NonNullab
     if (pris.count === 0) throw new ErreurMetier("Ce cadeau a déjà été remis.");
     await tx.carteFidelite.update({ where: { id: r.carteId }, data: { majLe: new Date() } });
     if (!(await tx.recompenseFidelite.count({ where: { carteId: r.carteId, statut: "DISPONIBLE" } }))) await annulerPrevus(tx, r.carteId, ["PALIER_ATTEINT"]);
-    await programmer(tx, r.carte, "RECOMPENSE_REMISE", `remise:${r.id}`, { cadeau: r.libelle.toLowerCase() });
+    await programmer(tx, r.carte, "RECOMPENSE_REMISE", `remise:${r.id}`, { cadeau: dansPhrase(r.libelle) });
     await journaliser({ activiteId: r.carte.activiteId, auteur, action: "fidelite.cadeau", entite: "CarteFidelite", entiteId: r.carteId, resume: `Cadeau remis : ${r.libelle} (${r.carte.numero})` }, tx);
     return { carteId: r.carteId, libelle: r.libelle };
   });
