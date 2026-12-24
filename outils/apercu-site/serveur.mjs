@@ -46,7 +46,13 @@ function imageBoutique(ref) {
   const p = [...produits].sort((a, b) => note(b) - note(a))[0];
   return p.featured_media;
 }
+/** Vidéos de la médiathèque, lues sur le site en ligne. */
+const VIDEOS = { "saimetti-fading-sun-teaser.mp4": { url: "https://rdm-parfumerie.com/cdn/shop/videos/c/vp/3ad6f690e58f4b8cb7c2086135034da4/3ad6f690e58f4b8cb7c2086135034da4.HD-1080p-2.5Mbps-105172733.mp4?v=0", image: "https://rdm-parfumerie.com/cdn/shop/files/preview_images/3ad6f690e58f4b8cb7c2086135034da4.thumbnail.0000000000_1200x.jpg" } };
 const resoudre = (v) => {
+  const film = typeof v === "string" && VIDEOS[v.replace("shopify://files/videos/", "")];
+  if (film) return { sources: [{ mime_type: "video/mp4", url: film.url, height: 1080, width: 606 }], preview_image: { src: film.image } };
+  // La bannière garde sa vraie photo : son cadrage compte sous l'en-tête transparent.
+  if (v === "shopify://shop_images/saimetti-hero-fading-sun.jpg") return { src: "https://rdm-parfumerie.com/cdn/shop/files/saimetti-hero-fading-sun.jpg?width=2800", alt: "Fading Sun" };
   if (typeof v === "string" && v.startsWith("shopify://shop_images/")) return imageBoutique(v);
   if (typeof v === "string" && v.startsWith("shopify://")) return "";
   return v;
