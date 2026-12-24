@@ -5,8 +5,9 @@ import { apercuCarte, type ApercuCarte } from "./apercu";
 import { programmeFidelite } from "./cartes";
 import { bandeRoute, FOURGON, paquet, TEINTES } from "./bande";
 import { etatCommandesSite } from "./commandes-site";
+import { autreCarteDuTelephone } from "./doublons";
 import { dessinCadeau } from "./objets";
-import { etatRaccordements, lienCarte, urlPublique } from "./config";
+import { etatRaccordements, lienCarte, lienSite, urlPublique } from "./config";
 import { lireNumero, pointsEnCours, trier } from "./parcours";
 
 /** API lue par le site RDM : elle ne donne rien sans le jeton secret de la carte. */
@@ -108,12 +109,15 @@ export async function vueCarte(a: ApercuCarte) {
     route: bandeRoute(a.paliers, a.points),
     qr: await qrSvg(a.carte.numero),
     lien: lienCarte(a.carte.jeton),
+    site: lienSite(a.carte.jeton),
     whatsapp: a.programme.lienWhatsapp,
     // Aperçu local : montre aussi ce qui n'est pas encore raccordé.
     demo: process.env.NODE_ENV !== "production",
     wallets: { apple: etatWallet(r.apple), google: etatWallet(r.google) },
     // Prouvé par l'iPhone lui-même : il s'inscrit au service Wallet dès que la carte est ajoutée.
     dansWallet: { apple: a.carte._count.appareils > 0 },
+    // Une autre carte RDM est dans le même téléphone.
+    autreCarte: a.carte._count.appareils > 0 ? await autreCarteDuTelephone(a.carte.id) : null,
     ajouter: { apple: `${base}/apple`, google: `${base}/google` },
   };
 }

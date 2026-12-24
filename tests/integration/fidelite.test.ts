@@ -11,6 +11,8 @@ import { rafraichirToutesLesCartes } from "@/lib/fidelite/canaux";
 import { importerCommande } from "@/lib/shopify/commandes";
 import { alignerCommandeSite, depuisNotification, etatCommandesSite, montantFidelite, releverCommandesSite, type CommandeSite } from "@/lib/fidelite/commandes-site";
 import { vueParNumero } from "@/lib/fidelite/public";
+import { autreCarteDuTelephone, regrouperCartes } from "@/lib/fidelite/doublons";
+import { GET as routeCadeaux } from "@/app/api/public/fidelite/route-cadeaux/route";
 import { ErreurShopify } from "@/lib/shopify/client";
 import { aujourdhui } from "@/lib/dates";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
@@ -301,3 +303,63 @@ describe("site et Wallet", () => {
 });
 
 afterEach(() => vi.unstubAllEnvs());
+
+describe("deux cartes dans le même téléphone", () => {
+  const dansTelephone = (carteId: string, appareilId: string) => prisma.appareilWallet.create({ data: { carteId, appareilId, jetonPush: "a".repeat(64) } });
+  const deux = async (appareil: string) => {
+    const a = await inscrire(personne()), b = await inscrire(personne());
+    await dansTelephone(a.carteId, appareil);
+    await dansTelephone(b.carteId, appareil);
+    return [a, b] as const;
+  };
+  it("repérées par l'iPhone, réunies sur la première avec tous les points", async () => {
+    const [a, b] = await deux("iphone-1");
+    await crediterMontant(a.carteId, 6000, "reunion-a1", admin);
+    await crediterMontant(b.carteId, 5000, "reunion-b1", admin);
+    const ancienne = await carteDe(a.carteId), recente = await carteDe(b.carteId);
+    expect(await autreCarteDuTelephone(b.carteId)).toEqual({ numero: ancienne.carte.numero, points: 60, gardee: ancienne.carte.numero });
+    const r = await regrouperCartes(b.jeton);
+    expect(r).toMatchObject({ jeton: a.jeton, retiree: recente.carte.numero });
+    const apres = await carteDe(a.carteId);
+    // 60 + 50 : le premier cadeau se débloque, une seule fois.
+    expect(apres.points).toBe(110);
+    expect(apres.disponibles).toHaveLength(1);
+    expect(await carteDe(b.carteId)).toMatchObject({ points: 0, carte: { statut: "BLOQUEE" } });
+    await expect(regrouperCartes(b.jeton)).rejects.toThrow("Rien à réunir");
+    expect(await autreCarteDuTelephone(a.carteId)).toBeNull();
+  });
+  it("double clic : les points ne passent qu'une fois", async () => {
+    const [a, b] = await deux("iphone-2");
+    await crediterMontant(b.carteId, 4000, "reunion-b2", admin);
+    await Promise.allSettled([regrouperCartes(b.jeton), regrouperCartes(b.jeton)]);
+    expect((await carteDe(a.carteId)).points).toBe(40);
+  });
+  it("une carte qui a déjà eu un cadeau est gardée ; deux entamées ne se réunissent pas", async () => {
+    const [a, b] = await deux("iphone-3");
+    await crediterMontant(b.carteId, 12000, "reunion-b3", admin);
+    expect(await autreCarteDuTelephone(a.carteId)).toMatchObject({ gardee: (await carteDe(b.carteId)).carte.numero });
+    await crediterMontant(a.carteId, 12000, "reunion-a3", admin);
+    expect(await autreCarteDuTelephone(a.carteId)).toBeNull();
+    await expect(regrouperCartes(a.jeton)).rejects.toThrow("Rien à réunir");
+  });
+  it("deux téléphones différents : aucune proposition", async () => {
+    const a = await inscrire(personne()), b = await inscrire(personne());
+    await dansTelephone(a.carteId, "iphone-4");
+    await dansTelephone(b.carteId, "iphone-5");
+    expect(await autreCarteDuTelephone(a.carteId)).toBeNull();
+    await expect(regrouperCartes(b.jeton)).rejects.toThrow("Rien à réunir");
+  });
+});
+
+describe("route animée du panier", () => {
+  const demander = (points: string) => routeCadeaux(new Request(`http://localhost/api/public/fidelite/route-cadeaux?points=${points}`));
+  it("dessine la route pour un nombre de points, refuse le reste", async () => {
+    const r = await demander("120");
+    expect(r.headers.get("content-type")).toContain("image/svg+xml");
+    const svg = await r.text();
+    expect(svg).toContain("rt-pris");
+    expect(svg).toContain("rt-cible");
+    expect((await demander("-3")).status).toBe(400);
+    expect((await demander("abc")).status).toBe(400);
+  });
+});

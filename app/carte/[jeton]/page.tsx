@@ -40,6 +40,7 @@ export default async function PageCarte({ params }: { params: Promise<{ jeton: s
           <span>{c.numero}</span>
         </div>
       </section>
+      {c.active && <a className="carte-rdm-site" href={c.site}>Voir mes points sur le site</a>}
       {!c.active && <p className="carte-rdm-note">Cette carte est bloquée. Écris-nous pour la réactiver.</p>}
       {c.cadeaux.map((g, i) => (
         <p key={i} className="carte-rdm-cadeau"><IconeCadeau icone={g.icone} /><span><b>{g.libelle}</b>Montre ta carte au fourgon pour le récupérer.</span></p>

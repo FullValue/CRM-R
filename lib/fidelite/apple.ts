@@ -3,7 +3,7 @@ import { PKPass } from "passkit-generator";
 import { prisma } from "@/lib/db";
 import { dateCourte, dateParis } from "@/lib/dates";
 import { apercuCarte, type ApercuCarte } from "./apercu";
-import { configApple, lienCarte, urlPublique } from "./config";
+import { configApple, lienCarte, lienSite, urlPublique } from "./config";
 import { bandePng } from "./bande";
 import { IMAGES_WALLET } from "./images-wallet";
 
@@ -43,6 +43,7 @@ export function contenuPass(a: ApercuCarte, ids: { passTypeId: string; teamId: s
         { key: "message", label: "Dernier message", value: dernier ? `${dernier.titre} : ${dernier.message}` : "Bienvenue chez RDM Parfumerie.", changeMessage: "%@" },
         { key: "cadeaux", label: "Cadeaux à récupérer", value: a.disponibles.map((r) => `• ${r.libelle}`).join("\n") || "Aucun pour le moment" },
         { key: "paliers", label: "Les paliers", value: a.paliers.map((p) => `${p.points} points : ${p.libelle}`).join("\n") },
+        { key: "site", label: "Mes points sur le site RDM", value: lienSite(a.carte.jeton) },
         { key: "lien", label: "Ma carte en ligne", value: lienCarte(a.carte.jeton) },
         ...(a.programme.lienWhatsapp ? [{ key: "whatsapp", label: "Chaîne WhatsApp", value: a.programme.lienWhatsapp }] : []),
         { key: "depuis", label: "Client depuis le", value: dateCourte(dateParis(a.carte.createdAt)) },

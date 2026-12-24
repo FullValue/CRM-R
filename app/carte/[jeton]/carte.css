@@ -12,6 +12,7 @@ body:has(.carte-rdm) { background: #fff; }
 .carte-rdm-route svg { display: block; width: 100%; height: auto; }
 .carte-rdm-qr { display: grid; justify-items: center; gap: 12px; margin-top: 20px; padding: 22px; border-radius: 18px; background: #fff; color: #0a0a0a; }
 .carte-rdm-qr span { font: 500 14px/1 ui-monospace, Menlo, monospace; letter-spacing: .04em; }
+.carte-rdm-site { display: grid; place-items: center; min-height: 56px; margin-top: 16px; border-radius: 980px; background: #0a0a0a; color: #fff; font-size: 17px; font-weight: 500; letter-spacing: -.02em; }
 .carte-rdm-note { margin-top: 16px; padding: 14px 16px; border-radius: 16px; background: #f4f4f2; font-size: 15px; line-height: 1.4; }
 .carte-rdm-vide { padding-top: 18svh; font-size: 32px; line-height: 1.05; font-weight: 700; letter-spacing: -.035em; }
 .carte-rdm-cadeau { display: flex; align-items: center; gap: 13px; margin-top: 16px; padding: 14px 16px; border-radius: 18px; background: #f3eee5; font-size: 15px; line-height: 1.35; }
