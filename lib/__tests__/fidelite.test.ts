@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bandePng, bandeRoute } from "@/lib/fidelite/bande";
 import { avancer, composer, heureConvenable, lireNumero, normaliserTelephone, numeroDepuisOctets, pointsEnCours, pointsPourMontant, prochainPalier, type Palier } from "@/lib/fidelite/parcours";
 
 const P: Palier[] = [
@@ -69,5 +70,22 @@ describe("messages", () => {
     expect(heureConvenable(new Date("2026-12-24T09:00:00Z"))).toBe(true);
     expect(heureConvenable(new Date("2026-12-24T21:00:00Z"))).toBe(false);
     expect(heureConvenable(new Date("2026-07-01T06:30:00Z"))).toBe(false);
+  });
+});
+
+describe("route de la carte Wallet", () => {
+  const paliers = (n: number) => Array.from({ length: n }, (_, i) => ({ points: (i + 1) * 100 }));
+  const compter = (svg: string, motif: string) => svg.split(motif).length - 1;
+  const [OUVERT, HALO] = ["m37 69 8 8 15-16", "rt-halo"];
+  it("ouvre les cadeaux atteints et éclaire le prochain", () => {
+    const svg = bandeRoute(paliers(4), 250);
+    expect([compter(svg, OUVERT), compter(svg, HALO)]).toEqual([2, 1]);
+    expect(compter(bandeRoute(paliers(4), 400), OUVERT)).toBe(4);
+  });
+  it("tient de 1 à 30 cadeaux, à zéro point comme à la fin", async () => {
+    for (const n of [0, 1, 4, 5, 30]) for (const p of [0, 150, n * 100]) expect(bandeRoute(paliers(n), p)).not.toMatch(/NaN|Infinity|undefined/);
+    expect(compter(bandeRoute(paliers(30), 1550), OUVERT)).toBe(1);
+    const png = await bandePng(paliers(4), 250, 1125);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1125, 432]);
   });
 });

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { dateCourte, dateParis } from "@/lib/dates";
 import { apercuCarte, type ApercuCarte } from "./apercu";
 import { configApple, lienCarte, urlPublique } from "./config";
+import { bandePng } from "./bande";
 import { IMAGES_WALLET } from "./images-wallet";
 
 /** Apple Wallet : fabrication de la carte signée (.pkpass) et notifications. */
@@ -23,18 +24,21 @@ export function contenuPass(a: ApercuCarte, ids: { passTypeId: string; teamId: s
     ...(urlPublique().startsWith("https://") ? { webServiceURL: `${urlPublique()}/api/wallet/apple` } : {}),
     backgroundColor: "rgb(10, 10, 10)",
     foregroundColor: "rgb(255, 255, 255)",
-    labelColor: "rgb(201, 166, 92)",
+    labelColor: "rgb(203, 189, 165)",
+    suppressStripShine: true,
     voided: a.carte.statut !== "ACTIVE",
     barcodes: [{ format: "PKBarcodeFormatQR", message: a.carte.numero, messageEncoding: "iso-8859-1", altText: a.carte.numero }],
     storeCard: {
       headerFields: [{ key: "points", label: "POINTS", value: a.points, changeMessage: "Tu as maintenant %@ points" }],
       primaryFields: [],
-      secondaryFields: [{ key: "prochain", label: "PROCHAIN CADEAU", value: a.prochain ? a.prochain.palier.libelle : "Parcours terminé" }],
-      auxiliaryFields: [
-        { key: "client", label: "CLIENT", value: `${a.carte.prenom} ${a.carte.nom}` },
-        ...(a.prochain ? [{ key: "manquants", label: "ENCORE", value: `${a.prochain.manquants} points`, textAlignment: "PKTextAlignmentRight" }] : []),
+      // Sous la route : le nom du prochain cadeau, tel qu'écrit dans le CRM.
+      secondaryFields: [
+        { key: "prochain", label: "PROCHAIN CADEAU", value: a.prochain ? a.prochain.palier.libelle : "Parcours terminé" },
+        ...(a.prochain ? [{ key: "manquants", label: "ENCORE", value: `${a.prochain.manquants} point${a.prochain.manquants > 1 ? "s" : ""}`, textAlignment: "PKTextAlignmentRight" }] : []),
       ],
+      auxiliaryFields: [],
       backFields: [
+        { key: "client", label: "Client", value: `${a.carte.prenom} ${a.carte.nom}` },
         // Le changement de ce champ fait apparaître le message sur l'écran verrouillé.
         { key: "message", label: "Dernier message", value: dernier ? `${dernier.titre} : ${dernier.message}` : "Bienvenue chez RDM Parfumerie.", changeMessage: "%@" },
         { key: "cadeaux", label: "Cadeaux à récupérer", value: a.disponibles.map((r) => `• ${r.libelle}`).join("\n") || "Aucun pour le moment" },
@@ -51,18 +55,25 @@ export async function fabriquerPass(carteId: string): Promise<Buffer | null> {
   const c = configApple();
   const a = c && (await apercuCarte({ id: carteId }));
   if (!c || !a) return null;
+  const [x1, x2, x3] = await Promise.all([375, 750, 1125].map((l) => bandePng(a.paliers, a.points, l)));
   const pass = new PKPass(
-    { ...Object.fromEntries(Object.entries(IMAGES_WALLET).map(([n, b]) => [n, Buffer.from(b, "base64")])), "pass.json": Buffer.from(JSON.stringify(contenuPass(a, c))) },
+    { "strip.png": x1, "strip@2x.png": x2, "strip@3x.png": x3, ...Object.fromEntries(Object.entries(IMAGES_WALLET).map(([n, b]) => [n, Buffer.from(b, "base64")])), "pass.json": Buffer.from(JSON.stringify(contenuPass(a, c))) },
     { wwdr: c.wwdr, signerCert: c.certificat, signerKey: c.cle, signerKeyPassphrase: c.motDePasse },
   );
   return pass.getAsBuffer();
 }
 
+const LOT = 200;
 /**
  * Prévient les iPhone que la carte a changé : ils viennent la relire, et
  * affichent le message. Un appareil qui a supprimé la carte est oublié.
  */
 export async function notifierApple(appareils: { id: string; jetonPush: string }[]): Promise<number> {
+  if (appareils.length > LOT) {
+    let envoyes = 0;
+    for (let i = 0; i < appareils.length; i += LOT) envoyes += await notifierApple(appareils.slice(i, i + LOT));
+    return envoyes;
+  }
   const c = configApple();
   if (!c || appareils.length === 0) return 0;
   const session = http2.connect("https://api.push.apple.com", { cert: c.certificat, key: c.cle, passphrase: c.motDePasse });

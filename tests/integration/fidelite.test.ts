@@ -1,11 +1,13 @@
 /** Carte de fidélité : inscription, points des ventes, cadeaux, messages, commandes du site. */
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { annulerVente, corrigerVente, enregistrerVente, type SaisieVente } from "@/lib/services/ventes";
 import { ajusterPoints, crediterMontant, evenementSite, inscrire, lireCarteScannee, programmeFidelite, rattacherVente, remettreRecompense } from "@/lib/fidelite/cartes";
 import { detecterInactifs, traiterFile } from "@/lib/fidelite/messages";
 import { apercuCarte } from "@/lib/fidelite/apercu";
-import { contenuPass } from "@/lib/fidelite/apple";
+import forge from "node-forge";
+import { contenuPass, fabriquerPass } from "@/lib/fidelite/apple";
+import { rafraichirToutesLesCartes } from "@/lib/fidelite/canaux";
 import { importerCommande } from "@/lib/shopify/commandes";
 import { aujourdhui } from "@/lib/dates";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
@@ -180,4 +182,41 @@ describe("site et Wallet", () => {
     expect(JSON.stringify(pass.barcodes)).not.toContain(a.carte.jeton);
     expect(pass.storeCard.secondaryFields[0].value).toBe("Une huile parfumée offerte");
   });
+  it("cadeau renommé ou ajouté : la carte reprend les nouveaux noms et toutes les cartes sont à relire", async () => {
+    const i = await inscrire(personne());
+    const avant = (await apercuCarte({ id: i.carteId }))!;
+    const p = await prisma.palierFidelite.create({ data: { programmeId: avant.programme.id, points: 40, libelle: "Une bougie surprise", icone: "CADEAU" } });
+    await rafraichirToutesLesCartes("pm");
+    const a = (await apercuCarte({ id: i.carteId }))!;
+    const pass = contenuPass(a, { passTypeId: "pass.test", teamId: "TEAM" });
+    expect(pass.storeCard.secondaryFields.map((c) => c.value)).toEqual(["Une bougie surprise", "40 points"]);
+    expect(a.paliers).toHaveLength(avant.paliers.length + 1);
+    expect(a.carte.majLe.getTime()).toBeGreaterThan(avant.carte.majLe.getTime());
+    await prisma.palierFidelite.update({ where: { id: p.id }, data: { actif: false } });
+  });
+  it("fabrique une carte .pkpass signée, avec la route en trois tailles", async () => {
+    // Certificat jetable : il prouve la fabrication, seul celui d'Apple est accepté par un iPhone.
+    const cles = forge.pki.rsa.generateKeyPair(2048);
+    const cert = forge.pki.createCertificate();
+    cert.publicKey = cles.publicKey;
+    cert.serialNumber = "01";
+    cert.validity.notAfter = new Date(Date.now() + 86_400_000);
+    const nom = [{ name: "commonName", value: "Pass Type ID: pass.test" }, { shortName: "OU", value: "TEAM" }];
+    cert.setSubject(nom);
+    cert.setIssuer(nom);
+    cert.sign(cles.privateKey, forge.md.sha256.create());
+    const b64 = (s: string) => Buffer.from(s).toString("base64");
+    const pem = b64(forge.pki.certificateToPem(cert));
+    vi.stubEnv("APPLE_WALLET_PASS_TYPE_ID", "pass.test");
+    vi.stubEnv("APPLE_WALLET_TEAM_ID", "TEAM");
+    vi.stubEnv("APPLE_WALLET_CERTIFICAT", pem);
+    vi.stubEnv("APPLE_WALLET_WWDR", pem);
+    vi.stubEnv("APPLE_WALLET_CLE", b64(forge.pki.privateKeyToPem(cles.privateKey)));
+    const i = await inscrire(personne());
+    const pass = await fabriquerPass(i.carteId);
+    const contenu = pass!.toString("latin1");
+    for (const f of ["pass.json", "manifest.json", "signature", "strip.png", "strip@2x.png", "strip@3x.png", "logo.png", "icon.png"]) expect(contenu).toContain(f);
+  });
 });
+
+afterEach(() => vi.unstubAllEnvs());

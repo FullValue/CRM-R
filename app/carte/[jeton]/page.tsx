@@ -5,7 +5,7 @@ import { vueParJeton } from "@/lib/fidelite/public";
 import { nombre } from "@/lib/argent";
 import { dateCourte, dateParis } from "@/lib/dates";
 import { GestesCarte } from "@/components/fidelite/gestes-carte";
-import { IconeCadeau, JaugePaliers } from "@/components/fidelite/icones";
+import { IconeCadeau } from "@/components/fidelite/icones";
 import "./carte.css";
 
 export const metadata: Metadata = {
@@ -30,8 +30,10 @@ export default async function PageCarte({ params }: { params: Promise<{ jeton: s
           <Image src="/fidelite/logo-blanc.png" alt="RDM Parfumerie" width={955} height={508} priority />
           <p><strong>{nombre(c.points)}</strong>point{c.points > 1 ? "s" : ""}</p>
         </header>
-        <JaugePaliers points={c.points} paliers={c.paliers} />
-        <h1>{c.prenom}{c.prochain ? `, encore ${nombre(c.prochain.manquants)} point${c.prochain.manquants > 1 ? "s" : ""} avant ton prochain cadeau` : ""}</h1>
+        {/* Dessins produits par le CRM (lib/fidelite/bande.ts et objets.ts), sans texte saisi. */}
+        <div className="carte-rdm-route" role="img" aria-label={`${nombre(c.points)} points sur la route des cadeaux`} dangerouslySetInnerHTML={{ __html: c.route }} />
+        <h1>{c.prochain ? <><span>Prochain cadeau</span>{c.prochain.libelle}</> : <><span>{c.prenom}</span>Tous les cadeaux débloqués</>}</h1>
+        {c.prochain && <p className="carte-rdm-reste">{c.prenom}, encore {nombre(c.prochain.manquants)} point{c.prochain.manquants > 1 ? "s" : ""}.</p>}
         <div className="carte-rdm-qr">
           {/* eslint-disable-next-line @next/next/no-img-element -- QR en data URI, rien à optimiser */}
           <img src={c.qr} alt={`QR code de ta carte ${c.numero}`} width={190} height={190} />
@@ -53,7 +55,7 @@ export default async function PageCarte({ params }: { params: Promise<{ jeton: s
           <h2>Tes cadeaux</h2>
           <ul className="carte-rdm-liste">
             {c.paliers.map((p) => (
-              <li key={p.points} data-atteint={p.atteint || undefined}><i><IconeCadeau icone={p.icone} /></i><div><b>{p.libelle}</b>{p.description && <span>{p.description}</span>}</div><em>{nombre(p.points)} pts</em></li>
+              <li key={p.points} data-atteint={p.atteint || undefined}><i dangerouslySetInnerHTML={{ __html: p.dessin }} /><div><b>{p.libelle}</b>{p.description && <span>{p.description}</span>}</div><em>{nombre(p.points)} pts</em></li>
             ))}
           </ul>
         </section>

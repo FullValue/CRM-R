@@ -51,3 +51,16 @@ export async function rafraichirWallets(carteId: string) {
     configGoogle() && c.googleAjouteeLe ? majObjetGoogle(c.id) : null,
   ]);
 }
+
+/** Cadeau ajouté, renommé ou retiré : toutes les cartes installées se redessinent, sans notification. */
+export async function rafraichirToutesLesCartes(activiteId: string) {
+  await prisma.carteFidelite.updateMany({ where: { activiteId }, data: { majLe: new Date() } });
+  if (configApple()) {
+    const appareils = await prisma.appareilWallet.findMany({ where: { carte: { activiteId } }, select: { id: true, jetonPush: true } });
+    await notifierApple(appareils).catch((e) => console.error("[fidelite] Apple Wallet", e instanceof Error ? e.message : e));
+  }
+  if (configGoogle()) {
+    const cartes = await prisma.carteFidelite.findMany({ where: { activiteId, googleAjouteeLe: { not: null } }, select: { id: true } });
+    for (let i = 0; i < cartes.length; i += 10) await Promise.allSettled(cartes.slice(i, i + 10).map((c) => majObjetGoogle(c.id)));
+  }
+}

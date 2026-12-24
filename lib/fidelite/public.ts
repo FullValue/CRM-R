@@ -3,6 +3,8 @@ import QRCode from "qrcode";
 import { prisma, estDoublon } from "@/lib/db";
 import { apercuCarte, type ApercuCarte } from "./apercu";
 import { programmeFidelite } from "./cartes";
+import { bandeRoute, FOURGON, paquet, TEINTES } from "./bande";
+import { dessinCadeau } from "./objets";
 import { etatRaccordements, lienCarte, urlPublique } from "./config";
 import { trier } from "./parcours";
 
@@ -72,7 +74,9 @@ export async function programmePublic() {
     bonusBienvenue: p.bonusBienvenue,
     whatsapp: p.lienWhatsapp,
     wallets: { apple: etatWallet(r.apple), google: etatWallet(r.google) },
-    paliers: trier(p.paliers.filter((x) => x.actif)).map((x) => ({ points: x.points, libelle: x.libelle, description: x.description, icone: x.icone })),
+    paliers: trier(p.paliers.filter((x) => x.actif)).map((x) => ({ points: x.points, libelle: x.libelle, description: x.description, icone: x.icone, dessin: dessinCadeau(x.icone, String(x.points)) })),
+    // Dessins de la scène animée : les mêmes que sur la carte Wallet.
+    scene: { teintes: TEINTES, fourgon: FOURGON, avenir: paquet("cible"), pris: paquet("pris") },
   };
 }
 
@@ -93,11 +97,12 @@ export async function vueCarte(a: ApercuCarte) {
     tour: a.carte.tour,
     pointsParEuro: a.programme.pointsParEuro,
     prochain: a.prochain ? { libelle: a.prochain.palier.libelle, points: a.prochain.palier.points, manquants: a.prochain.manquants } : null,
-    paliers: a.paliers.map((p) => ({ points: p.points, libelle: p.libelle, description: p.description, icone: p.icone, atteint: p.points <= a.points })),
+    paliers: a.paliers.map((p) => ({ points: p.points, libelle: p.libelle, description: p.description, icone: p.icone, dessin: dessinCadeau(p.icone, String(p.points)), atteint: p.points <= a.points })),
     cadeaux: a.disponibles.map((d) => ({ libelle: d.libelle, icone: d.icone })),
     messages: a.carte.envois.map((e) => ({ titre: e.titre, message: e.message, le: e.envoyeLe?.toISOString() ?? null })),
     historique: a.carte.mouvements.map((m) => ({ libelle: m.libelle, points: m.points, le: m.createdAt.toISOString() })),
     accordMessages: a.carte.accordMessages,
+    route: bandeRoute(a.paliers, a.points),
     qr: await qrSvg(a.carte.numero),
     lien: lienCarte(a.carte.jeton),
     whatsapp: a.programme.lienWhatsapp,

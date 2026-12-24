@@ -7,7 +7,7 @@ export const PALETTES = {
   prune: "Prune",
   paon: "Bleu paon",
   graphite: "Graphite",
-  or: "Doré",
+  or: "Champagne",
 } as const;
 
 export type Palette = keyof typeof PALETTES;

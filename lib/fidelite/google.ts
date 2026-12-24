@@ -41,6 +41,8 @@ function objet(g: Config, a: ApercuCarte) {
       { id: "prochain", header: "Prochain cadeau", body: a.prochain ? `${a.prochain.palier.libelle} (encore ${a.prochain.manquants} points)` : "Parcours terminé" },
       { id: "cadeaux", header: "À récupérer", body: a.disponibles.map((r) => r.libelle).join(", ") || "Rien pour le moment" },
     ],
+    // L'adresse change avec les points et les cadeaux : Google relit l'image.
+    ...(urlPublique().startsWith("https://") ? { heroImage: { sourceUri: { uri: `${urlPublique()}/api/public/fidelite/carte/${a.carte.jeton}/bande?v=${a.points}-${a.carte.majLe.getTime()}` }, contentDescription: { defaultValue: { language: "fr", value: "La route des cadeaux" } } } } : {}),
     linksModuleData: { uris: [{ id: "carte", uri: lienCarte(a.carte.jeton), description: "Voir ma carte" }] },
   };
 }

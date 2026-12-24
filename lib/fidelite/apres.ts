@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { prisma } from "@/lib/db";
-import { rafraichirWallets } from "./canaux";
+import { rafraichirToutesLesCartes, rafraichirWallets } from "./canaux";
 import { traiterFile } from "./messages";
 
 /**
@@ -20,4 +20,9 @@ export function envoyerEnsuite(ou: { venteId?: string; carteId?: string } = {}) 
       console.error("[fidelite] envoi différé", e instanceof Error ? e.message : e);
     }
   });
+}
+
+/** Après un changement de cadeau : toutes les cartes Wallet reprennent la nouvelle route. */
+export function redessinerEnsuite(activiteId: string) {
+  after(() => rafraichirToutesLesCartes(activiteId).catch((e) => console.error("[fidelite] mise à jour des cartes", e instanceof Error ? e.message : e)));
 }

@@ -9,7 +9,7 @@ import { prisma, estDoublon } from "@/lib/db";
 import { journaliser } from "@/lib/audit";
 import { saisieVersCents } from "@/lib/argent";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
-import { envoyerEnsuite } from "@/lib/fidelite/apres";
+import { envoyerEnsuite, redessinerEnsuite } from "@/lib/fidelite/apres";
 import { ajusterPoints, crediterMontant, inscrire, lireCarteScannee, programmeFidelite, rattacherVente, remettreRecompense, type CarteScannee } from "@/lib/fidelite/cartes";
 import { DECLENCHEURS, ESPACE_FIDELITE, estDeclencheur, estIconePalier, estSegment } from "@/lib/fidelite/domaine";
 import { cartesDuSegment, detecterInactifs, traiterFile } from "@/lib/fidelite/messages";
@@ -184,7 +184,8 @@ export async function palierAction(id: string | null, fd: FormData): Promise<Res
     else await prisma.palierFidelite.create({ data: { ...data, programmeId: p.id } });
     await journaliser({ activiteId: ESPACE_FIDELITE, auteur: u, action: "fidelite.palier", entite: "PalierFidelite", entiteId: id, resume: `Palier ${points} points : ${libelle}` });
     rafraichir();
-    return { ok: true, message: "Palier enregistré." };
+    redessinerEnsuite(ESPACE_FIDELITE);
+    return { ok: true, message: "Palier enregistré. Le site et les cartes déjà installées se mettent à jour." };
   });
 }
 
@@ -196,6 +197,7 @@ export async function retirerPalierAction(id: string): Promise<Resultat> {
     const x = await prisma.palierFidelite.update({ where: { id, programmeId: p.id }, data: { actif: false } });
     await journaliser({ activiteId: ESPACE_FIDELITE, auteur: u, action: "fidelite.palier", entite: "PalierFidelite", entiteId: id, resume: `Palier retiré : ${x.libelle}` });
     rafraichir();
+    redessinerEnsuite(ESPACE_FIDELITE);
     return { ok: true, message: "Palier retiré. Les cadeaux déjà gagnés restent acquis." };
   });
 }
