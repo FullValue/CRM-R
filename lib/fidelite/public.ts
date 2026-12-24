@@ -101,6 +101,8 @@ export async function vueCarte(a: ApercuCarte) {
     qr: await qrSvg(a.carte.numero),
     lien: lienCarte(a.carte.jeton),
     whatsapp: a.programme.lienWhatsapp,
+    // Aperçu local : montre aussi ce qui n'est pas encore raccordé.
+    demo: process.env.NODE_ENV !== "production",
     wallets: { apple: etatWallet(r.apple), google: etatWallet(r.google) },
     ajouter: { apple: `${base}/apple`, google: `${base}/google` },
   };

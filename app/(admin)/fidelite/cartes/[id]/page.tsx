@@ -28,6 +28,7 @@ export default async function PageCarteClient({ params }: { params: Promise<{ id
   const c = await detailCarte((await params).id);
   if (!c) notFound();
   const lien = lienCarte(c.jeton);
+  const qr = await qrSvg(c.numero);
   const bloquee = c.statut !== "ACTIVE";
   const cadeaux = c.recompenses.filter((r) => r.statut === "DISPONIBLE");
   const remis = c.recompenses.filter((r) => r.statut === "REMISE");
@@ -56,7 +57,7 @@ export default async function PageCarteClient({ params }: { params: Promise<{ id
         </div>
         <Card className="items-center gap-4 p-5 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element -- QR code généré à la volée, rien à optimiser */}
-          <img src={await qrSvg(c.numero)} alt={`QR code de la carte ${c.numero}`} className="size-40" />
+          <img src={qr} alt={`QR code de la carte ${c.numero}`} className="size-40" />
           <p className="font-mono text-sm">{c.numero}</p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button asChild variant="outline"><a href={lien} target="_blank" rel="noreferrer"><ExternalLinkIcon /> Ouvrir la carte</a></Button>
