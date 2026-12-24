@@ -12,6 +12,7 @@ import { appliquerMouvement, planifierAjustementShopify } from "./stock";
 import { consommerFifo, coutImpute, libererConsommations } from "./lots";
 import { ErreurMetier } from "./resultat";
 import { ficheDeVente } from "./clients";
+import { alignerPointsVente } from "@/lib/fidelite/cartes";
 
 export const ESPACE_VENTES = "pm";
 
@@ -129,7 +130,11 @@ function valider(s: SaisieVente, reglages: Awaited<ReturnType<typeof lireReglage
   if (Object.keys(champs).length > 0) throw new ErreurMetier("Certains champs sont à corriger.", champs);
 }
 
-export type IssueVente = { statut: "creee" | "deja"; venteId: string; numero: string; montantCents: number };
+export type IssueVente = {
+  statut: "creee" | "deja"; venteId: string; numero: string; montantCents: number;
+  /** Points de fidélité gagnés par le client, s'il a une carte. */
+  fidelite?: { gagnes: number; points: number } | null;
+};
 
 /**
  * Enregistre une vente (PM-02, VEN-01). Idempotente : une relance avec la même
@@ -333,7 +338,8 @@ export async function enregistrerVente(
         },
         tx,
       );
-      return { statut: "creee" as const, venteId: vente.id, numero, montantCents: r.montantCents };
+      const pts = await alignerPointsVente(tx, vente.id, auteur);
+      return { statut: "creee" as const, venteId: vente.id, numero, montantCents: r.montantCents, fidelite: pts && { gagnes: pts.gagnes, points: pts.points } };
     });
   } catch (e) {
     if (estDoublon(e)) {
@@ -460,6 +466,7 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
     }
     // Le flux d'encaissement suit le montant corrigé : un flux n'est compté qu'une fois.
     await tx.mouvementTresorerie.updateMany({ where: { venteId, annule: false }, data: { montantCents: r.montantCents } });
+    await alignerPointsVente(tx, venteId, auteur);
     const apres = photo(maj, lignes);
     await tx.correctionVente.update({ where: { id: correction.id }, data: { avant: JSON.stringify(avant), apres: JSON.stringify(apres) } });
     await journaliser(
@@ -525,6 +532,7 @@ export async function annulerVente(
       where: { id: venteId },
       data: { statut: "ANNULEE", annuleeLe: new Date(), motifAnnulation: p.motif, ...(sync ? { stockSync: "A_SYNCHRONISER" } : {}) },
     });
+    await alignerPointsVente(tx, venteId, auteur);
     await tx.correctionVente.create({
       data: {
         venteId,

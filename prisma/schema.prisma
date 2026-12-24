@@ -45,6 +45,8 @@ model Activite {
   tresorerie     MouvementTresorerie[]
   boutiques      Boutique[]
   imports        ImportLot[]
+  programmes     ProgrammeFidelite[]
+  cartes         CarteFidelite[]
 }
 
 model Utilisateur {
@@ -314,6 +316,7 @@ model Vente {
   fiche              Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
   lignes             LigneVente[]
   corrections        CorrectionVente[]
+  points             MouvementPoints[]
 
   @@index([activiteId, dateVente])
   @@index([vendeurId])
@@ -324,17 +327,18 @@ model Vente {
 /// Une vente est rattachée à la fiche dont le nom normalisé est identique
 /// (casse, accents et espaces ignorés).
 model Client {
-  id           String   @id @default(cuid())
+  id           String         @id @default(cuid())
   activiteId   String
   nom          String
   nomNormalise String
   telephone    String?
   email        String?
   note         String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  activite     Activite @relation(fields: [activiteId], references: [id])
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  activite     Activite       @relation(fields: [activiteId], references: [id])
   ventes       Vente[]
+  carte        CarteFidelite?
 
   @@unique([activiteId, nomNormalise])
 }
@@ -812,4 +816,199 @@ model Amortissement {
   poste        Poste?   @relation(fields: [posteId], references: [id])
 
   @@index([activiteId, dateDebut])
+}
+
+// ---------------------------------------------------------------------------
+// Carte de fidélité (site RDM, Apple Wallet, Google Wallet)
+//
+// Le client gagne des points à chaque achat et avance sur un parcours de
+// paliers. Chaque palier atteint débloque une récompense, sans dépenser les
+// points. Au dernier palier, un nouveau tour commence avec le surplus.
+// ---------------------------------------------------------------------------
+
+model ProgrammeFidelite {
+  id             String           @id @default(cuid())
+  activiteId     String           @unique
+  actif          Boolean          @default(true)
+  nom            String           @default("Carte RDM")
+  pointsParEuro  Int              @default(1)
+  bonusBienvenue Int              @default(0)
+  // Lien d'invitation de la chaîne WhatsApp ; vide = bouton masqué sur le site.
+  lienWhatsapp   String?
+  siteUrl        String?
+  // Textes de la bannière et du pop-up du site
+  banniereTitre  String           @default("Chope ta carte de fidélité")
+  banniereTexte  String           @default("Chaque achat te rapproche d'un cadeau.")
+  updatedAt      DateTime         @updatedAt
+  activite       Activite         @relation(fields: [activiteId], references: [id])
+  paliers        PalierFidelite[]
+}
+
+model PalierFidelite {
+  id          String            @id @default(cuid())
+  programmeId String
+  points      Int
+  libelle     String
+  description String?
+  icone       String            @default("CADEAU") // HUILE | CIRE | FLACON | MYSTERE | CADEAU
+  actif       Boolean           @default(true)
+  programme   ProgrammeFidelite @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+
+  @@index([programmeId, points])
+}
+
+model CarteFidelite {
+  id                 String               @id @default(cuid())
+  activiteId         String
+  clientId           String               @unique
+  // Numéro contenu dans le QR code : aléatoire, il n'ouvre rien sans compte CRM.
+  numero             String               @unique
+  // Secret du lien personnel /carte/<jeton>. Jamais dans le QR code.
+  jeton              String               @unique
+  prenom             String
+  nom                String
+  telephone          String
+  telephoneNormalise String
+  email              String
+  // Total gagné, et total au début du tour en cours (points affichés = total - base).
+  pointsTotal        Int                  @default(0)
+  pointsBase         Int                  @default(0)
+  tour               Int                  @default(1)
+  statut             String               @default("ACTIVE") // ACTIVE | BLOQUEE
+  // Accord pour recevoir offres et nouveautés (RGPD), avec sa date.
+  accordMessages     Boolean              @default(false)
+  accordMessagesLe   DateTime?
+  source             String               @default("SITE") // SITE | CRM
+  appleAjouteeLe     DateTime?
+  googleAjouteeLe    DateTime?
+  whatsappLe         DateTime?
+  dernierAchatLe     DateTime?
+  createdAt          DateTime             @default(now())
+  // Date de la dernière modification visible sur la carte (Apple Wallet).
+  majLe              DateTime             @default(now())
+  activite           Activite             @relation(fields: [activiteId], references: [id])
+  client             Client               @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  mouvements         MouvementPoints[]
+  recompenses        RecompenseFidelite[]
+  envois             EnvoiFidelite[]
+  appareils          AppareilWallet[]
+
+  @@unique([activiteId, telephoneNormalise])
+  @@unique([activiteId, email])
+  @@index([activiteId, createdAt])
+}
+
+model MouvementPoints {
+  id        String        @id @default(cuid())
+  carteId   String
+  type      String // ACHAT | BIENVENUE | AJUSTEMENT | CORRECTION | ANNULATION
+  points    Int
+  libelle   String
+  venteId   String?
+  // Un même événement ne crédite jamais deux fois.
+  cleUnique String        @unique
+  auteurNom String?
+  createdAt DateTime      @default(now())
+  carte     CarteFidelite @relation(fields: [carteId], references: [id], onDelete: Cascade)
+  vente     Vente?        @relation(fields: [venteId], references: [id], onDelete: SetNull)
+
+  @@index([carteId, createdAt])
+  @@index([venteId])
+}
+
+model RecompenseFidelite {
+  id          String        @id @default(cuid())
+  carteId     String
+  palierId    String
+  tour        Int
+  // Libellé et seuil au moment du déblocage : un palier modifié ne change pas
+  // ce que le client a déjà gagné.
+  libelle     String
+  icone       String        @default("CADEAU")
+  points      Int
+  statut      String        @default("DISPONIBLE") // DISPONIBLE | REMISE | RETIREE
+  debloqueeLe DateTime      @default(now())
+  remiseLe    DateTime?
+  remisePar   String?
+  carte       CarteFidelite @relation(fields: [carteId], references: [id], onDelete: Cascade)
+
+  @@unique([carteId, palierId, tour])
+  @@index([statut])
+}
+
+// Scénario : une suite de messages déclenchée par un événement.
+model ScenarioFidelite {
+  id          String          @id @default(cuid())
+  activiteId  String
+  nom         String
+  declencheur String // voir DECLENCHEURS (lib/fidelite/domaine.ts)
+  // Réglage du déclencheur : jours sans achat, points restants…
+  seuil       Int?
+  actif       Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  etapes      EtapeScenario[]
+
+  @@index([activiteId, declencheur])
+}
+
+model EtapeScenario {
+  id           String           @id @default(cuid())
+  scenarioId   String
+  ordre        Int
+  delaiMinutes Int              @default(0)
+  titre        String
+  message      String
+  scenario     ScenarioFidelite @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@index([scenarioId, ordre])
+}
+
+model CampagneFidelite {
+  id         String   @id @default(cuid())
+  activiteId String
+  titre      String
+  message    String
+  segment    String
+  total      Int      @default(0)
+  auteurNom  String
+  createdAt  DateTime @default(now())
+
+  @@index([activiteId, createdAt])
+}
+
+// File des messages : prévus, envoyés, en échec ou annulés.
+model EnvoiFidelite {
+  id          String        @id @default(cuid())
+  carteId     String
+  scenarioId  String?
+  campagneId  String?
+  declencheur String?
+  titre       String
+  message     String
+  prevuLe     DateTime
+  statut      String        @default("PREVU") // PREVU | EN_COURS | ENVOYE | ECHEC | ANNULE
+  // Canaux réellement utilisés : CARTE, APPLE, GOOGLE, EMAIL (séparés par des virgules).
+  canaux      String?
+  erreur      String?
+  envoyeLe    DateTime?
+  cleUnique   String        @unique
+  createdAt   DateTime      @default(now())
+  carte       CarteFidelite @relation(fields: [carteId], references: [id], onDelete: Cascade)
+
+  @@index([statut, prevuLe])
+  @@index([carteId, createdAt])
+  @@index([campagneId])
+}
+
+// iPhone, iPad ou Apple Watch qui ont la carte dans Apple Wallet.
+model AppareilWallet {
+  id         String        @id @default(cuid())
+  carteId    String
+  appareilId String
+  jetonPush  String
+  createdAt  DateTime      @default(now())
+  carte      CarteFidelite @relation(fields: [carteId], references: [id], onDelete: Cascade)
+
+  @@unique([appareilId, carteId])
 }

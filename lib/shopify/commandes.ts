@@ -3,6 +3,7 @@ import { dateParis } from "@/lib/dates";
 import { estEspace } from "@/lib/domaine";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
 import { annulerVente, enregistrerVente } from "@/lib/services/ventes";
+import { carteDeCommande } from "@/lib/fidelite/cartes";
 
 /**
  * Import des commandes Shopify payées comme ventes de l'activité propriétaire
@@ -15,7 +16,11 @@ type CommandeShopify = {
   name?: string;
   created_at?: string;
   processed_at?: string;
-  customer?: { first_name?: string | null; last_name?: string | null } | null;
+  email?: string | null;
+  phone?: string | null;
+  customer?: { first_name?: string | null; last_name?: string | null; email?: string | null; phone?: string | null } | null;
+  /** Le site y inscrit le numéro de la carte de fidélité (attribut du panier). */
+  note_attributes?: { name?: string; value?: string }[];
   line_items?: { sku?: string | null; title?: string; quantity: number; price: string; total_discount?: string }[];
   note?: string | null;
 };
@@ -52,10 +57,17 @@ export async function importerCommande(activiteId: string, c: CommandeShopify): 
   if (lignes.length === 0) return `Aucun article rapproché (${ignores.join(", ") || "commande vide"})`;
   const date = dateParis(new Date(c.processed_at ?? c.created_at ?? Date.now()));
   const client = [c.customer?.first_name, c.customer?.last_name].filter(Boolean).join(" ") || `Client Shopify ${c.name ?? ""}`.trim();
+  // Carte de fidélité du client : la vente rejoint sa fiche et lui donne ses points.
+  const carte = await carteDeCommande(activiteId, {
+    numero: c.note_attributes?.find((a) => a.name === "Carte RDM")?.value,
+    email: c.email ?? c.customer?.email,
+    telephone: c.phone ?? c.customer?.phone,
+  });
   const issue = await enregistrerVente(
     {
       cleIdempotence: `shopify:${c.id}`,
-      client,
+      client: carte?.nom ?? client,
+      clientId: carte?.clientId ?? null,
       commentaire: [`Commande Shopify ${c.name ?? c.id}`, ignores.length ? `Non rapprochés : ${ignores.join(", ")}` : ""].filter(Boolean).join(" · ").slice(0, 500),
       dateVente: date,
       canal: "SHOPIFY",
