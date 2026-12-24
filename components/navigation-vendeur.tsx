@@ -3,7 +3,7 @@
 import { MotMarque } from "@/components/mot-marque";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRightIcon, ListIcon, LogOutIcon, PlusIcon } from "lucide-react";
+import { ArrowUpRightIcon, ListIcon, LogOutIcon, PlusIcon, ScanLineIcon } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export function NavigationVendeur({ nom, admin }: { nom: string; admin: boolean }) {
@@ -17,6 +17,7 @@ export function NavigationVendeur({ nom, admin }: { nom: string; admin: boolean 
       <nav aria-label="Espace vendeur" className="crm-vendeur-nav">
         <Link href="/vendeur" aria-current={chemin === "/vendeur" ? "page" : undefined}><PlusIcon /> Déclarer</Link>
         <Link href="/vendeur/ventes" aria-current={chemin === "/vendeur/ventes" ? "page" : undefined}><ListIcon /> Mes ventes</Link>
+        <Link href="/vendeur/carte" aria-current={chemin === "/vendeur/carte" ? "page" : undefined}><ScanLineIcon /> Fidélité</Link>
       </nav>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -38,6 +39,9 @@ export function NavigationVendeur({ nom, admin }: { nom: string; admin: boolean 
       </Link>
       <Link href="/vendeur/ventes" aria-current={chemin === "/vendeur/ventes" ? "page" : undefined}>
         <span className="crm-tabbar-icone"><ListIcon aria-hidden="true" /></span><span>Mes ventes</span>
+      </Link>
+      <Link href="/vendeur/carte" aria-current={chemin === "/vendeur/carte" ? "page" : undefined}>
+        <span className="crm-tabbar-icone"><ScanLineIcon aria-hidden="true" /></span><span>Fidélité</span>
       </Link>
     </nav>
     </>

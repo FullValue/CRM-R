@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { donneesFormulaireVente } from "@/lib/requetes/pm";
+import { carteDepuisLien } from "@/lib/fidelite/cartes";
 import { aujourdhui } from "@/lib/dates";
 import { ESPACES } from "@/lib/domaine";
 import { EntetePage } from "@/components/entete-page";
@@ -10,7 +11,7 @@ import { FormulaireVenteMarque } from "@/components/vente/formulaire-vente-marqu
 
 export const metadata: Metadata = { title: "Nouvelle vente" };
 
-export default async function NouvelleVente({ params }: { params: Promise<{ espace: string }> }) {
+export default async function NouvelleVente({ params, searchParams }: { params: Promise<{ espace: string }>; searchParams: Promise<{ carte?: string }> }) {
   const { espace } = await params;
   const u = await exigerEspaceAdmin(espace);
   if (u.espace !== "pm") {
@@ -30,11 +31,11 @@ export default async function NouvelleVente({ params }: { params: Promise<{ espa
       </div>
     );
   }
-  const donnees = await donneesFormulaireVente();
+  const [donnees, carte] = await Promise.all([donneesFormulaireVente(), carteDepuisLien((await searchParams).carte)]);
   return (
     <div className="space-y-6">
       <EntetePage titre="Nouvelle vente" description="Saisie par un administrateur habilité : vendeur, canal, prix et prix de touche de commande modifiables. Les ventes WhatsApp conclues hors Shopify s'enregistrent ici." />
-      <FormulaireVente donnees={donnees} aujourdhui={aujourdhui()} mode="admin" prixModifiable={u.prixModifiable} lienJournal="/pm/ventes" />
+      <FormulaireVente donnees={donnees} aujourdhui={aujourdhui()} mode="admin" prixModifiable={u.prixModifiable} lienJournal="/pm/ventes" carteInitiale={carte} />
     </div>
   );
 }

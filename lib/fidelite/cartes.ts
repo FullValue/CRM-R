@@ -215,6 +215,15 @@ export async function lireCarteScannee(brut: string, activiteId: string = ESPACE
 }
 export type CarteScannee = Awaited<ReturnType<typeof lireCarteScannee>>;
 
+/** Carte donnée dans l'adresse (« Nouvelle vente » après un scan) ; ignorée si elle ne vaut rien. */
+export async function carteDepuisLien(numero: string | undefined): Promise<CarteScannee | null> {
+  if (!numero) return null;
+  return lireCarteScannee(numero).catch((e) => {
+    if (e instanceof ErreurMetier) return null;
+    throw e;
+  });
+}
+
 async function carteActive(tx: Tx, id: string) {
   const c = await tx.carteFidelite.findUnique({ where: { id } });
   if (!c || c.activiteId !== ESPACE_FIDELITE) throw new ErreurMetier("Carte introuvable.");

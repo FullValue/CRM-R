@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { ArrowLeftIcon, MailIcon, PhoneIcon } from "lucide-react";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { ficheClient } from "@/lib/requetes/clients";
+import { carteDuClient } from "@/lib/requetes/fidelite";
 import { euros, nombre } from "@/lib/argent";
 import { dateCourte } from "@/lib/dates";
 import { EntetePage, Section } from "@/components/entete-page";
@@ -23,6 +24,7 @@ export default async function FicheClient({ params }: { params: Promise<{ espace
   const u = await exigerEspaceAdmin(brut);
   const c = await ficheClient(u.espace, id);
   if (!c) notFound();
+  const carte = u.espace === "pm" ? await carteDuClient(c.id) : null;
 
   return (
     <div className="space-y-6">
@@ -44,6 +46,7 @@ export default async function FicheClient({ params }: { params: Promise<{ espace
         <Indicateur titre="Total dépensé" vedette valeur={euros(c.totalCents)} detail={`${nombre(c.achats)} achat${c.achats > 1 ? "s" : ""}`} />
         <Indicateur titre="Panier moyen" valeur={euros(c.panierMoyenCents)} />
         <Indicateur titre="Dernier achat" valeur={dateCourte(c.dernierAchat)} detail={c.premierAchat ? `Client depuis le ${dateCourte(c.premierAchat)}` : undefined} />
+        {carte && <Indicateur titre="Carte de fidélité" valeur={`${nombre(carte.points)} points`} detail={carte.prochain ? `encore ${nombre(carte.prochain.manquants)} avant : ${carte.prochain.palier.libelle.toLowerCase()}` : undefined} lien={`/fidelite/cartes/${carte.id}`} />}
       </div>
       {(c.note || c.parfums.length > 0) && (
         <div className="grid gap-4 md:grid-cols-2">

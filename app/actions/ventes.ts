@@ -8,6 +8,7 @@ import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/res
 import { saisieVersCents } from "@/lib/argent";
 import { aujourdhui } from "@/lib/dates";
 import { retirerTesteur } from "@/lib/services/lots";
+import { envoyerEnsuite } from "@/lib/fidelite/apres";
 
 const schemaVente = z.object({
   cleIdempotence: z.string().min(8).max(80),
@@ -66,6 +67,10 @@ export async function declarerVente(donnees: unknown): Promise<Resultat<IssueVen
     );
     revalidatePath("/pm", "layout");
     revalidatePath("/vendeur", "layout");
+    if (issue.fidelite) {
+      revalidatePath("/fidelite", "layout");
+      envoyerEnsuite({ venteId: issue.venteId });
+    }
     return {
       ok: true,
       message: issue.statut === "deja" ? `Vente ${issue.numero} déjà enregistrée : aucun doublon créé.` : `Vente ${issue.numero} enregistrée.`,
@@ -109,6 +114,8 @@ export async function corrigerVenteAction(venteId: string, fd: FormData): Promis
       u,
     );
     revalidatePath("/pm", "layout");
+    revalidatePath("/fidelite", "layout");
+    envoyerEnsuite({ venteId });
     return { ok: true, message: "Vente corrigée. Journal, indicateurs et stock sont à jour." };
   });
 }
@@ -119,6 +126,10 @@ export async function annulerVenteAction(venteId: string, fd: FormData, espace: 
     await annulerVente(venteId, { motif: champ(fd, "motif"), retourStock: fd.get("retourStock") === "on" }, u, u.espace);
     revalidatePath(`/${u.espace}`, "layout");
     revalidatePath("/tableau-de-bord");
+    if (u.espace === "pm") {
+      revalidatePath("/fidelite", "layout");
+      envoyerEnsuite({ venteId });
+    }
     return { ok: true, message: "Vente annulée." };
   });
 }

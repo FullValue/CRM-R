@@ -145,6 +145,7 @@
 [data-palette="prune"] { --crm-ink: #432d49; --crm-accent: #734b7d; --crm-bright: #e3b7de; --crm-wash: #f4eaf4; }
 [data-palette="paon"] { --crm-ink: #193c42; --crm-accent: #266676; --crm-bright: #a5d9df; --crm-wash: #e7f2f3; }
 [data-palette="graphite"] { --crm-ink: #2b3039; --crm-accent: #4c5563; --crm-bright: #c4cedc; --crm-wash: #edf0f4; }
+[data-palette="or"] { --crm-ink: #3a2c10; --crm-accent: #83621f; --crm-bright: #e7cf96; --crm-wash: #f7f1e3; }
 
 :root, [data-palette] {
   --background: #f4f5f0;
@@ -1982,3 +1983,52 @@ html:not([data-intro="vu"]) .crm-auth .crm-login { animation-delay: .7s; }
 .crm-fiche-bord-notes dd span { padding: 5px 11px; border-radius: 999px; background: var(--crm-wash, var(--crm-fill)); color: var(--crm-ink, inherit); font-size: .86rem; }
 .crm-fiche-bord-texte { color: var(--foreground); font-size: .93rem; line-height: 1.55; white-space: pre-line; }
 .crm-fiche-bord .crm-action-app { flex: none; }
+
+/* ------------------------------------------------------------------ */
+/* Carte de fidélité : scan, jauge des cadeaux, réglages               */
+/* ------------------------------------------------------------------ */
+.fid-client { padding: 22px; border-radius: 24px; background: #0a0a0a; color: #fff; box-shadow: inset 0 0 0 1px rgb(201 166 92 / 45%); }
+.fid-fermer { display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -8px 0 0; border-radius: 50%; color: rgb(255 255 255 / 75%); }
+.fid-fermer:hover { background: rgb(255 255 255 / 10%); color: #fff; }
+.fid-fermer svg { width: 20px; height: 20px; }
+
+.fid-jauge { --fid-fil: rgb(128 128 128 / 28%); --fid-or: #b89242; position: relative; }
+.fid-client .fid-jauge { --fid-fil: rgb(255 255 255 / 18%); --fid-or: #d6b266; }
+.fid-jauge-fil { position: absolute; top: 17px; left: 0; right: calc(50% / var(--n)); height: 2px; border-radius: 2px; background: var(--fid-fil); }
+.fid-jauge-fil i { position: absolute; inset: 0; border-radius: inherit; background: var(--fid-or); transform-origin: left; transform: scaleX(var(--part)); transition: transform .9s var(--crm-ease); }
+.fid-jauge ol { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); }
+.fid-jauge li { display: grid; justify-items: center; gap: 5px; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.fid-jauge li > span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--fid-fil); background: var(--crm-carte); color: var(--muted-foreground); transition: background-color .4s, color .4s, border-color .4s; }
+.fid-client .fid-jauge li > span { background: #0a0a0a; border-color: #3a3a3a; color: rgb(255 255 255 / 70%); }
+.fid-jauge li[data-atteint] > span { background: var(--fid-or); border-color: var(--fid-or); color: #0a0a0a; }
+.fid-jauge svg { width: 16px; height: 16px; }
+.fid-jauge strong { font-weight: 600; }
+
+.fid-camera { position: relative; display: grid; place-items: center; overflow: hidden; aspect-ratio: 1; max-height: 58svh; width: 100%; border-radius: 28px; background: #0a0a0a; color: #fff; }
+.fid-camera video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .4s; }
+.fid-camera[data-etat="lit"] video { opacity: 1; }
+.fid-camera p { position: relative; display: grid; justify-items: center; gap: 12px; max-width: 26ch; padding: 20px; text-align: center; font-size: .9rem; line-height: 1.4; }
+.fid-camera p svg { width: 26px; height: 26px; }
+.fid-camera-attente { width: 100%; height: 100%; max-width: none !important; align-content: center; background: rgb(10 10 10 / 72%); }
+.fid-viseur { position: absolute; inset: 17%; border-radius: 26px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 38%), inset 0 0 0 2.5px #d6b266; overflow: hidden; }
+.fid-viseur i { position: absolute; left: 8%; right: 8%; height: 2px; border-radius: 2px; background: #d6b266; animation: fid-balayage 2.2s ease-in-out infinite alternate; }
+@keyframes fid-balayage { from { top: 10%; } to { top: 90%; } }
+
+.fid-achat { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px; border: 1.5px solid transparent; border-radius: 18px; background: var(--crm-carte); box-shadow: var(--crm-ombre); }
+.fid-achat[aria-checked="true"] { border-color: var(--crm-accent); background: var(--crm-wash); color: var(--crm-ink); }
+.fid-cadeau { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 18px; background: var(--crm-carte); box-shadow: var(--crm-ombre); }
+
+.fid-vente { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border-radius: 22px; background: #0a0a0a; color: #fff; box-shadow: inset 0 0 0 1px rgb(201 166 92 / 45%); transition: transform .15s var(--crm-ease); }
+button.fid-vente:active { transform: scale(.985); }
+.fid-vente small { color: rgb(255 255 255 / 72%); font-size: .82rem; }
+.fid-vente-icone { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: #d6b266; color: #0a0a0a; }
+.fid-vente-icone svg { width: 22px; height: 22px; }
+.fid-vente .fid-cadeau { color: var(--foreground); }
+
+.fid-notif { display: flex; gap: 11px; padding: 13px 14px; border-radius: 20px; background: rgb(255 255 255 / 86%); color: #111; font-size: .86rem; line-height: 1.35; box-shadow: 0 6px 20px rgb(0 0 0 / 16%); }
+.fid-notif-icone { flex: 0 0 38px; width: 38px; height: 38px; border-radius: 9px; background: #0a0a0a url("/fidelite/logo-wallet.png") center/cover; }
+.fid-notif strong { display: block; font-weight: 600; }
+.fid-notif span { overflow-wrap: anywhere; }
+.fid-ecran { padding: 34px 14px; border-radius: 26px; background: linear-gradient(160deg, #3b2f1b, #0f0e0c 70%); }
+.fid-ecran > p { margin-bottom: 26px; color: #fff; text-align: center; font-size: 2.9rem; font-weight: 600; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .fid-viseur i { animation: none; top: 50%; } .fid-jauge-fil i { transition: none; } }

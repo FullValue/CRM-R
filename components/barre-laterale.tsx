@@ -4,12 +4,12 @@ import { EmblemeAmari, MotMarque } from "@/components/mot-marque";
 import Link from "next/link";
 import { LienRapide } from "@/components/lien-rapide";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRightIcon, BarChart3Icon, BookOpenIcon, BoxesIcon, CalculatorIcon, CalendarClockIcon, ChevronDownIcon,
   CoinsIcon, FileClockIcon, FileUpIcon, LayoutDashboardIcon, LogOutIcon, MapIcon, MenuIcon,
   PaletteIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, ReceiptIcon, RefreshCwIcon,
-  Settings2Icon, ShoppingBagIcon, TruckIcon, UsersIcon, WalletIcon, PackageIcon, FlaskConicalIcon, WrenchIcon, type LucideIcon, CarFrontIcon, ContactIcon } from "lucide-react";
+  Settings2Icon, ShoppingBagIcon, TruckIcon, UsersIcon, WalletIcon, PackageIcon, FlaskConicalIcon, WrenchIcon, type LucideIcon, CarFrontIcon, ContactIcon, BellIcon, GiftIcon, IdCardIcon, ScanLineIcon } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -74,6 +74,7 @@ const MENUS_MARQUES: Record<Exclude<EspaceId, "sansmarque">, Groupe[]> = {
       { titre: "Nouvelle vente", href: "/pm/ventes/nouvelle", icone: PlusIcon },
       { titre: "Journal des ventes", href: "/pm/ventes", icone: ShoppingBagIcon },
       { titre: "Clients", href: "/pm/clients", icone: ContactIcon },
+      { titre: "Scanner une carte", href: "/pm/carte", icone: ScanLineIcon },
       ...(PLANIFICATION_LIVRAISONS ? [{ titre: "Livraisons", href: "/pm/livraisons", icone: TruckIcon }] : []),
       { titre: "Zones et carte", href: "/pm/zones", icone: MapIcon },
     ] },
@@ -146,15 +147,41 @@ const ONGLETS_LIVRAISON: Onglet[] = PLANIFICATION_LIVRAISONS
       { titre: "Ventes", href: "/pm/ventes", icone: ShoppingBagIcon },
     ]
   : [
-      // En livraison, deux gestes seulement : voir ce qu'il y a à bord, vendre.
+      // En livraison, l'essentiel : voir ce qu'il y a à bord, vendre,
       { titre: "Stock", href: ROUTE_STOCK_CAMION, icone: BoxesIcon },
+      // et compter les points d'un achat sur la carte du client.
       { titre: "Vendre", href: "/pm/ventes/nouvelle", icone: PlusIcon, principal: true },
+      { titre: "Fidélité", href: "/pm/carte", icone: ScanLineIcon },
     ];
-/** Menu du mode livraison : les mêmes deux écrans, rien d'autre. */
+/** Menu du mode livraison : les mêmes écrans, rien d'autre. */
 const MENU_LIVRAISON: Groupe[] = PLANIFICATION_LIVRAISONS ? MENUS.pm : [{ titre: "Livraison", liens: [
   { titre: "Stock du camion", href: ROUTE_STOCK_CAMION, icone: BoxesIcon },
   { titre: "Nouvelle vente", href: "/pm/ventes/nouvelle", icone: PlusIcon },
+  { titre: "Scanner une carte", href: "/pm/carte", icone: ScanLineIcon },
 ] }];
+
+/**
+ * Espace « Carte de fidélité » : à côté des marques dans la barre du haut. Ce
+ * n'est pas une activité (ni stock ni ventes propres) : il s'ouvre avec l'accès
+ * à la Parfumerie Mobile, dont il suit les clients et les achats.
+ */
+const FIDELITE = { segment: "fidelite", nom: "Carte de fidélité", accueil: "/fidelite" };
+const MENU_FIDELITE: Groupe[] = [
+  { titre: "Clients", liens: [
+    { titre: "Cartes et inscriptions", href: "/fidelite", icone: IdCardIcon },
+    { titre: "Scanner une carte", href: "/fidelite/scan", icone: ScanLineIcon },
+  ] },
+  { titre: "Programme", liens: [
+    { titre: "Notifications", href: "/fidelite/notifications", icone: BellIcon },
+    { titre: "Points et cadeaux", href: "/fidelite/reglages", icone: GiftIcon },
+  ] },
+];
+const ONGLETS_FIDELITE: Onglet[] = [
+  { titre: "Cartes", href: "/fidelite", icone: IdCardIcon },
+  { titre: "Messages", href: "/fidelite/notifications", icone: BellIcon },
+  { titre: "Scanner", href: "/fidelite/scan", icone: ScanLineIcon, principal: true },
+  { titre: "Cadeaux", href: "/fidelite/reglages", icone: GiftIcon },
+];
 const TITRES_ONGLETS: Record<EspaceId, string> = { maya: ESPACES.maya.court, amari: ESPACES.amari.court, sansmarque: ESPACES.sansmarque.court, pm: ESPACES.pm.court };
 const ICONES_ESPACES: Record<EspaceId, LucideIcon> = { maya: BookOpenIcon, amari: BarChart3Icon, sansmarque: BarChart3Icon, pm: ShoppingBagIcon };
 
@@ -184,22 +211,25 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
   // L'interrupteur est visible partout ; le mode livraison, lui, est celui de la
   // Parfumerie Mobile : il s'applique à son espace et aux pages hors espace,
   // pas à Maison Maya ni à Amari (on y revient en gestion).
-  const zoneLivraison = livraisonPossible && (espace === "pm" || espace === null);
+  const enFidelite = segment === FIDELITE.segment && livraisonPossible;
+  const zoneLivraison = livraisonPossible && !enFidelite && (espace === "pm" || espace === null);
   const [mode, setMode] = useState<ModeApp>(livraisonPossible ? modeInitial : "gestion");
   const enLivraison = mode === "livraison" && zoneLivraison;
   const [defile, setDefile] = useState(false);
   const [titrePage, setTitrePage] = useState("");
-  const palette = espace ? palettes[espace] : PALETTES_DEFAUT.pm;
+  const palette = espace ? palettes[espace] : enFidelite ? "or" : PALETTES_DEFAUT.pm;
   // Les investissements amortis par Amari ne se consultent depuis la Parfumerie
   // Mobile qu'avec un accès aux deux espaces.
-  const groupes = (enLivraison ? MENU_LIVRAISON : espace ? MENUS[espace] : [])
+  const groupes = (enLivraison ? MENU_LIVRAISON : espace ? MENUS[espace] : enFidelite ? MENU_FIDELITE : [])
     .map((g) => ({ ...g, liens: g.liens.filter((l) => l.href !== "/pm/amortissements" || espaces.includes(ESPACE_AMORTISSEMENTS)) }));
   // Mode livraison : deux écrans, sans menu ni retour vers la gestion (on en
   // sort par l'interrupteur).
   const menuReduit = enLivraison && !PLANIFICATION_LIVRAISONS;
-  const afficherAdmin = gestionnaire && (segment === "admin" || (!espace && !enLivraison));
-  const titre = enLivraison ? "Livraison" : espace ? ESPACES[espace].nom : segment === "admin" ? "Administration" : "Vue d’ensemble";
-  const onglets = enLivraison ? ONGLETS_LIVRAISON : espace ? ONGLETS[espace] : ongletsHorsEspace(espaces);
+  const afficherAdmin = gestionnaire && (segment === "admin" || (!espace && !enLivraison && !enFidelite));
+  const titre = enLivraison ? "Livraison" : espace ? ESPACES[espace].nom : enFidelite ? FIDELITE.nom : segment === "admin" ? "Administration" : "Vue d’ensemble";
+  const onglets = enLivraison ? ONGLETS_LIVRAISON : espace ? ONGLETS[espace] : enFidelite ? ONGLETS_FIDELITE : ongletsHorsEspace(espaces);
+  // « Carte de fidélité » se range juste après « Sans marque ».
+  const rangFidelite = espaces.includes("sansmarque") ? "sansmarque" : espaces.at(-1);
   const routeActive = [VUE_ENSEMBLE, ...groupes.flatMap((g) => g.liens), ...ADMIN.liens, ...onglets]
     .filter((l) => chemin === l.href || chemin.startsWith(`${l.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
@@ -275,8 +305,8 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
         <a href="#contenu-crm" className="crm-skip">Aller au contenu</a>
         <aside className="crm-sidebar">
           <Link href={VUE_ENSEMBLE.href} className="crm-brand" aria-label="CRM centralisé" title="Vue d’ensemble">
-            {espace === "maya" ? <span className="crm-logo crm-logo-maya" aria-hidden="true"><MarqueMaya /></span> : espace === "amari" ? <span className="crm-logo" aria-hidden="true"><EmblemeAmari /></span> : espace === "pm" ? <MotMarque marque="pm" /> : <Logo />}
-            {espace === "pm" ? <span className="crm-brand-sous">Parfumerie</span> : !enLivraison && (espace === "maya" || espace === "amari") ? <MotMarque marque={espace} /> : espace === "sansmarque" && !enLivraison ? <span className="crm-brand-long">Sans marque</span> : <span className="crm-brand-long">CRM centralisé</span>}<span className="crm-brand-court" aria-hidden="true">CRM</span>
+            {espace === "maya" ? <span className="crm-logo crm-logo-maya" aria-hidden="true"><MarqueMaya /></span> : espace === "amari" ? <span className="crm-logo" aria-hidden="true"><EmblemeAmari /></span> : espace === "pm" || enFidelite ? <MotMarque marque="pm" /> : <Logo />}
+            {espace === "pm" ? <span className="crm-brand-sous">Parfumerie</span> : enFidelite ? <span className="crm-brand-sous">Fidélité</span> : !enLivraison && (espace === "maya" || espace === "amari") ? <MotMarque marque={espace} /> : espace === "sansmarque" && !enLivraison ? <span className="crm-brand-long">Sans marque</span> : <span className="crm-brand-long">CRM centralisé</span>}<span className="crm-brand-court" aria-hidden="true">CRM</span>
           </Link>
           {navigation()}
           <button type="button" className="crm-nav-link crm-collapse" aria-label={replie ? "Déplier le menu" : "Réduire le menu"} onClick={() => setReplie(!replie)} aria-expanded={!replie}>
@@ -302,9 +332,16 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
 
             <nav className="crm-workspaces" aria-label="Changer d’espace">
               {espaces.map((e) => (
-                <LienRapide key={e} href={ACCUEILS[e]} data-palette={palettes[e]} className="crm-workspace-link" aria-current={espace === e ? "true" : undefined}>
-                  <i aria-hidden="true" /> {ESPACES[e].nom}
-                </LienRapide>
+                <Fragment key={e}>
+                  <LienRapide href={ACCUEILS[e]} data-palette={palettes[e]} className="crm-workspace-link" aria-current={espace === e ? "true" : undefined}>
+                    <i aria-hidden="true" /> {ESPACES[e].nom}
+                  </LienRapide>
+                  {livraisonPossible && e === rangFidelite && (
+                    <LienRapide href={FIDELITE.accueil} data-palette="or" className="crm-workspace-link" aria-current={enFidelite ? "true" : undefined}>
+                      <i aria-hidden="true" /> {FIDELITE.nom}
+                    </LienRapide>
+                  )}
+                </Fragment>
               ))}
             </nav>
             <div className="crm-mobile-spaces">
@@ -319,6 +356,7 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
                   {espaces.map((e) => (
                     <DropdownMenuItem key={e} asChild><Link href={ACCUEILS[e]} aria-current={espace === e ? "true" : undefined}>{ESPACES[e].nom}</Link></DropdownMenuItem>
                   ))}
+                  {livraisonPossible && <DropdownMenuItem asChild><Link href={FIDELITE.accueil} aria-current={enFidelite ? "true" : undefined}>{FIDELITE.nom}</Link></DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>

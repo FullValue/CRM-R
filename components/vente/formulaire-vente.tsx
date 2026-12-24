@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
-import { BanknoteIcon, CheckCircle2Icon, CreditCardIcon, LandmarkIcon, LocateFixedIcon, MapPinIcon, MinusIcon, PlusIcon, RotateCwIcon, Trash2Icon, TriangleAlertIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
+import { BanknoteIcon, CheckCircle2Icon, CreditCardIcon, LandmarkIcon, LocateFixedIcon, MapPinIcon, MinusIcon, PlusIcon, RotateCwIcon, ScanLineIcon, Trash2Icon, TriangleAlertIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,6 +29,8 @@ import { TesteurFini } from "@/components/vente/testeur-fini";
 import { ChampClient } from "@/components/vente/champ-client";
 import type { TypeVente } from "@/lib/services/ventes";
 import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
+import { ScanVente } from "@/components/fidelite/scan-vente";
+import type { CarteScannee } from "@/lib/fidelite/cartes";
 
 const ICONES_PAIEMENT: Record<(typeof MOYENS_PAIEMENT_PROPOSES)[number], LucideIcon> = { ESPECES: BanknoteIcon, CARTE: CreditCardIcon, VIREMENT: LandmarkIcon };
 const COURTS_PAIEMENT: Record<(typeof MOYENS_PAIEMENT_PROPOSES)[number], string> = { ESPECES: "Espèces", CARTE: "Carte", VIREMENT: "Virement" };
@@ -64,18 +66,23 @@ export function FormulaireVente({
   mode,
   prixModifiable,
   lienJournal,
+  carteInitiale = null,
 }: {
   donnees: DonneesFormulaireVente;
   aujourdhui: string;
   mode: "vendeur" | "admin";
   prixModifiable: boolean;
   lienJournal: string;
+  /** Carte de fidélité déjà scannée (lien « Nouvelle vente » du poste de scan). */
+  carteInitiale?: CarteScannee | null;
 }) {
   const admin = mode === "admin";
   const [cle, setCle] = useState(nouvelleCle);
   const [lignes, setLignes] = useState<Ligne[]>(() => [ligneVide("ligne-0")]);
-  const [client, setClient] = useState("");
-  const [clientId, setClientId] = useState<string | null>(null);
+  const [client, setClient] = useState(carteInitiale?.clientNom ?? "");
+  const [clientId, setClientId] = useState<string | null>(carteInitiale?.clientId ?? null);
+  const [carte, setCarte] = useState<CarteScannee | null>(carteInitiale);
+  const [scan, setScan] = useState(false);
   const [commentaire, setCommentaire] = useState("");
   const [dateVente, setDateVente] = useState(aujourdhui);
   // Zone proposée d'office : la seule zone, sinon la dernière utilisée sur l'appareil.
@@ -308,8 +315,19 @@ export function FormulaireVente({
     });
   };
 
+  // La carte scannée désigne le client ; la retirer libère le champ.
+  const choisirCarte = (c: CarteScannee | null) => {
+    if (c || carte) {
+      setClient(c?.clientNom ?? "");
+      setClientId(c?.clientId ?? null);
+    }
+    setCarte(c);
+    if (c) setErreurs((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== "client")));
+  };
+
   const recommencer = () => {
     setSucces(null);
+    setCarte(null);
     setCle(nouvelleCle());
     setLignes([ligneVide()]);
     setClient("");
@@ -340,6 +358,7 @@ export function FormulaireVente({
           </CardDescription>
         </CardHeader>
         <CardContent className="text-center text-sm text-muted-foreground">
+          {succes.fidelite && <p className="mb-3 text-lg font-semibold text-foreground">+{succes.fidelite.gagnes} points de fidélité, {succes.fidelite.points} au total</p>}
           {succes.statut === "deja" ? "La relance a retrouvé la vente existante : aucun doublon, aucun mouvement de stock supplémentaire." : "Le journal, le stock et les indicateurs sont à jour."}
         </CardContent>
         <CardFooter className="flex-col gap-2 sm:flex-row sm:justify-center">
@@ -546,7 +565,7 @@ export function FormulaireVente({
 
         <Field data-invalid={!!erreurs.client || undefined}>
           <FieldLabel htmlFor="client">Client</FieldLabel>
-          <ChampClient espace="pm" id="client" nom={client} clientId={clientId} invalide={!!erreurs.client} placeholder="Nom ou téléphone (ou « client de passage »)" onChange={(n, idc) => { setClient(n); setClientId(idc); }} />
+          <ChampClient espace="pm" id="client" nom={client} clientId={clientId} invalide={!!erreurs.client} placeholder="Nom ou téléphone (ou « client de passage »)" onChange={(n, idc) => { setClient(n); setClientId(idc); if (carte && idc !== carte.clientId) setCarte(null); }} />
           {erreurs.client && <FieldError>{erreurs.client}</FieldError>}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -750,11 +769,18 @@ export function FormulaireVente({
             </Field>
           </div>
         )}
+        <ScanVente carte={carte} totalCents={total} ouvert={scan} onOuvert={setScan} onChange={choisirCarte} />
+
         <div className="crm-barre-action lg:hidden">
           <div>
             <small>{nbArticles > 0 ? `${nbArticles} article${nbArticles > 1 ? "s" : ""} · ${donnees.base}` : "Aucun article choisi"}</small>
             <strong key={total} data-anime>{euros(total)}</strong>
           </div>
+          {!carte && (
+            <Button size="lg" variant="outline" className="ml-auto h-12 w-12 rounded-xl px-0" aria-label="Scanner la carte de fidélité" onClick={() => setScan(true)} disabled={enCours}>
+              <ScanLineIcon className="size-5" />
+            </Button>
+          )}
           <Button size="lg" className="h-12 rounded-xl px-5 text-base" onClick={envoyer} disabled={enCours}>
             {enCours ? <Spinner /> : <CheckCircle2Icon />}
             Confirmer
