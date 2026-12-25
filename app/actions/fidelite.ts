@@ -77,7 +77,7 @@ export async function remettreCadeauAction(recompenseId: string): Promise<Result
 export async function creerCarteAction(fd: FormData): Promise<Resultat<{ id: string }>> {
   return executer(async () => {
     const u = await direction();
-    const r = await inscrire({ prenom: champ(fd, "prenom"), nom: champ(fd, "nom"), telephone: champ(fd, "telephone"), email: champ(fd, "email"), accordMessages: fd.get("accord") === "on" }, { source: "CRM", auteur: u });
+    const r = await inscrire({ prenom: champ(fd, "prenom"), nom: champ(fd, "nom"), telephone: champ(fd, "telephone"), email: champ(fd, "email"), accordMessages: true }, { source: "CRM", auteur: u });
     rafraichir();
     if (r.statut === "creee") envoyerEnsuite({ carteId: r.carteId });
     return { ok: true, message: r.statut === "creee" ? "Carte créée." : "Ce client a déjà une carte : la voici.", donnees: { id: r.carteId } };
@@ -291,7 +291,7 @@ export async function envoyerMessageAction(carteId: string, fd: FormData): Promi
     const lu = z.object(texteMessage).safeParse({ titre: champ(fd, "titre"), message: champ(fd, "message") });
     if (!lu.success) throw new ErreurMetier("Écris un titre (60 caractères) et un message (240 caractères).");
     const c = await prisma.carteFidelite.findFirstOrThrow({ where: { id: carteId, activiteId: ESPACE_FIDELITE } });
-    if (!c.accordMessages) throw new ErreurMetier("Ce client n'a pas accepté de recevoir des messages.");
+    if (!c.accordMessages) throw new ErreurMetier("Ce client a arrêté les messages.");
     await prisma.envoiFidelite.create({ data: { carteId, ...lu.data, prevuLe: new Date(), cleUnique: `direct:${randomBytes(12).toString("hex")}` } });
     await journaliser({ activiteId: ESPACE_FIDELITE, auteur: u, action: "fidelite.message", entite: "CarteFidelite", entiteId: carteId, resume: `Message envoyé (${c.numero})` });
     await traiterFile({ carteId });

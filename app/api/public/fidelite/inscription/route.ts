@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   if (c.site_web) return json({ statut: "existe", emailEnvoye: false });
   const t = (k: string) => (typeof c[k] === "string" ? (c[k] as string).slice(0, 200) : "");
   try {
-    const r = await inscrire({ prenom: t("prenom"), nom: t("nom"), telephone: t("telephone"), email: t("email"), accordMessages: c.accord === true });
+    const r = await inscrire({ prenom: t("prenom"), nom: t("nom"), telephone: t("telephone"), email: t("email"), accordMessages: true });
     if (r.statut === "existe") {
       let emailEnvoye = false;
       if (configEmail() && !(await depasseLimite(new Request(req.url, { headers: { "x-real-ip": r.carteId } }), "rappel", 3, 1440))) {

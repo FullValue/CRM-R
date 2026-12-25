@@ -4,7 +4,7 @@ import { useState } from "react";
 import { MinusIcon, PencilIcon, PlusIcon, SendIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogueFormulaire } from "@/components/dialogue-formulaire";
-import { ChampCase, ChampSelect, ChampTexte, ChampZoneTexte } from "@/components/champs";
+import { ChampSelect, ChampTexte, ChampZoneTexte } from "@/components/champs";
 import { ajusterPointsAction, creerCarteAction, envoyerMessageAction, modifierCarteAction, palierAction } from "@/app/actions/fidelite";
 import { nombre } from "@/lib/argent";
 import { ICONES_PALIER } from "@/lib/fidelite/domaine";
@@ -34,7 +34,6 @@ export function CreerCarte() {
       redirection={(r) => (r.ok && r.donnees ? `/fidelite/cartes/${r.donnees.id}` : null)}
     >
       <Coordonnees />
-      <ChampCase nom="accord" libelle="Le client accepte de recevoir offres et nouveautés" />
     </DialogueFormulaire>
   );
 }
@@ -106,7 +105,7 @@ export function AjouterPoints({ id, nom, solde, compact, disabled, surFait, ...b
 export function EnvoyerMessage({ id, prenom, accord }: { id: string; prenom: string; accord: boolean }) {
   return (
     <DialogueFormulaire
-      declencheur={<Button variant="outline" disabled={!accord} title={accord ? undefined : "Ce client n'a pas accepté les messages"}><SendIcon /> Envoyer un message</Button>}
+      declencheur={<Button variant="outline" disabled={!accord} title={accord ? undefined : "Ce client a arrêté les messages"}><SendIcon /> Envoyer un message</Button>}
       titre={`Message à ${prenom}`}
       action={(fd) => envoyerMessageAction(id, fd)}
       libelleEnvoi="Envoyer"

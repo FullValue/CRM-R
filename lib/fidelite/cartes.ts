@@ -30,6 +30,7 @@ export async function programmeFidelite(activiteId: string = ESPACE_FIDELITE) {
   return (await lire())!;
 }
 
+/** `accordMessages` : offres activées d'office à l'inscription. `accordMessagesLe` ne date que le choix fait par le client lui-même sur sa carte. */
 export type SaisieInscription = { prenom: string; nom: string; telephone: string; email: string; accordMessages: boolean };
 export type IssueInscription = { statut: "creee" | "existe"; carteId: string; jeton: string };
 
@@ -90,7 +91,7 @@ export async function inscrire(saisie: SaisieInscription, options: { source?: "S
         data: {
           activiteId, clientId: fiche.id, numero: numeroDepuisOctets(randomBytes(8)), jeton: randomBytes(24).toString("base64url"),
           prenom: s.prenom, nom: s.nom, telephone: saisie.telephone.trim(), telephoneNormalise: s.telephone, email: s.email,
-          accordMessages: saisie.accordMessages, accordMessagesLe: saisie.accordMessages ? new Date() : null, source: options.source ?? "SITE",
+          accordMessages: saisie.accordMessages, source: options.source ?? "SITE",
         },
       });
       if (programme.bonusBienvenue > 0)

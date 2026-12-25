@@ -102,7 +102,7 @@ export default async function PageCarteClient({ params }: { params: Promise<{ id
       <Card className="gap-4 p-5 text-sm">
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
           <div><dt className="text-muted-foreground">Inscription</dt><dd>{dateCourte(dateParis(c.createdAt))}, {c.source === "SITE" ? "sur le site" : "dans le CRM"}</dd></div>
-          <div><dt className="text-muted-foreground">Offres et nouveautés</dt><dd>{c.accordMessages ? `Acceptées le ${dateCourte(dateParis(c.accordMessagesLe ?? c.createdAt))}` : "Refusées"}</dd></div>
+          <div><dt className="text-muted-foreground">Offres et nouveautés</dt><dd>{c.accordMessages ? (c.accordMessagesLe ? `Acceptées par le client le ${dateCourte(dateParis(c.accordMessagesLe))}` : "Activées à l'inscription") : "Arrêtées"}</dd></div>
           <div><dt className="text-muted-foreground">Wallet</dt><dd>{c._count.appareils ? `Apple, ${c._count.appareils} appareil${c._count.appareils > 1 ? "s" : ""}` : c.googleAjouteeLe ? "Google" : "Pas encore ajoutée"}</dd></div>
           <div><dt className="text-muted-foreground">Cadeaux déjà remis</dt><dd>{remis.length ? remis.map((r) => r.libelle).join(", ") : "Aucun"}</dd></div>
         </dl>
