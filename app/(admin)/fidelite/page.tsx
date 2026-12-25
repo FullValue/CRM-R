@@ -12,7 +12,7 @@ import { Indicateur } from "@/components/indicateur";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CreerCarte } from "@/components/fidelite/cartes";
+import { AjouterPoints, CreerCarte } from "@/components/fidelite/cartes";
 import { AlerteAcces, Raccordements } from "@/components/fidelite/raccordements";
 
 export const metadata: Metadata = { title: "Carte de fidélité" };
@@ -61,7 +61,12 @@ export default async function PageFidelite({ searchParams }: { searchParams: Pro
                   <div className="font-mono text-xs text-muted-foreground">{c.numero}</div>
                 </TableCell>
                 <TableCell className="text-sm">{afficherTelephone(c.telephone)}<div className="text-xs text-muted-foreground">{c.email}</div></TableCell>
-                <TableCell className="text-right font-semibold tabular-nums">{nombre(c.points)}{c.tour > 1 && <div className="text-xs font-normal text-muted-foreground">tour {c.tour}</div>}</TableCell>
+                <TableCell className="font-semibold tabular-nums">
+                  <div className="flex items-center justify-end gap-3">
+                    <span className="text-right">{nombre(c.points)}{c.tour > 1 && <span className="block text-xs font-normal text-muted-foreground">tour {c.tour}</span>}</span>
+                    <AjouterPoints compact id={c.id} nom={c.nom} solde={c.points} disabled={c.statut !== "ACTIVE"} />
+                  </div>
+                </TableCell>
                 <TableCell className="text-sm">
                   {c.cadeaux.length > 0 ? <Badge>{c.cadeaux.length > 1 ? `${c.cadeaux.length} cadeaux à remettre` : c.cadeaux[0]}</Badge> : c.prochain ? <>{c.prochain.libelle}<div className="text-xs text-muted-foreground">encore {nombre(c.prochain.manquants)} points</div></> : "—"}
                 </TableCell>

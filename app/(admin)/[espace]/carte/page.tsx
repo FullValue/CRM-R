@@ -13,7 +13,7 @@ export default async function PageCarte({ params }: { params: Promise<{ espace: 
   return (
     <div className="space-y-6">
       <EntetePage titre="Carte de fidélité" description="Scanne la carte du client pour ajouter les points de son achat ou lui remettre un cadeau." />
-      <PosteScan lienVente="/pm/ventes/nouvelle" />
+      <PosteScan lienVente="/pm/ventes/nouvelle" manuel />
     </div>
   );
 }

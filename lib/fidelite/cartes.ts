@@ -288,12 +288,13 @@ export async function remettreRecompense(recompenseId: string, auteur: NonNullab
 
 /** Ajustement manuel par un administrateur, avec motif. */
 export async function ajusterPoints(carteId: string, points: number, motif: string, auteur: NonNullable<Auteur>) {
-  if (!Number.isInteger(points) || points === 0 || Math.abs(points) > 10_000) throw new ErreurMetier("Nombre de points invalide.", { points: "Un nombre entier, ex. 50 ou -20." });
+  if (!Number.isInteger(points) || points === 0 || Math.abs(points) > 10_000) throw new ErreurMetier("Nombre de points invalide.", { points: "Un nombre entier, de 1 à 10 000." });
   if (motif.length < 3) throw new ErreurMetier("Le motif est obligatoire.", { motif: "Motif obligatoire." });
   return prisma.$transaction(async (tx) => {
     const c = await carteActive(tx, carteId);
-    await crediter(tx, carteId, points, { type: "AJUSTEMENT", libelle: motif.slice(0, 120), cleUnique: `ajustement:${randomBytes(12).toString("hex")}`, auteur });
+    const r = await crediter(tx, carteId, points, { type: "AJUSTEMENT", libelle: motif.slice(0, 120), cleUnique: `ajustement:${randomBytes(12).toString("hex")}`, auteur });
     await journaliser({ activiteId: c.activiteId, auteur, action: "fidelite.ajustement", entite: "CarteFidelite", entiteId: carteId, resume: `${points > 0 ? "+" : ""}${points} points sur ${c.numero}`, motif }, tx);
+    return r!;
   });
 }
 

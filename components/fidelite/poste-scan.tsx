@@ -11,6 +11,7 @@ import { ajouterPointsMontantAction, ajouterPointsVenteAction, lireCarteAction, 
 import type { CarteScannee } from "@/lib/fidelite/cartes";
 import { dansPhrase, pointsPourMontant, prochainPalier } from "@/lib/fidelite/parcours";
 import { euros, saisieVersCents } from "@/lib/argent";
+import { AjouterPoints } from "./cartes";
 import { CadeauxARemettre } from "./cadeaux-a-remettre";
 import { JaugePaliers } from "./icones";
 import { LecteurCarte } from "./lecteur-carte";
@@ -21,8 +22,9 @@ const pluriel = (n: number) => `${n.toLocaleString("fr-FR")} point${Math.abs(n) 
 /**
  * Poste de scan : lire la carte, choisir l'achat qui vient d'être fait, valider.
  * Sert dans l'espace fidélité, en mode livraison et sur le téléphone du vendeur.
+ * `manuel` : points offerts à la main, réservés à la direction.
  */
-export function PosteScan({ lienVente }: { lienVente: string }) {
+export function PosteScan({ lienVente, manuel }: { lienVente: string; manuel?: boolean }) {
   const [carte, setCarte] = useState<CarteScannee | null>(null);
   const [choix, setChoix] = useState<string>("montant");
   const [montant, setMontant] = useState("");
@@ -54,14 +56,17 @@ export function PosteScan({ lienVente }: { lienVente: string }) {
   const points = cents === null ? 0 : pointsPourMontant(cents, carte.pointsParEuro);
   const suivant = prochainPalier(gain?.points ?? carte.points, carte.paliers);
 
+  const relire = async () => {
+    const lu = await lireCarteAction(carte.numero);
+    if (lu.ok && lu.donnees) setCarte(lu.donnees);
+  };
   const valider = () =>
     demarrer(async () => {
       const r = vente ? await ajouterPointsVenteAction(carte.id, vente.id) : await ajouterPointsMontantAction(carte.id, montant, cle);
       if (!r.ok || !r.donnees) return void toast.error(r.message ?? "Points non ajoutés.");
       navigator.vibrate?.([20, 40, 20]);
       setGain(r.donnees);
-      const lu = await lireCarteAction(carte.numero);
-      if (lu.ok && lu.donnees) setCarte(lu.donnees);
+      await relire();
     });
 
   return (
@@ -112,6 +117,7 @@ export function PosteScan({ lienVente }: { lienVente: string }) {
             {enCours ? <Spinner /> : <CheckIcon />}
             {points > 0 ? `Valider +${pluriel(points)}` : "Valider"}
           </Button>
+          {manuel && <AjouterPoints id={carte.id} nom={carte.prenom} solde={carte.points} surFait={relire} variant="ghost" className="w-full" />}
         </section>
       )}
 

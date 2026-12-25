@@ -137,6 +137,19 @@ describe("cadeaux", () => {
   });
 });
 
+describe("points à la main", () => {
+  it("ajoute, débloque le cadeau, retire, et refuse une carte bloquée ou un nombre faux", async () => {
+    const i = await inscrire(personne());
+    expect(await ajusterPoints(i.carteId, 100, "Points offerts", admin)).toEqual({ points: 100, gagnes: 100 });
+    expect((await carteDe(i.carteId)).cadeaux).toEqual(["HUILE"]);
+    expect(await ajusterPoints(i.carteId, -30, "Points retirés", admin)).toMatchObject({ points: 70 });
+    expect((await carteDe(i.carteId)).cadeaux).toEqual([]);
+    for (const n of [0, 1.5, 10_001, Number.NaN]) await expect(ajusterPoints(i.carteId, n, "Points offerts", admin)).rejects.toThrow("invalide");
+    await prisma.carteFidelite.update({ where: { id: i.carteId }, data: { statut: "BLOQUEE" } });
+    await expect(ajusterPoints(i.carteId, 10, "Points offerts", admin)).rejects.toThrow("bloquée");
+  });
+});
+
 describe("messages", () => {
   it("textes complétés, un seul envoi, pas de relance sans accord", async () => {
     const i = await inscrire(personne({ accordMessages: false }));

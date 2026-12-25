@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
-import { AjusterPoints, EnvoyerMessage, ModifierCarte } from "@/components/fidelite/cartes";
+import { AjouterPoints, EnvoyerMessage, ModifierCarte } from "@/components/fidelite/cartes";
 import { CadeauxARemettre } from "@/components/fidelite/cadeaux-a-remettre";
 import { BoutonAction, CopierLien } from "@/components/fidelite/gestes";
 import { JaugePaliers } from "@/components/fidelite/icones";
@@ -44,7 +44,7 @@ export default async function PageCarteClient({ params }: { params: Promise<{ id
             {bloquee && <Badge variant="destructive">Carte bloquée</Badge>}
           </span>
         }
-        actions={<><ModifierCarte id={c.id} c={{ prenom: c.prenom, nom: c.nom, telephone: afficherTelephone(c.telephoneNormalise), email: c.email }} /><AjusterPoints id={c.id} /><EnvoyerMessage id={c.id} prenom={c.prenom} accord={c.accordMessages} /></>}
+        actions={<><AjouterPoints id={c.id} nom={c.prenom} solde={c.points} disabled={bloquee} /><ModifierCarte id={c.id} c={{ prenom: c.prenom, nom: c.nom, telephone: afficherTelephone(c.telephoneNormalise), email: c.email }} /><EnvoyerMessage id={c.id} prenom={c.prenom} accord={c.accordMessages} /></>}
       />
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
         <div className="space-y-4">

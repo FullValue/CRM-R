@@ -13,7 +13,7 @@ import { envoyerEnsuite, redessinerEnsuite } from "@/lib/fidelite/apres";
 import { ajusterPoints, crediterMontant, inscrire, lireCarteScannee, programmeFidelite, rattacherVente, remettreRecompense, type CarteScannee } from "@/lib/fidelite/cartes";
 import { DECLENCHEURS, ESPACE_FIDELITE, estDeclencheur, estIconePalier, estSegment } from "@/lib/fidelite/domaine";
 import { cartesDuSegment, detecterInactifs, traiterFile } from "@/lib/fidelite/messages";
-import { normaliserTelephone } from "@/lib/fidelite/parcours";
+import { dansPhrase, normaliserTelephone } from "@/lib/fidelite/parcours";
 
 const direction = () => verifierEspaceAdmin(ESPACE_FIDELITE);
 const rafraichir = () => {
@@ -111,10 +111,15 @@ export async function modifierCarteAction(id: string, fd: FormData): Promise<Res
 export async function ajusterPointsAction(id: string, fd: FormData): Promise<Resultat> {
   return executer(async () => {
     const u = await direction();
-    await ajusterPoints(id, Number(champ(fd, "points").replace(/\s/g, "") || "0"), champ(fd, "motif"), u);
+    const retirer = champ(fd, "sens") === "retirer";
+    const points = Number(champ(fd, "points").replace(/\s/g, "") || "0") * (retirer ? -1 : 1);
+    const avant = await cadeauxActuels(id);
+    const r = await ajusterPoints(id, points, champ(fd, "motif") || (retirer ? "Points retirés" : "Points offerts"), u);
+    const { gagnes, points: solde, nouveaux } = await gain(id, avant, r);
     rafraichir();
     envoyerEnsuite({ carteId: id });
-    return { ok: true, message: "Points mis à jour." };
+    const n = Math.abs(gagnes);
+    return { ok: true, message: `${n} point${n > 1 ? "s" : ""} ${retirer ? "retiré" : "ajouté"}${n > 1 ? "s" : ""}, solde : ${solde}.${nouveaux.length ? ` Cadeau débloqué : ${nouveaux.map(dansPhrase).join(", ")}.` : ""}` };
   });
 }
 

@@ -11,7 +11,7 @@ export default async function PageScan() {
   return (
     <div className="space-y-6">
       <EntetePage titre="Scanner une carte" description="Place le QR code du client dans le cadre, choisis son achat, valide." />
-      <PosteScan lienVente="/pm/ventes/nouvelle" />
+      <PosteScan lienVente="/pm/ventes/nouvelle" manuel />
     </div>
   );
 }
