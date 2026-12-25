@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma, estDoublon } from "@/lib/db";
-import { verifierGestionnaire } from "@/lib/auth/acces";
+import { verifierGestionnaire, verifierGestionnaireComptes } from "@/lib/auth/acces";
 import { hacherMotDePasse, motDePasseInvalide } from "@/lib/auth/motdepasse";
 import { revoquerSessions } from "@/lib/auth/session";
 import { journaliser } from "@/lib/audit";
@@ -16,7 +16,7 @@ import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/res
 
 export async function enregistrerUtilisateur(id: string | null, fd: FormData): Promise<Resultat> {
   return executer(async () => {
-    const g = await verifierGestionnaire();
+    const g = await verifierGestionnaireComptes();
     const nom = champ(fd, "nom");
     const email = champ(fd, "email").toLowerCase();
     const role = champ(fd, "role") === "VENDEUR" ? "VENDEUR" : "ADMIN";
@@ -58,7 +58,7 @@ export async function enregistrerUtilisateur(id: string | null, fd: FormData): P
 /** Désactivation (ACC-02, R02) : l'accès est perdu immédiatement, sessions révoquées. */
 export async function basculerActivation(id: string): Promise<Resultat> {
   return executer(async () => {
-    const g = await verifierGestionnaire();
+    const g = await verifierGestionnaireComptes();
     if (id === g.id) throw new ErreurMetier("Vous ne pouvez pas désactiver votre propre compte.");
     const u = await prisma.utilisateur.findUnique({ where: { id } });
     if (!u) throw new ErreurMetier("Compte introuvable.");

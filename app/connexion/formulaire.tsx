@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { seConnecter, type EtatConnexion } from "./actions";
+import { seConnecter, seConnecterParCode, type EtatConnexion } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -31,6 +31,30 @@ export function FormulaireConnexion() {
         <Button type="submit" disabled={enCours} className="w-full">
           {enCours && <Spinner />}
           Se connecter
+        </Button>
+      </FieldGroup>
+    </form>
+  );
+}
+
+export function FormulaireCode() {
+  const [etat, action, enCours] = useActionState<EtatConnexion, FormData>(seConnecterParCode, null);
+  return (
+    <form action={action}>
+      <FieldGroup>
+        {etat?.erreur && (
+          <Alert variant="destructive">
+            <AlertCircleIcon />
+            <AlertDescription>{etat.erreur}</AlertDescription>
+          </Alert>
+        )}
+        <Field>
+          <FieldLabel htmlFor="code">Code</FieldLabel>
+          <Input id="code" name="code" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4,8}" maxLength={8} required autoFocus className="h-12 text-center text-2xl tracking-[0.5em] tabular-nums" />
+        </Field>
+        <Button type="submit" disabled={enCours} className="w-full">
+          {enCours && <Spinner />}
+          Entrer
         </Button>
       </FieldGroup>
     </form>

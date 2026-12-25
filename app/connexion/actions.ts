@@ -1,12 +1,15 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { verifierMotDePasse } from "@/lib/auth/motdepasse";
+import { codeJuste, codeProvisoire } from "@/lib/auth/code-provisoire";
 import { ouvrirSession, fermerSession } from "@/lib/auth/session";
 import { journaliser } from "@/lib/audit";
 
 const MAX_ECHECS = 5;
+const MAX_ECHECS_CODE = 40; // tous appareils confondus
 const FENETRE_MS = 15 * 60 * 1000;
 
 export type EtatConnexion = { erreur?: string; email?: string } | null;
@@ -39,6 +42,32 @@ export async function seConnecter(_p: EtatConnexion, fd: FormData): Promise<Etat
   await ouvrirSession(u.id);
   await journaliser({ action: "connexion.succes", entite: "Utilisateur", entiteId: u.id, auteur: { id: u.id, nom: u.nom }, resume: "Connexion" });
   redirect(u.role === "VENDEUR" ? "/vendeur" : "/tableau-de-bord");
+}
+
+/** Entrée par le code provisoire, tant qu'il est valable (lib/auth/code-provisoire.ts). */
+export async function seConnecterParCode(_p: EtatConnexion, fd: FormData): Promise<EtatConnexion> {
+  const acces = codeProvisoire();
+  if (!acces) redirect("/connexion");
+  const h = await headers();
+  const ip = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
+  const cle = `code:${ip}`;
+  const recents = { reussie: false, createdAt: { gte: new Date(Date.now() - FENETRE_MS) } };
+  const [echecs, total] = await Promise.all([
+    prisma.tentativeConnexion.count({ where: { ...recents, email: cle } }),
+    prisma.tentativeConnexion.count({ where: { ...recents, email: { startsWith: "code:" } } }),
+  ]);
+  if (echecs >= MAX_ECHECS || total >= MAX_ECHECS_CODE) return { erreur: "Trop d'essais. Réessaie dans 15 minutes, ou entre avec ton mot de passe." };
+
+  if (!codeJuste(String(fd.get("code") ?? "").trim(), acces.code)) {
+    await prisma.tentativeConnexion.create({ data: { email: cle, reussie: false } });
+    return { erreur: "Code incorrect." };
+  }
+  const u = await prisma.utilisateur.findFirst({ where: { actif: true, role: "ADMIN", gestionnaire: true }, orderBy: { createdAt: "asc" } });
+  if (!u) return { erreur: "Aucun compte de direction actif." };
+  await prisma.tentativeConnexion.create({ data: { email: cle, reussie: true } });
+  await ouvrirSession(u.id, acces.fin);
+  await journaliser({ action: "connexion.code", entite: "Utilisateur", entiteId: u.id, auteur: { id: u.id, nom: u.nom }, resume: "Connexion par le code provisoire" });
+  redirect("/tableau-de-bord");
 }
 
 export async function seDeconnecter() {

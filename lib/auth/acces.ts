@@ -29,6 +29,8 @@ export type UtilisateurCourant = {
   gestionnaire: boolean;
   prixModifiable: boolean;
   espaces: EspaceId[];
+  /** Entré avec le code provisoire : les comptes et mots de passe restent fermés. */
+  parCode?: boolean;
 };
 
 /** Utilisateur de la requête, ou null (mémorisé pour la durée du rendu). */
@@ -44,6 +46,7 @@ export const utilisateurCourant = cache(async (): Promise<UtilisateurCourant | n
     gestionnaire: u.gestionnaire,
     prixModifiable: u.prixModifiable,
     espaces: u.habilitations.map((h) => h.activiteId).filter(estEspace),
+    parCode: s?.parCode ?? false,
   };
 });
 
@@ -101,6 +104,13 @@ export async function verifierGestionnaire() {
   if (!u) throw new AccesRefuse("Session expirée : reconnectez-vous.");
   if (u.role !== "ADMIN" || !u.gestionnaire) throw new AccesRefuse();
   if (!(await estDeverrouille("direction", u))) throw new AccesRefuse("Direction verrouillée : saisissez son code PIN.");
+  return u;
+}
+
+/** Comptes et mots de passe : réservés à une vraie connexion, pour que le code provisoire s'arrête bien à sa date. */
+export async function verifierGestionnaireComptes() {
+  const u = await verifierGestionnaire();
+  if (u.parCode) throw new AccesRefuse("Pour modifier un compte, déconnecte-toi puis entre avec ton mot de passe.");
   return u;
 }
 
