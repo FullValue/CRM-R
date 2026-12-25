@@ -18,9 +18,9 @@ export function urlPublique(): string {
   return v.replace(/\/+$/, "");
 }
 export const lienCarte = (jeton: string) => `${urlPublique()}/carte/${jeton}`;
-/** Ouvre le site en reconnaissant la carte. Le jeton est après le # : il n'est jamais envoyé à Shopify. */
-export const lienSite = (jeton: string) =>
-  `${(lire("SITE_URL_PUBLIQUE") ?? (process.env.NODE_ENV === "production" ? "https://rdm-parfumerie.com" : "http://localhost:3200")).replace(/\/+$/, "")}/#carte=${jeton}`;
+/** Ouvre le site en reconnaissant la carte. Le jeton est après le # : il n'est jamais envoyé à Shopify. `ouvre` : la carte, ou la dernière offre. */
+export const lienSite = (jeton: string, ouvre: "carte" | "offre" = "carte") =>
+  `${(lire("SITE_URL_PUBLIQUE") ?? (process.env.NODE_ENV === "production" ? "https://rdm-parfumerie.com" : "http://localhost:3200")).replace(/\/+$/, "")}/#${ouvre}=${jeton}`;
 
 export function configApple() {
   const c = {

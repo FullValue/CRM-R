@@ -9,9 +9,14 @@ import { IMAGES_WALLET } from "./images-wallet";
 
 /** Apple Wallet : fabrication de la carte signée (.pkpass) et notifications. */
 
+const html = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Lien cliquable au dos de la carte. `value` sert aux versions qui n'affichent pas `attributedValue`. */
+const champLien = (key: string, label: string, texte: string, url: string) => ({ key, label, value: url, attributedValue: `<a href="${html(url)}">${html(texte)}</a>` });
+
 /** Contenu de la carte. Séparé de la signature pour être vérifiable sans certificat. */
 export function contenuPass(a: ApercuCarte, ids: { passTypeId: string; teamId: string }) {
   const dernier = a.carte.envois[0];
+  const anciens = a.carte.envois.slice(1, 5);
   return {
     formatVersion: 1,
     passTypeIdentifier: ids.passTypeId,
@@ -31,21 +36,25 @@ export function contenuPass(a: ApercuCarte, ids: { passTypeId: string; teamId: s
     storeCard: {
       headerFields: [{ key: "points", label: "POINTS", value: a.points, changeMessage: "Tu as maintenant %@ points" }],
       primaryFields: [],
-      // Sous la route : le nom du prochain cadeau, tel qu'écrit dans le CRM.
-      secondaryFields: [
+      // Sous la route : la dernière offre reçue (au clic sur une notification, l'iPhone ouvre
+      // toujours la carte, jamais un site), sinon le prochain cadeau tel qu'écrit dans le CRM.
+      secondaryFields: a.offre ? [{ key: "offre", label: "DERNIÈRE OFFRE", value: a.offre.titre }] : [
         { key: "prochain", label: "PROCHAIN CADEAU", value: a.prochain ? a.prochain.palier.libelle : "Parcours terminé" },
         ...(a.prochain ? [{ key: "manquants", label: "ENCORE", value: `${a.prochain.manquants} point${a.prochain.manquants > 1 ? "s" : ""}`, textAlignment: "PKTextAlignmentRight" }] : []),
       ],
       auxiliaryFields: [],
       backFields: [
-        { key: "client", label: "Client", value: `${a.carte.prenom} ${a.carte.nom}` },
         // Le changement de ce champ fait apparaître le message sur l'écran verrouillé.
         { key: "message", label: "Dernier message", value: dernier ? `${dernier.titre} : ${dernier.message}` : "Bienvenue chez RDM Parfumerie.", changeMessage: "%@" },
+        ...(a.offre ? [champLien("profiter", "En profiter", "Voir l'offre et en profiter", lienSite(a.carte.jeton, "offre"))] : []),
+        ...(anciens.length ? [{ key: "anciens", label: "Messages précédents", value: anciens.map((e) => `• ${e.titre} : ${e.message}`).join("\n\n") }] : []),
+        ...(a.offre && a.prochain ? [{ key: "prochainDos", label: "Prochain cadeau", value: `${a.prochain.palier.libelle}, encore ${a.prochain.manquants} point${a.prochain.manquants > 1 ? "s" : ""}` }] : []),
         { key: "cadeaux", label: "Cadeaux à récupérer", value: a.disponibles.map((r) => `• ${r.libelle}`).join("\n") || "Aucun pour le moment" },
         { key: "paliers", label: "Les paliers", value: a.paliers.map((p) => `${p.points} points : ${p.libelle}`).join("\n") },
-        { key: "site", label: "Mes points sur le site RDM", value: lienSite(a.carte.jeton) },
-        { key: "lien", label: "Ma carte en ligne", value: lienCarte(a.carte.jeton) },
-        ...(a.programme.lienWhatsapp ? [{ key: "whatsapp", label: "Chaîne WhatsApp", value: a.programme.lienWhatsapp }] : []),
+        champLien("site", "Mes points sur le site RDM", "Ouvrir le site", lienSite(a.carte.jeton)),
+        champLien("lien", "Ma carte en ligne", "Ouvrir ma carte", lienCarte(a.carte.jeton)),
+        ...(a.programme.lienWhatsapp ? [champLien("whatsapp", "Chaîne WhatsApp", "Rejoindre la chaîne", a.programme.lienWhatsapp)] : []),
+        { key: "client", label: "Client", value: `${a.carte.prenom} ${a.carte.nom}` },
         { key: "depuis", label: "Client depuis le", value: dateCourte(dateParis(a.carte.createdAt)) },
       ],
     },

@@ -2,6 +2,7 @@ import { prisma, type Tx } from "@/lib/db";
 import { DECLENCHEURS, estDeclencheur, type Declencheur, type Segment } from "./domaine";
 import { dansPhrase, composer, heureConvenable, pointsEnCours, prochainPalier } from "./parcours";
 import { diffuser } from "./canaux";
+import { estOffre } from "./offres";
 
 const MINUTE = 60_000;
 const JOUR = 1440 * MINUTE;
@@ -115,7 +116,7 @@ export async function traiterFile(options: { forcer?: boolean; carteId?: string;
     // Texte définitif enregistré d'abord : la carte Apple le relit en base au moment du push.
     await prisma.envoiFidelite.update({ where: { id: e.id }, data: { titre, message } });
     await prisma.carteFidelite.update({ where: { id: e.carteId }, data: { majLe: new Date() } });
-    const r = await diffuser(e.carteId, { id: e.id, titre, message });
+    const r = await diffuser(e.carteId, { id: e.id, titre, message, offre: estOffre(e) });
     await prisma.envoiFidelite.update({
       where: { id: e.id },
       data: { statut: "ENVOYE", envoyeLe: new Date(), canaux: r.canaux.join(","), erreur: r.erreurs.length ? r.erreurs.join(" ; ").slice(0, 300) : null },

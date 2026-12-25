@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { configApple, configEmail, configGoogle, lienCarte } from "./config";
+import { configApple, configEmail, configGoogle, lienCarte, lienSite } from "./config";
 import { notifierApple } from "./apple";
 import { majObjetGoogle, messageGoogle } from "./google";
 
@@ -24,7 +24,7 @@ export async function envoyerEmail(a: string, titre: string, message: string, li
  * Diffuse un message sur tous les canaux raccordés. La page de la carte le
  * montre toujours ; Apple et Google Wallet le notifient sur l'écran verrouillé.
  */
-export async function diffuser(carteId: string, m: { id: string; titre: string; message: string }) {
+export async function diffuser(carteId: string, m: { id: string; titre: string; message: string; offre?: boolean }) {
   const canaux = ["CARTE"];
   const erreurs: string[] = [];
   const c = await prisma.carteFidelite.findUnique({ where: { id: carteId }, include: { appareils: true } });
@@ -38,7 +38,7 @@ export async function diffuser(carteId: string, m: { id: string; titre: string; 
   };
   if (configApple() && c.appareils.length) await essayer("APPLE", async () => (await notifierApple(c.appareils)) > 0);
   if (configGoogle() && c.googleAjouteeLe) await essayer("GOOGLE", async () => (await majObjetGoogle(c.id)) && (await messageGoogle(c.id, m)));
-  if (configEmail()) await essayer("EMAIL", () => envoyerEmail(c.email, m.titre, m.message, lienCarte(c.jeton)));
+  if (configEmail()) await essayer("EMAIL", () => m.offre ? envoyerEmail(c.email, m.titre, m.message, lienSite(c.jeton, "offre"), "Voir l'offre") : envoyerEmail(c.email, m.titre, m.message, lienCarte(c.jeton)));
   return { canaux, erreurs };
 }
 

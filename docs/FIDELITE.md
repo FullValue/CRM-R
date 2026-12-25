@@ -69,3 +69,7 @@ npm test && npm run test:integration && npm run typecheck && npm run lint && npm
 ```
 
 Aperçu du site avec le vrai thème : `node outils/apercu-site/serveur.mjs` (port 3200), CRM sur le port 3100.
+
+## Au clic sur une notification
+
+Apple et Google ouvrent toujours la carte, jamais un site : on ne peut pas changer ça. La dernière offre (campagne, message direct ou relance, 30 jours au plus) est donc écrite devant la carte, et au dos avec un lien `…/#offre=<jeton>`. Ce lien ouvre le site sur la fenêtre de l'offre, avec un message WhatsApp déjà écrit. Sur le site, la barre d'un client reconnu annonce aussi l'offre tant qu'il ne l'a pas ouverte. Règle : `lib/fidelite/offres.ts`.

@@ -10,7 +10,7 @@ import { contenuPass, fabriquerPass } from "@/lib/fidelite/apple";
 import { rafraichirToutesLesCartes } from "@/lib/fidelite/canaux";
 import { importerCommande } from "@/lib/shopify/commandes";
 import { alignerCommandeSite, depuisNotification, etatCommandesSite, montantFidelite, releverCommandesSite, type CommandeSite } from "@/lib/fidelite/commandes-site";
-import { vueParNumero } from "@/lib/fidelite/public";
+import { vueCarte, vueParNumero } from "@/lib/fidelite/public";
 import { autreCarteDuTelephone, regrouperCartes } from "@/lib/fidelite/doublons";
 import { GET as routeCadeaux } from "@/app/api/public/fidelite/route-cadeaux/route";
 import { ErreurShopify } from "@/lib/shopify/client";
@@ -277,6 +277,25 @@ describe("site et Wallet", () => {
     expect(pass.barcodes[0].message).toBe(a.carte.numero);
     expect(JSON.stringify(pass.barcodes)).not.toContain(a.carte.jeton);
     expect(pass.storeCard.secondaryFields[0].value).toBe("Une huile parfumée offerte");
+  });
+  it("dernière offre : devant la carte, avec un lien vers le site ; un simple suivi ou une vieille offre n'y vont pas", async () => {
+    const i = await inscrire(personne());
+    const ids = { passTypeId: "pass.test", teamId: "TEAM" };
+    const envoi = (titre: string, plus: object) => prisma.envoiFidelite.create({ data: { carteId: i.carteId, titre, message: "Texte.", prevuLe: new Date(), envoyeLe: new Date(), statut: "ENVOYE", cleUnique: titre, ...plus } });
+    const devant = async () => contenuPass((await apercuCarte({ id: i.carteId }))!, ids).storeCard;
+    await envoi("Vieille offre", { envoyeLe: new Date(Date.now() - 40 * 86_400_000) });
+    await envoi("Suivi d'achat", { declencheur: "ACHAT" });
+    expect((await devant()).secondaryFields[0].label).toBe("PROCHAIN CADEAU");
+    // L'iPhone relit la carte pendant l'envoi : l'offre doit déjà y être.
+    await envoi("-20 % ce week-end", { statut: "EN_COURS", envoyeLe: new Date(Date.now() + 1000) });
+    const s = await devant();
+    expect(s.secondaryFields).toEqual([{ key: "offre", label: "DERNIÈRE OFFRE", value: "-20 % ce week-end" }]);
+    expect(s.backFields[0]).toMatchObject({ key: "message", value: "-20 % ce week-end : Texte." });
+    const a = (await apercuCarte({ id: i.carteId }))!;
+    expect(s.backFields.find((f) => f.key === "profiter")).toMatchObject({ value: expect.stringContaining(`/#offre=${a.carte.jeton}`), attributedValue: expect.stringMatching(/^<a href="[^"]+">/) });
+    expect((await vueCarte(a)).offre).toMatchObject({ titre: "-20 % ce week-end" });
+    await prisma.carteFidelite.update({ where: { id: i.carteId }, data: { accordMessages: false } });
+    expect((await devant()).secondaryFields[0].label).toBe("PROCHAIN CADEAU");
   });
   it("cadeau renommé ou ajouté : la carte reprend les nouveaux noms et toutes les cartes sont à relire", async () => {
     const i = await inscrire(personne());
