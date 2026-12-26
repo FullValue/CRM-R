@@ -5,6 +5,7 @@ import { listeClients } from "@/lib/requetes/clients";
 import { euros, nombre } from "@/lib/argent";
 import { dateCourte } from "@/lib/dates";
 import { EntetePage } from "@/components/entete-page";
+import { NouveauClient } from "@/components/clients";
 import { BarreFiltres } from "@/components/filtres";
 import { Indicateur } from "@/components/indicateur";
 import { Card } from "@/components/ui/card";
@@ -26,6 +27,7 @@ export default async function Clients({ params, searchParams }: { params: Promis
       <EntetePage
         titre="Clients"
         description="Une fiche par client, créée à sa première vente et retrouvée ensuite en tapant son nom ou son téléphone dans « Nouvelle vente ». Les clients de passage n'ont pas de fiche."
+        actions={<NouveauClient espace={u.espace} />}
       />
       <div className="crm-kpi-grid">
         <Indicateur titre="Clients" vedette valeur={nombre(clients.length)} detail={q ? `correspondant à « ${q} »` : "fiches enregistrées"} />

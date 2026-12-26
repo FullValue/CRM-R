@@ -5,11 +5,13 @@ import { ESPACE_AMORTISSEMENTS } from "@/lib/domaine";
 import { dateCourte } from "@/lib/dates";
 import type { CouvertureEspace } from "@/lib/requetes/couverture";
 import { Jauge } from "@/components/jauge";
-import { AnnulerAmortissement } from "@/components/lots/formulaires";
+import { AnnulerAmortissement, ModifierAmortissement } from "@/components/lots/formulaires";
 
 type Amort = CouvertureEspace["amortissements"][number];
 
-export function CarteAmortissement({ a, espace, gestion }: { a: Amort; espace: string; gestion?: boolean }) {
+export function CarteAmortissement({ a, espace, gestion, postes = [] }: { a: Amort; espace: string; gestion?: boolean; postes?: { id: string; libelle: string }[] }) {
+  // Le poste actuel reste proposé même s'il a été désactivé depuis.
+  const choix = a.poste && !postes.some((p) => p.id === a.poste!.id) ? [...postes, a.poste] : postes;
   return (
     <article className="crm-amortissement">
       <header>
@@ -21,7 +23,11 @@ export function CarteAmortissement({ a, espace, gestion }: { a: Amort; espace: s
             {a.couverture.amortiLe && <> · amorti le {dateCourte(a.couverture.amortiLe)}</>}
           </p>
         </div>
-        {a.couverture.amortiLe ? <CheckCircle2Icon className="size-5 shrink-0 text-[oklch(0.62_0.15_150)]" aria-label="Amorti" /> : gestion && <AnnulerAmortissement espace={espace} id={a.id} libelle={a.libelle} />}
+        <div className="flex shrink-0 items-center">
+          {a.couverture.amortiLe && <CheckCircle2Icon className="size-5 shrink-0 text-[oklch(0.62_0.15_150)]" aria-label="Amorti" />}
+          {gestion && <ModifierAmortissement espace={espace} a={{ id: a.id, libelle: a.libelle, montantCents: a.montantCents, dateDebut: a.dateDebut, posteId: a.posteId, note: a.note }} postes={choix.map((p) => ({ id: p.id, libelle: p.libelle }))} />}
+          {gestion && <AnnulerAmortissement espace={espace} id={a.id} libelle={a.libelle} />}
+        </div>
       </header>
       <Jauge couvertCents={a.couverture.couvertCents} totalCents={a.montantCents} libelle={`Amortissement ${a.libelle}`} />
       {a.note && gestion && <p className="text-xs text-muted-foreground">{a.note}</p>}

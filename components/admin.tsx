@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { toast } from "sonner";
-import { LinkIcon, PencilIcon, PlusIcon, PowerIcon, RefreshCwIcon, PlugZapIcon, SendIcon, CheckIcon, RotateCcwIcon } from "lucide-react";
+import { LinkIcon, PencilIcon, PlusIcon, PowerIcon, RefreshCwIcon, PlugZapIcon, SendIcon, CheckIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel, FieldSet, FieldLegend } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,7 +11,8 @@ import { DialogueFormulaire } from "@/components/dialogue-formulaire";
 import { ChampCase, ChampSelect, ChampTexte } from "@/components/champs";
 import { BoutonEnvoi, ErreurChamp, Formulaire } from "@/components/formulaire";
 import { ESPACES, LISTE_ESPACES } from "@/lib/domaine";
-import { actionShopify, basculerActivation, enregistrerBoutique, enregistrerReglages, enregistrerUtilisateur, lierFormat, resoudreOperation } from "@/app/actions/admin";
+import { BoutonAction as BoutonConfirme } from "@/components/fidelite/gestes";
+import { actionShopify, basculerActivation, enregistrerBoutique, enregistrerReglages, enregistrerUtilisateur, lierFormat, resoudreOperation, supprimerUtilisateur } from "@/app/actions/admin";
 import type { Resultat } from "@/lib/services/resultat";
 import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 import { enregistrerPin } from "@/app/actions/pin";
@@ -94,6 +95,14 @@ function BoutonAction({ libelle, icone, executer, variante = "outline" }: { libe
 
 export function ActivationUtilisateur({ id, actif }: { id: string; actif: boolean }) {
   return <BoutonAction libelle={actif ? "Désactiver" : "Réactiver"} icone={<PowerIcon />} variante={actif ? "ghost" : "outline"} executer={() => basculerActivation(id)} />;
+}
+
+export function SupprimerUtilisateur({ id, nom }: { id: string; nom: string }) {
+  return (
+    <BoutonConfirme variant="ghost" size="icon-sm" className="text-destructive" aria-label={`Supprimer le compte ${nom}`} title="Supprimer" action={() => supprimerUtilisateur(id)} confirmer={{ titre: `Supprimer le compte de ${nom} ?`, texte: "Possible seulement si aucune vente ne porte son nom. Sinon, désactivez-le : l'accès est coupé aussitôt.", bouton: "Supprimer le compte" }}>
+      <Trash2Icon />
+    </BoutonConfirme>
+  );
 }
 
 export function FormulaireReglages({ valeurs }: { valeurs: Record<string, string> }) {

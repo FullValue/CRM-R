@@ -9,7 +9,7 @@ import { filtreVentes } from "@/lib/requetes/pm";
 import { EntetePage, Section } from "@/components/entete-page";
 import { BarreFiltres } from "@/components/filtres";
 import { CarteVentes } from "@/components/carte/carte";
-import { EditerZone } from "@/components/zones";
+import { EditerZone, SupprimerZone } from "@/components/zones";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -85,7 +85,7 @@ export default async function Zones({ params, searchParams }: { params: Promise<
                 <TableHead className="text-right">dont estimées</TableHead>
                 <TableHead className="text-right">CA suivi</TableHead>
                 <TableHead>État</TableHead>
-                <TableHead className="w-10" />
+                <TableHead className="w-20" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -106,7 +106,7 @@ export default async function Zones({ params, searchParams }: { params: Promise<
                     {PLANIFICATION_LIVRAISONS && z.livraison && <Badge variant="outline">Livraison</Badge>}
                   </TableCell>
                   <TableCell>
-                    <EditerZone zone={z} />
+                    <div className="flex justify-end"><EditerZone zone={z} /><SupprimerZone zone={{ id: z.id, libelle: z.libelle }} /></div>
                   </TableCell>
                 </TableRow>
               ))}

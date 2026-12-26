@@ -2,7 +2,7 @@ import { prisma, type Tx } from "@/lib/db";
 import { journaliser } from "@/lib/audit";
 import { aujourdhui, estDateIso } from "@/lib/dates";
 import { affecterFifo, coutMoyen, coutsUnitaires, fraisAnnexes, type LigneLotSaisie } from "@/lib/calcul/lots";
-import { estEspace, type EspaceId, type TypeLot } from "@/lib/domaine";
+import { ESPACES, estEspace, type EspaceId, type TypeLot } from "@/lib/domaine";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
 import { coutsTesteurs } from "@/lib/requetes/couts-testeurs";
 import { appliquerMouvement, planifierAjustementShopify } from "./stock";
@@ -156,19 +156,109 @@ export async function creerLot(espace: EspaceId, s: SaisieLot, auteur: Auteur) {
   });
 }
 
-/** Annule un lot dont aucune unité n'a encore été vendue ou utilisée. */
-export async function annulerLot(espace: EspaceId, lotId: string, motif: string, auteur: Auteur) {
+export type LigneLotModifiee = LigneLotSaisie & { id: string | null; formatId: string };
+
+/**
+ * Corrige un lot déjà réceptionné : date, fournisseur, note, frais, quantités
+ * et coûts ; lignes ajoutées ou retirées. L'écart de quantité est répercuté sur
+ * le stock. On ne descend pas sous les unités déjà sorties, et les ventes
+ * passées gardent le coût figé à leur validation. D'un transfert, seules la
+ * date et la note se corrigent (son coût vient de la série d'origine).
+ */
+export async function modifierLot(espace: EspaceId, lotId: string, s: Omit<SaisieLot, "type" | "lignes"> & { lignes: LigneLotModifiee[] }, auteur: Auteur) {
+  return prisma.$transaction(async (tx) => {
+    const lot = await tx.lot.findFirst({ where: { id: lotId, activiteId: espace }, include: { lignes: true } });
+    if (!lot) throw new ErreurMetier("Lot introuvable.");
+    if (lot.statut === "ANNULE") throw new ErreurMetier("Un lot annulé ne peut plus être modifié.");
+    const avant = { dateLot: lot.dateLot, fournisseur: lot.fournisseur, fraisCents: lot.fraisCents, note: lot.note, lignes: lot.lignes.map((l) => ({ formatId: l.formatId, quantite: l.quantite, coutUnitaireCents: l.coutUnitaireCents })) };
+    const tracer = (details: unknown) => journaliser({ activiteId: espace, auteur, action: "lot.modification", entite: "Lot", entiteId: lot.id, resume: `Lot ${lot.numero} modifié`, details }, tx);
+
+    if (lot.type === "TRANSFERT") {
+      if (!estDateIso(s.dateLot) || s.dateLot > aujourdhui()) throw new ErreurMetier("Date de transfert invalide.", { dateLot: "Date invalide." });
+      await tx.lot.update({ where: { id: lot.id }, data: { dateLot: s.dateLot, note: s.note } });
+      await tracer({ avant, apres: { dateLot: s.dateLot, note: s.note } });
+      return lot.numero;
+    }
+
+    validerLot({ ...s, type: lot.type as TypeLot });
+    const existantes = new Map(lot.lignes.map((l) => [l.id, l]));
+    s.lignes.forEach((n, i) => {
+      if (n.id === null) return;
+      const l = existantes.get(n.id);
+      if (!l || l.formatId !== n.formatId) throw new ErreurMetier("Une ligne de ce lot a changé entre-temps : fermez et rouvrez la fenêtre.");
+      const sorties = l.quantite - l.restant;
+      if (n.quantite < sorties) throw new ErreurMetier(`${sorties} unité(s) de cette ligne sont déjà sorties du stock : la quantité ne peut pas être inférieure.`, { [`ligne-${i}-quantite`]: `${sorties} au minimum.` });
+    });
+    const retirees = lot.lignes.filter((l) => !s.lignes.some((n) => n.id === l.id));
+    if (retirees.some((l) => l.restant !== l.quantite)) throw new ErreurMetier("Une ligne dont des unités sont déjà sorties ne peut pas être retirée.");
+    const nouvelles = s.lignes.filter((n) => n.id === null);
+    if ((await tx.format.count({ where: { id: { in: nouvelles.map((n) => n.formatId) }, activiteId: espace } })) !== nouvelles.length) throw new ErreurMetier("Un format est introuvable dans ce catalogue.");
+
+    const bouger = async (formatId: string, delta: number) => {
+      if (delta === 0) return;
+      const m = await appliquerMouvement(tx, { formatId, quantite: delta, type: "CORRECTION", origine: "CRM", auteur, motif: `Lot ${lot.numero} modifié`, politique: "AUTORISER" });
+      await planifierAjustementShopify(tx, { formatId, delta, cle: `mouvement:${m.id}` });
+    };
+    for (const l of retirees) {
+      await bouger(l.formatId, -l.quantite);
+      await tx.ligneLot.delete({ where: { id: l.id } });
+    }
+    const couts = coutsUnitaires(s.lignes, s.fraisCents);
+    for (const [i, n] of s.lignes.entries()) {
+      const achat = lot.type === "ACHAT";
+      const data = {
+        quantite: n.quantite,
+        coutUnitaireCents: couts[i],
+        coutAchatCents: achat ? (n.coutAchatCents ?? null) : null,
+        coutJusCents: achat ? null : (n.coutJusCents ?? null),
+        coutFlaconnageCents: achat ? null : (n.coutFlaconnageCents ?? null),
+        coutAutresCents: achat ? null : (n.coutAutresCents ?? null),
+        fraisAchatCents: achat ? n.fraisAchatCents || null : null,
+        fraisJusCents: achat ? null : n.fraisJusCents || null,
+        fraisFlaconnageCents: achat ? null : n.fraisFlaconnageCents || null,
+        fraisAutresCents: achat ? null : n.fraisAutresCents || null,
+      };
+      if (n.id === null) {
+        await tx.ligneLot.create({ data: { ...data, lotId: lot.id, formatId: n.formatId, restant: n.quantite } });
+        await bouger(n.formatId, n.quantite);
+        continue;
+      }
+      const delta = n.quantite - existantes.get(n.id)!.quantite;
+      const maj = await tx.ligneLot.updateMany({ where: { id: n.id, quantite: n.quantite - delta, restant: { gte: -delta } }, data: { ...data, restant: { increment: delta } } });
+      if (maj.count === 0) throw new ErreurMetier("Ce lot vient d'être modifié en parallèle : réessayez.");
+      await bouger(n.formatId, delta);
+    }
+    await tx.lot.update({ where: { id: lot.id }, data: { dateLot: s.dateLot, fournisseur: s.fournisseur, fraisCents: s.fraisCents, note: s.note } });
+    await tracer({ avant, apres: { dateLot: s.dateLot, fournisseur: s.fournisseur, fraisCents: s.fraisCents, note: s.note, lignes: s.lignes.map((l, i) => ({ formatId: l.formatId, quantite: l.quantite, coutUnitaireCents: couts[i] })) } });
+    return lot.numero;
+  });
+}
+
+/**
+ * Annule un lot dont aucune unité n'a encore été vendue ou utilisée. Un
+ * transfert annulé rend ses unités à la marque d'origine et à ses séries :
+ * `espacesAutorises` limite les marques sur lesquelles l'auteur peut agir.
+ */
+export async function annulerLot(espace: EspaceId, lotId: string, motif: string, auteur: Auteur, espacesAutorises?: EspaceId[]) {
   if (motif.trim().length < 3) throw new ErreurMetier("Le motif d'annulation est obligatoire.", { motif: "Motif obligatoire." });
   await prisma.$transaction(async (tx) => {
     const lot = await tx.lot.findFirst({ where: { id: lotId, activiteId: espace }, include: { lignes: true } });
     if (!lot) throw new ErreurMetier("Lot introuvable.");
     if (lot.statut === "ANNULE") throw new ErreurMetier("Ce lot est déjà annulé.");
-    if (lot.type === "TRANSFERT") throw new ErreurMetier("Un transfert ne s'annule pas ici : faites un transfert inverse ou un ajustement.");
     if (lot.lignes.some((l) => l.restant !== l.quantite)) throw new ErreurMetier("Des unités de ce lot ont déjà été vendues ou utilisées : il ne peut plus être annulé.");
     for (const l of lot.lignes) {
       await appliquerMouvement(tx, { formatId: l.formatId, quantite: -l.quantite, type: "CORRECTION", origine: "CRM", auteur, motif: `Annulation du lot ${lot.numero} : ${motif}`, cleUnique: `lot:${l.id}:annulation`, politique: "AUTORISER" });
       await planifierAjustementShopify(tx, { formatId: l.formatId, delta: -l.quantite, cle: `lot:${l.id}:annulation` });
       await tx.ligneLot.update({ where: { id: l.id }, data: { restant: 0 } });
+      if (lot.type !== "TRANSFERT") continue;
+      const sortie = await tx.mouvementStock.findUnique({ where: { cleUnique: `lot:${l.id}:sortie` }, include: { format: true } });
+      if (!sortie) throw new ErreurMetier("L'origine de ce transfert est introuvable : corrigez le stock des deux espaces à la main.");
+      const source = sortie.format.activiteId as EspaceId;
+      if (espacesAutorises && !espacesAutorises.includes(source)) throw new ErreurMetier(`Ce transfert vient de ${ESPACES[source].nom}, un espace qui ne vous est pas attribué.`);
+      await appliquerMouvement(tx, { formatId: sortie.formatId, quantite: l.quantite, type: "TRANSFERT", origine: "CRM", auteur, motif: `Annulation du transfert ${lot.numero} : ${motif}`, cleUnique: `lot:${l.id}:retour` });
+      await planifierAjustementShopify(tx, { formatId: sortie.formatId, delta: l.quantite, cle: `lot:${l.id}:retour` });
+      await libererConsommations(tx, { ligneLotCibleId: l.id });
+      await journaliser({ activiteId: source, auteur, action: "lot.transfert_annule", entite: "Lot", entiteId: lot.id, resume: `Transfert ${lot.numero} annulé : ${l.quantite} unité(s) de retour en stock`, motif }, tx);
     }
     await tx.lot.update({ where: { id: lot.id }, data: { statut: "ANNULE" } });
     await journaliser({ activiteId: espace, auteur, action: "lot.annulation", entite: "Lot", entiteId: lot.id, resume: `Lot ${lot.numero} annulé`, motif }, tx);
@@ -189,7 +279,7 @@ export async function transfererVersPm(
   return prisma.$transaction(async (tx) => {
     const source = await tx.format.findUnique({ where: { id: s.formatSourceId }, include: { reference: true } });
     if (!source || !estEspace(source.activiteId) || source.activiteId === "pm") throw new ErreurMetier("Choisissez un format de Maison Maya ou d'Amari.");
-    const marque = source.activiteId === "maya" ? "Maison Maya" : "Amari";
+    const marque = ESPACES[source.activiteId].nom;
 
     let ref = await tx.reference.findUnique({ where: { activiteId_code: { activiteId: "pm", code: source.reference.code } } });
     const s0 = source.reference;
@@ -277,24 +367,79 @@ export async function retirerTesteur(espace: EspaceId, id: string, date: string,
   return { neuf };
 }
 
+/** Corrige la fiche d'un testeur : date de mise en place, emplacement, note et coût à amortir. */
+export async function modifierTesteur(espace: EspaceId, id: string, s: { date: string; emplacement: string | null; note: string | null; coutCents: number | null }, auteur: Auteur) {
+  const t = await prisma.testeur.findFirst({ where: { id, activiteId: espace }, include: { reference: true } });
+  if (!t) throw new ErreurMetier("Testeur introuvable.");
+  if (!estDateIso(s.date) || s.date > aujourdhui()) throw new ErreurMetier("Date de mise en place invalide.", { date: "Date invalide." });
+  if (t.dateRetrait && s.date > t.dateRetrait) throw new ErreurMetier("La mise en place ne peut pas suivre la fin du testeur.", { date: "Postérieure à la fin du testeur." });
+  if (s.coutCents === null || s.coutCents < 0) throw new ErreurMetier("Coût invalide.", { cout: "Montant invalide (ex. 13,00)." });
+  const premiere = await prisma.ligneVente.findFirst({ where: { testeurId: id, vente: { statut: "CONFIRMEE" } }, orderBy: { vente: { dateVente: "asc" } }, select: { vente: { select: { dateVente: true } } } });
+  if (premiere && s.date > premiere.vente.dateVente) throw new ErreurMetier("Une décante a été vendue sur ce testeur avant cette date.", { date: "Postérieure à une décante vendue." });
+  await prisma.testeur.update({ where: { id }, data: { dateMiseEnPlace: s.date, emplacement: s.emplacement, note: s.note, coutCents: s.coutCents } });
+  await journaliser({ activiteId: espace, auteur, action: "testeur.modification", entite: "Testeur", entiteId: id, resume: `Testeur ${t.reference.libelle} modifié`, details: { avant: { date: t.dateMiseEnPlace, emplacement: t.emplacement, coutCents: t.coutCents }, apres: { date: s.date, emplacement: s.emplacement, coutCents: s.coutCents } } });
+}
+
+/** Un testeur déclaré fini par erreur redevient actif. */
+export async function remettreTesteur(espace: EspaceId, id: string, auteur: Auteur) {
+  const t = await prisma.testeur.findFirst({ where: { id, activiteId: espace }, include: { reference: true } });
+  if (!t) throw new ErreurMetier("Testeur introuvable.");
+  if (t.statut !== "RETIRE") throw new ErreurMetier("Ce testeur est déjà en place.");
+  await prisma.testeur.update({ where: { id }, data: { statut: "ACTIF", dateRetrait: null } });
+  await journaliser({ activiteId: espace, auteur, action: "testeur.remise", entite: "Testeur", entiteId: id, resume: `Testeur ${t.reference.libelle} remis en place` });
+}
+
+/**
+ * Supprime un testeur mis en place par erreur. Avec `retourStock`, son unité
+ * revient là d'où elle était sortie (dépôt ou camion) et dans son lot.
+ */
+export async function supprimerTesteur(espace: EspaceId, id: string, retourStock: boolean, auteur: Auteur) {
+  await prisma.$transaction(async (tx) => {
+    const t = await tx.testeur.findFirst({ where: { id, activiteId: espace }, include: { reference: true, format: true, _count: { select: { decantes: true } } } });
+    if (!t) throw new ErreurMetier("Testeur introuvable.");
+    if (t._count.decantes > 0) throw new ErreurMetier("Des décantes ont été vendues sur ce testeur : déclarez-le fini plutôt que de le supprimer.");
+    const sortie = retourStock ? await tx.mouvementStock.findUnique({ where: { cleUnique: `testeur:${id}` } }) : null;
+    if (sortie) {
+      const emplacement = sortie.emplacement === "CAMION" ? "CAMION" : "DEPOT";
+      await appliquerMouvement(tx, { formatId: t.formatId, quantite: 1, type: "TESTEUR", origine: "CRM", auteur, motif: `Testeur ${t.reference.libelle} supprimé`, cleUnique: `testeur:${id}:retour`, emplacement });
+      if (emplacement === "DEPOT") await planifierAjustementShopify(tx, { formatId: t.formatId, delta: 1, cle: `testeur:${id}:retour` });
+      await libererConsommations(tx, { testeurId: id });
+    }
+    await tx.testeur.delete({ where: { id } });
+    await journaliser({ activiteId: espace, auteur, action: "testeur.suppression", entite: "Testeur", entiteId: id, resume: `Testeur ${t.reference.libelle} ${t.format.libelle} supprimé${sortie ? ", unité remise en stock" : ""}`, details: { coutCents: t.coutCents, dateMiseEnPlace: t.dateMiseEnPlace } }, tx);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Amortissements
 // ---------------------------------------------------------------------------
 
-export async function creerAmortissement(
-  espace: EspaceId,
-  s: { libelle: string; montantCents: number | null; dateDebut: string; posteId: string | null; note: string | null },
-  auteur: Auteur,
-) {
+type SaisieAmortissement = { libelle: string; montantCents: number | null; dateDebut: string; posteId: string | null; note: string | null };
+
+async function validerAmortissement(espace: EspaceId, s: SaisieAmortissement) {
   const champs: Record<string, string> = {};
   if (s.libelle.trim().length < 2) champs.libelle = "Libellé obligatoire.";
   if (s.montantCents === null || s.montantCents <= 0) champs.montant = "Montant positif obligatoire.";
   if (!estDateIso(s.dateDebut)) champs.dateDebut = "Date de début invalide.";
   if (Object.keys(champs).length) throw new ErreurMetier("Certains champs sont à corriger.", champs);
   if (s.posteId && !(await prisma.poste.findFirst({ where: { id: s.posteId, activiteId: espace } }))) throw new ErreurMetier("Poste inconnu.");
-  const a = await prisma.amortissement.create({
-    data: { activiteId: espace, libelle: s.libelle.trim(), montantCents: s.montantCents!, dateDebut: s.dateDebut, posteId: s.posteId, note: s.note, auteurNom: auteur.nom },
-  });
+  return { libelle: s.libelle.trim(), montantCents: s.montantCents!, dateDebut: s.dateDebut, posteId: s.posteId, note: s.note };
+}
+
+export async function modifierAmortissement(espace: EspaceId, id: string, s: SaisieAmortissement, auteur: Auteur) {
+  const a = await prisma.amortissement.findFirst({ where: { id, activiteId: espace, statut: "ACTIF" } });
+  if (!a) throw new ErreurMetier("Amortissement introuvable ou annulé.");
+  const data = await validerAmortissement(espace, s);
+  await prisma.amortissement.update({ where: { id }, data });
+  await journaliser({ activiteId: espace, auteur, action: "amortissement.modification", entite: "Amortissement", entiteId: id, resume: `Amortissement « ${data.libelle} » modifié`, details: { avant: { libelle: a.libelle, montantCents: a.montantCents, dateDebut: a.dateDebut }, apres: data } });
+}
+
+export async function creerAmortissement(
+  espace: EspaceId,
+  s: SaisieAmortissement,
+  auteur: Auteur,
+) {
+  const a = await prisma.amortissement.create({ data: { ...(await validerAmortissement(espace, s)), activiteId: espace, auteurNom: auteur.nom } });
   await journaliser({ activiteId: espace, auteur, action: "amortissement.creation", entite: "Amortissement", entiteId: a.id, resume: `Amortissement « ${a.libelle} » ouvert`, details: { montantCents: a.montantCents } });
   return a;
 }

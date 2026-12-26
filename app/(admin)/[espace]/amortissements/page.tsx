@@ -62,12 +62,12 @@ export default async function Amortissements({ params }: { params: Promise<{ esp
       )}
       <Section titre={`En cours · ${c.enCours.length}`}>
         {c.enCours.length === 0 ? <p className="text-sm text-muted-foreground">Aucun investissement en cours d’amortissement.</p> : (
-          <div className="crm-amortissements">{c.enCours.map((a) => <CarteAmortissement key={a.id} a={a} espace={espace} gestion={gestion} />)}</div>
+          <div className="crm-amortissements">{c.enCours.map((a) => <CarteAmortissement key={a.id} a={a} espace={espace} gestion={gestion} postes={postes} />)}</div>
         )}
       </Section>
       <Section titre={`Amortis · ${c.amortis.length}`}>
         {c.amortis.length === 0 ? <p className="text-sm text-muted-foreground">Aucun investissement encore totalement couvert.</p> : (
-          <div className="crm-amortissements">{c.amortis.map((a) => <CarteAmortissement key={a.id} a={a} espace={espace} gestion={gestion} />)}</div>
+          <div className="crm-amortissements">{c.amortis.map((a) => <CarteAmortissement key={a.id} a={a} espace={espace} gestion={gestion} postes={postes} />)}</div>
         )}
       </Section>
     </div>

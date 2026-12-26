@@ -12,11 +12,12 @@ import { IntercalairesCommandes, type Commande } from "@/components/lots/interca
 import { NouveauLot } from "@/components/lots/formulaires";
 import type { OptionFormat } from "@/components/lots/choix-format";
 import { Indicateur } from "@/components/indicateur";
-import { estMarqueMaison, LIENS_SHOPIFY, TYPES_MOUVEMENT } from "@/lib/domaine";
+import { estMarqueMaison, LIENS_SHOPIFY, SEUIL_STOCK_FAIBLE, TYPES_MOUVEMENT } from "@/lib/domaine";
 import { valeurAuJour } from "@/lib/calcul/valeurAuJour";
 import { coutsFormatsMaya } from "@/lib/requetes/maya";
 import { EntetePage, Section } from "@/components/entete-page";
-import { ArchiverReference, AjouterFormat, ModifierFormat, ModifierReference, MouvementStock, NouveauPrixTouche } from "@/components/catalogue/actions-fiche";
+import { ArchiverReference, AjouterFormat, ModifierFormat, ModifierPrixTouche, ModifierReference, MouvementStock, NouveauPrixTouche, SupprimerFormat, SupprimerPrixTouche, SupprimerReference } from "@/components/catalogue/actions-fiche";
+import { StockEditable } from "@/components/stock-editable";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,7 +42,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
   if (!ref) notFound();
   const formatIds = ref.formats.map((f) => f.id);
   const depuis = ajouterJours(aujourdhui(), -89); // 90 jours, aujourd'hui compris
-  const [mouvements, nbVentes, ventes90, lignesLot, testeurs, voisins] = await Promise.all([
+  const [mouvements, nbVentes, ventes90, lignesLot, testeurs, voisins, ventesFormats, lotsFormats] = await Promise.all([
     prisma.mouvementStock.findMany({ where: { formatId: { in: formatIds } }, orderBy: { createdAt: "desc" }, take: 25, include: { format: true } }),
     prisma.ligneVente.count({ where: { referenceId: ref.id } }),
     prisma.ligneVente.findMany({
@@ -56,6 +57,8 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
     }),
     prisma.testeur.findMany({ where: { referenceId: ref.id }, include: { format: true }, orderBy: { dateMiseEnPlace: "desc" } }),
     prisma.reference.findMany({ where: { activiteId: espace, etat: ref.etat }, select: { id: true, libelle: true }, orderBy: { libelle: "asc" } }),
+    prisma.ligneVente.groupBy({ by: ["formatId"], where: { formatId: { in: formatIds } } }),
+    prisma.ligneLot.groupBy({ by: ["formatId"], where: { formatId: { in: formatIds } } }),
   ]);
   const rang = voisins.findIndex((v) => v.id === ref.id);
   const precedent = rang > 0 ? voisins[rang - 1] : null;
@@ -91,6 +94,9 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
     { titre: "Notes de cœur", sous: "Quelques heures", liste: notes(ref.notesCoeur) },
     { titre: "Notes de fond", sous: "Le sillage", liste: notes(ref.notesFond) },
   ];
+  // Un produit qui a servi s'archive ; seul un produit sans historique peut être effacé.
+  const formatsUtilises = new Set([...ventesFormats.map((v) => v.formatId), ...lotsFormats.map((l) => l.formatId), ...testeurs.map((t) => t.formatId)]);
+  const supprimable = formatsUtilises.size === 0;
   const accords = notes(ref.accords);
   const aDesNotes = pyramide.some((e) => e.liste.length) || accords.length > 0;
   const coutsMaya = estMarqueMaison(espace) ? await coutsFormatsMaya(espace, [ref.id]) : [];
@@ -136,6 +142,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
             <>
               <ModifierReference espace={espace} reference={ref} />
               <ArchiverReference espace={espace} id={ref.id} etat={ref.etat} nbVentes={nbVentes} />
+              {supprimable && <SupprimerReference espace={espace} id={ref.id} libelle={ref.libelle} />}
             </>
           }
         />
@@ -182,16 +189,17 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
         </Alert>
       )}
 
-      <Section titre="Formats" actions={<AjouterFormat espace={espace} referenceId={ref.id} />}>
+      <Section titre="Formats" description="Touchez un chiffre de stock et tapez la quantité réelle : l'écart est enregistré et tracé." actions={<AjouterFormat espace={espace} referenceId={ref.id} />}>
         <Card className="p-0 overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Format</TableHead>
-                <TableHead>SKU</TableHead>
+                <TableHead className="max-sm:hidden">SKU</TableHead>
                 <TableHead className="text-right">Prix de vente</TableHead>
                 {espace === "pm" && <TableHead className="text-right">Prix de touche</TableHead>}
-                <TableHead className="text-right">Stock</TableHead>
+                <TableHead className="text-right">{espace === "pm" ? "Dépôt" : "Stock"}</TableHead>
+                {espace === "pm" && <TableHead className="text-right">Camion</TableHead>}
                 <TableHead>État</TableHead>
                 <TableHead>Lien Shopify</TableHead>
                 <TableHead className="w-20" />
@@ -203,7 +211,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
                 return (
                   <TableRow key={f.id}>
                     <TableCell className="font-medium">{f.libelle}</TableCell>
-                    <TableCell className="font-mono text-xs">{f.sku}</TableCell>
+                    <TableCell className="font-mono text-xs max-sm:hidden">{f.sku}</TableCell>
                     <TableCell className="text-right tabular-nums">{euros(f.prixVenteCents)}</TableCell>
                     {espace === "pm" && (
                       <TableCell className="text-right tabular-nums">
@@ -219,9 +227,14 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
                       </TableCell>
                     )}
                     <TableCell className="text-right tabular-nums">
-                      <span className={f.quantite <= 0 ? "text-destructive font-medium" : ""}>{f.quantite}</span>
-                      <div className="text-xs text-muted-foreground">{horodatage(f.stockMajLe)}</div>
+                      <StockEditable espace={espace} formatId={f.id} valeur={f.quantite - f.quantiteCamion} libelle={`${ref.libelle} ${f.libelle}`} alerte={f.quantite <= 0 ? "rupture" : f.quantite <= SEUIL_STOCK_FAIBLE ? "faible" : undefined} />
+                      <div className="mt-1 text-xs text-muted-foreground">{horodatage(f.stockMajLe)}</div>
                     </TableCell>
+                    {espace === "pm" && (
+                      <TableCell className="text-right align-top tabular-nums">
+                        <StockEditable espace={espace} formatId={f.id} emplacement="CAMION" valeur={f.quantiteCamion} libelle={`${ref.libelle} ${f.libelle}`} />
+                      </TableCell>
+                    )}
                     <TableCell>{f.etat === "ACTIF" ? <Badge variant="secondary">Actif</Badge> : <Badge variant="outline">Archivé</Badge>}</TableCell>
                     <TableCell className="text-sm">
                       <Badge variant={f.lienStatut === "LIE" ? "secondary" : f.lienStatut === "NON_LIE" ? "outline" : "destructive"}>{LIENS_SHOPIFY[f.lienStatut as keyof typeof LIENS_SHOPIFY]}</Badge>
@@ -232,6 +245,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
                       <div className="flex justify-end">
                         <MouvementStock espace={espace} format={f} />
                         <ModifierFormat espace={espace} format={f} />
+                        {ref.formats.length > 1 && !formatsUtilises.has(f.id) && <SupprimerFormat espace={espace} format={f} />}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -335,12 +349,13 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
                   <TableHead>Niveau</TableHead>
                   <TableHead className="text-right">Coût unitaire</TableHead>
                   <TableHead>Saisi par</TableHead>
+                  <TableHead className="w-20" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {ref.prixTouche.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-muted-foreground">
+                    <TableCell colSpan={5} className="text-muted-foreground">
                       Aucun prix de touche : les ventes de cette référence sont en « coût à compléter » et exclues des agrégats de marge.
                     </TableCell>
                   </TableRow>
@@ -351,6 +366,12 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
                     <TableCell>{p.format ? `Format ${p.format.libelle}` : "Référence"}</TableCell>
                     <TableCell className="text-right tabular-nums">{euros(p.coutCents)}</TableCell>
                     <TableCell className="text-muted-foreground">{p.auteurNom}</TableCell>
+                    <TableCell>
+                      <div className="flex justify-end">
+                        <ModifierPrixTouche espace={espace} prix={p} />
+                        <SupprimerPrixTouche espace={espace} prix={p} />
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -392,8 +413,8 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
                     {m.origine} · {m.auteurNom}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {m.venteId && espace === "pm" ? (
-                      <Link className="hover:underline" href={`/pm/ventes/${m.venteId}`}>
+                    {m.venteId ? (
+                      <Link className="hover:underline" href={`/${espace}/ventes/${m.venteId}`}>
                         {m.motif}
                       </Link>
                     ) : (

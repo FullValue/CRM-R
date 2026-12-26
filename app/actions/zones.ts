@@ -42,6 +42,20 @@ export async function enregistrerZone(id: string | null, fd: FormData): Promise<
   });
 }
 
+/** Supprime une zone sans vente (avec ses créneaux). Une zone qui a servi se désactive : la carte et le journal restent justes. */
+export async function supprimerZone(id: string): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin("pm");
+    const z = await prisma.zone.findFirst({ where: { id, activiteId: "pm" }, include: { _count: { select: { ventes: true } } } });
+    if (!z) throw new ErreurMetier("Zone introuvable.");
+    if (z._count.ventes > 0) throw new ErreurMetier(`${z._count.ventes} vente(s) sont rattachées à cette zone : décochez plutôt « Zone active » dans « Modifier ».`);
+    await prisma.zone.delete({ where: { id } });
+    await journaliser({ activiteId: "pm", auteur: u, action: "zone.suppression", entite: "Zone", entiteId: id, resume: `Zone ${z.libelle} supprimée` });
+    revalidatePath("/pm", "layout");
+    return { ok: true, message: "Zone supprimée." };
+  });
+}
+
 export async function ajouterCreneau(fd: FormData): Promise<Resultat> {
   return executer(async () => {
     const u = await verifierEspaceAdmin("pm");

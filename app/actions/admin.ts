@@ -71,6 +71,21 @@ export async function basculerActivation(id: string): Promise<Resultat> {
   });
 }
 
+/** Supprime un compte qui n'a jamais servi à une vente ; sinon la désactivation suffit et garde le nom au journal. */
+export async function supprimerUtilisateur(id: string): Promise<Resultat> {
+  return executer(async () => {
+    const g = await verifierGestionnaireComptes();
+    if (id === g.id) throw new ErreurMetier("Vous ne pouvez pas supprimer votre propre compte.");
+    const u = await prisma.utilisateur.findUnique({ where: { id }, include: { _count: { select: { ventesVendues: true, ventesSaisies: true } } } });
+    if (!u) throw new ErreurMetier("Compte introuvable.");
+    if (u._count.ventesVendues || u._count.ventesSaisies) throw new ErreurMetier("Des ventes portent le nom de ce compte : désactivez-le plutôt, l'accès est coupé aussitôt.");
+    await prisma.$transaction([prisma.deverrouillage.deleteMany({ where: { utilisateurId: id } }), prisma.utilisateur.delete({ where: { id } })]);
+    await journaliser({ auteur: g, action: "utilisateur.suppression", entite: "Utilisateur", entiteId: id, resume: `Compte ${u.nom} supprimé` });
+    revalidatePath("/admin/utilisateurs");
+    return { ok: true, message: "Compte supprimé." };
+  });
+}
+
 // ------------------------------------------------------------------ Réglages
 
 export async function enregistrerReglages(fd: FormData): Promise<Resultat> {

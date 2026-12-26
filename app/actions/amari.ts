@@ -200,3 +200,52 @@ export async function enregistrerDetailPoste(espace: string, id: string | null, 
     return { ok: true, message: id ? "Détail mis à jour. Les dépenses déjà saisies gardent leur répartition." : "Détail ajouté au poste." };
   });
 }
+
+export type GenreParametre = "poste" | "detail" | "participant" | "coutFixe";
+
+/**
+ * Supprime un poste, un détail, un participant ou un coût fixe créé par erreur.
+ * Dès qu'il sert (dépense, amortissement…), il se désactive : l'historique et
+ * les totaux restent justes. Un coût fixe n'est qu'un modèle de saisie : les
+ * dépenses qui en viennent restent, sans lui.
+ */
+export async function supprimerParametre(espace: string, genre: GenreParametre, id: string): Promise<Resultat> {
+  return executer(async () => {
+    const E = espaceDepenses(espace);
+    const u = await verifierEspaceAdmin(E);
+    const where = { id, activiteId: E };
+    const refuser = (liens: (string | false | 0)[]) => {
+      const l = liens.filter(Boolean);
+      if (l.length) throw new ErreurMetier(`Déjà utilisé (${l.join(", ")}) : décochez plutôt « Actif » dans « Modifier », il ne sera plus proposé.`);
+    };
+    let nom: string;
+    if (genre === "poste") {
+      const p = await prisma.poste.findFirst({ where, include: { _count: true } });
+      if (!p) throw new ErreurMetier("Poste introuvable.");
+      const c = p._count;
+      refuser([c.depenses && `${c.depenses} dépense(s)`, c.coutsFixes && `${c.coutsFixes} coût(s) fixe(s)`, c.amortissements && `${c.amortissements} amortissement(s)`, c.details && `${c.details} détail(s)`]);
+      await prisma.poste.delete({ where: { id } });
+      nom = `Poste ${p.libelle}`;
+    } else if (genre === "detail") {
+      const d = await prisma.detailPoste.findFirst({ where, include: { _count: true } });
+      if (!d) throw new ErreurMetier("Détail introuvable.");
+      refuser([d._count.depenses && `${d._count.depenses} dépense(s)`]);
+      await prisma.detailPoste.delete({ where: { id } });
+      nom = `Détail ${d.libelle}`;
+    } else if (genre === "participant") {
+      const p = await prisma.participant.findFirst({ where, include: { _count: true } });
+      if (!p) throw new ErreurMetier("Participant introuvable.");
+      refuser([p._count.parts && `${p._count.parts} dépense(s)`, p._count.partsDetails && `${p._count.partsDetails} détail(s) de poste`]);
+      await prisma.participant.delete({ where: { id } });
+      nom = `Participant ${p.nom}`;
+    } else if (genre === "coutFixe") {
+      const c = await prisma.coutFixe.findFirst({ where });
+      if (!c) throw new ErreurMetier("Coût fixe introuvable.");
+      await prisma.$transaction([prisma.depense.updateMany({ where: { coutFixeId: id }, data: { coutFixeId: null } }), prisma.coutFixe.delete({ where: { id } })]);
+      nom = `Coût fixe ${c.libelle}`;
+    } else throw new ErreurMetier("Élément inconnu.");
+    await journaliser({ activiteId: E, auteur: u, action: `${genre}.suppression`, entite: genre, entiteId: id, resume: `${nom} supprimé` });
+    revalidatePath(`/${E}`, "layout");
+    return { ok: true, message: `${nom} supprimé.` };
+  });
+}

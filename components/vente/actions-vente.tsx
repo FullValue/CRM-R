@@ -9,7 +9,8 @@ import { ErreurChamp } from "@/components/formulaire";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { centsVersSaisie, euros } from "@/lib/argent";
-import { annulerVenteAction, corrigerVenteAction, livraisonAction, reglerVenteAction } from "@/app/actions/ventes";
+import { CANAUX, MOYENS_PAIEMENT, MOYENS_PAIEMENT_PROPOSES } from "@/lib/domaine";
+import { annulerVenteAction, corrigerVenteAction, livraisonAction, modifierReglementAction, reglerVenteAction } from "@/app/actions/ventes";
 
 type LigneV = { id: string; referenceLibelle: string; formatLibelle: string; quantite: number; prixUnitaireCents: number; coutUnitaireCents: number | null; typeVente?: string | null };
 
@@ -17,8 +18,12 @@ export function CorrigerVente({
   vente,
   zones,
   aujourdhui,
+  espace = "pm",
+  compact,
 }: {
-  vente: { id: string; client: string; commentaire: string | null; dateVente: string; zoneId: string | null; coutCommandeCents: number | null; lignes: LigneV[] };
+  espace?: string;
+  compact?: boolean;
+  vente: { id: string; canal: string; client: string; commentaire: string | null; dateVente: string; zoneId: string | null; coutCommandeCents: number | null; lignes: LigneV[] };
   zones: { id: string; libelle: string }[];
   aujourdhui: string;
 }) {
@@ -26,22 +31,34 @@ export function CorrigerVente({
     <DialogueFormulaire
       large
       declencheur={
-        <Button variant="outline">
-          <PencilIcon /> Corriger
-        </Button>
+        compact ? (
+          <Button variant="ghost" size="icon" aria-label="Corriger la vente" title="Corriger">
+            <PencilIcon />
+          </Button>
+        ) : (
+          <Button variant="outline">
+            <PencilIcon /> Corriger
+          </Button>
+        )
       }
       titre="Corriger la vente"
       description="La correction est réservée à l'administration, porte un motif et met à jour journal, indicateurs et stock selon l'effet physique réel."
-      action={(fd) => corrigerVenteAction(vente.id, fd)}
+      action={(fd) => corrigerVenteAction(vente.id, fd, espace)}
       libelleEnvoi="Enregistrer la correction"
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <ChampTexte nom="client" libelle="Client" defaultValue={vente.client} required />
         <ChampTexte nom="dateVente" libelle="Date de vente" type="date" max={aujourdhui} defaultValue={vente.dateVente} required />
-        <ChampSelect nom="zoneId" libelle="Zone" defaut={vente.zoneId ?? "aucune"} options={[{ valeur: "aucune", libelle: "Zone non renseignée" }, ...zones.map((z) => ({ valeur: z.id, libelle: z.libelle }))]} />
+        {vente.canal === "SHOPIFY" ? (
+          <ChampTexte nom="canalAffiche" libelle="Canal" defaultValue={CANAUX.SHOPIFY} readOnly aide="Commande du site : le canal ne se change pas." />
+        ) : (
+          <ChampSelect nom="canal" libelle="Canal" defaut={vente.canal} options={Object.entries(CANAUX).filter(([v]) => v !== "SHOPIFY").map(([valeur, libelle]) => ({ valeur, libelle }))} />
+        )}
+        {espace === "pm" && <ChampSelect nom="zoneId" libelle="Zone" defaut={vente.zoneId ?? "aucune"} options={[{ valeur: "aucune", libelle: "Zone non renseignée" }, ...zones.map((z) => ({ valeur: z.id, libelle: z.libelle }))]} />}
         <ChampTexte nom="coutCommande" libelle="Prix de touche de commande (€)" inputMode="decimal" defaultValue={centsVersSaisie(vente.coutCommandeCents)} aide="Vide = coûts unitaires des lignes." />
       </div>
-      <FieldSeparator>Lignes</FieldSeparator>
+      <FieldSeparator className="my-0">Lignes</FieldSeparator>
+      {vente.lignes.length > 1 && <p className="text-sm text-muted-foreground">Mettez la quantité à 0 pour retirer un article de la vente.</p>}
       <div className="space-y-3">
         {vente.lignes.map((l) => (
           <div key={l.id} className="grid grid-cols-3 items-end gap-2 text-sm sm:grid-cols-[1fr_70px_90px_90px]">
@@ -51,8 +68,9 @@ export function CorrigerVente({
             </div>
             <label className="space-y-1">
               <span className="text-xs text-muted-foreground">Qté</span>
-              {/* Une décante ne se corrige qu'en prix. */}
-              <Input name={`quantite-${l.id}`} inputMode="numeric" defaultValue={l.quantite} readOnly={l.typeVente === "DECANTE"} aria-readonly={l.typeVente === "DECANTE"} className={l.typeVente === "DECANTE" ? "text-muted-foreground" : undefined} />
+              {/* Une décante se corrige en prix ; à 0, elle sort de la vente. */}
+              <Input name={`quantite-${l.id}`} inputMode="numeric" defaultValue={l.quantite} />
+              <ErreurChamp nom={`quantite-${l.id}`} />
             </label>
             <label className="space-y-1">
               <span className="text-xs text-muted-foreground">Prix unit.</span>
@@ -128,6 +146,39 @@ export function ReglerVente({ venteId, dateVente, aujourdhui, espace = "pm", com
       action={(fd) => reglerVenteAction(venteId, fd, espace)}
     >
       <ChampTexte nom="date" libelle="Date de règlement" type="date" defaultValue={aujourdhui} min={dateVente} max={aujourdhui} required />
+      <ChampSelect nom="moyen" libelle="Moyen de paiement" defaut="aucun" options={optionsMoyen(null)} />
+    </DialogueFormulaire>
+  );
+}
+
+/** Moyens proposés ; celui déjà enregistré reste au choix même s'il n'est plus accepté. */
+function optionsMoyen(actuel: string | null) {
+  const cles: string[] = [...MOYENS_PAIEMENT_PROPOSES];
+  if (actuel && !cles.includes(actuel)) cles.push(actuel);
+  return [{ valeur: "aucun", libelle: "Non précisé" }, ...cles.map((c) => ({ valeur: c, libelle: MOYENS_PAIEMENT[c as keyof typeof MOYENS_PAIEMENT] ?? c }))];
+}
+
+/** Correction d'un règlement déjà enregistré : date, moyen, ou retour à « non réglée ». */
+export function ModifierReglement({ venteId, dateVente, regleeLe, moyen, aujourdhui, espace = "pm", compact }: { venteId: string; dateVente: string; regleeLe: string; moyen: string | null; aujourdhui: string; espace?: string; compact?: boolean }) {
+  return (
+    <DialogueFormulaire
+      declencheur={
+        compact ? (
+          <Button variant="ghost" size="icon" aria-label="Modifier le règlement" title="Modifier le règlement">
+            <WalletIcon />
+          </Button>
+        ) : (
+          <Button variant="outline">
+            <WalletIcon /> Modifier le règlement
+          </Button>
+        )
+      }
+      titre="Modifier le règlement"
+      action={(fd) => modifierReglementAction(venteId, fd, espace)}
+    >
+      <ChampTexte nom="date" libelle="Date de règlement" type="date" defaultValue={regleeLe} min={dateVente} max={aujourdhui} required />
+      <ChampSelect nom="moyen" libelle="Moyen de paiement" defaut={moyen ?? "aucun"} options={optionsMoyen(moyen)} />
+      <ChampCase nom="nonReglee" libelle="Cette vente n'a pas été réglée" aide="L'encaissement est retiré ; vous pourrez l'enregistrer plus tard." />
     </DialogueFormulaire>
   );
 }

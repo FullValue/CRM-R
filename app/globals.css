@@ -2032,3 +2032,8 @@ button.fid-vente:active { transform: scale(.985); }
 .fid-ecran { padding: 34px 14px; border-radius: 26px; background: linear-gradient(160deg, #37322b, #0b0b0c 70%); }
 .fid-ecran > p { margin-bottom: 26px; color: #fff; text-align: center; font-size: 2.9rem; font-weight: 600; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .fid-viseur i { animation: none; top: 50%; } .fid-jauge-fil i { transition: none; } }
+
+/* Colonne d'actions toujours visible : dans un tableau plus large que l'écran,
+   les boutons Modifier et Supprimer restaient cachés à droite. */
+:is(.crm-content, .crm-vendeur) td:last-child:has(button) { position: sticky; right: 0; z-index: 1; padding-inline: 8px; background: var(--card); box-shadow: -10px 0 12px -12px rgb(0 0 0 / 28%); }
+:is(.crm-content, .crm-vendeur) th:last-child:empty { position: sticky; right: 0; z-index: 1; background: var(--card); }

@@ -10,7 +10,7 @@ import { valeurAuJour, valeurAuJourParGroupe } from "@/lib/calcul/valeurAuJour";
 import { coutsFormatsMaya, registreMaya } from "@/lib/requetes/maya";
 import { EntetePage, Section } from "@/components/entete-page";
 import { Indicateur } from "@/components/indicateur";
-import { NouvelleValeur } from "@/components/maya/registre";
+import { NouvelleValeur, SupprimerValeur, type Genre, type ValeurEditable } from "@/components/maya/registre";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -42,11 +42,30 @@ export default async function CoutsRevient({ params }: { params: Promise<{ espac
   const sousSeuil = valides.filter((l) => l.tauxMarque !== null && l.tauxMarque < SEUIL).length;
   const de = (d: Date) => dateCourte(d.toISOString().slice(0, 10));
 
+  // Registre complet : valeurs appliquées, remplacées et à venir, chacune corrigeable.
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const saisie = (x: string) => x.replace(".", ",");
+  const optionsParfums = parfums.map((p) => ({ id: p.id, libelle: p.libelle }));
+  const appliquees = new Set<string>();
+  const marquer = (x: { id: string } | null) => { if (x) appliquees.add(x.id); };
+  marquer(taux);
+  for (const p of parfums) marquer(valeurAuJour(p.prixLiquides, maintenant));
+  for (const ml of contenances) {
+    valeurAuJourParGroupe(reg.composants.filter((c) => c.contenanceMl === ml), maintenant, (c) => c.libelle).forEach(marquer);
+    marquer(valeurAuJour(reg.faconnages.filter((f) => f.contenanceMl === ml), maintenant));
+  }
+  const registre: { genre: Genre; type: string; libelle: string; affichage: string; date: Date; v: ValeurEditable }[] = [
+    ...reg.parametres.filter((p) => p.cle === "taux_perte").map((p) => ({ genre: "taux_perte" as const, type: "Taux de perte", libelle: "Taux de perte", affichage: pourcent(Number(p.valeur)), date: p.dateEffet, v: { id: p.id, dateEffet: iso(p.dateEffet), valeur: saisie(p.valeur) } })),
+    ...parfums.flatMap((p) => p.prixLiquides.map((x) => ({ genre: "prix_liquide" as const, type: "Prix du liquide", libelle: p.libelle, affichage: `${saisie(x.prixLitreHT)} € /L`, date: x.dateEffet, v: { id: x.id, dateEffet: iso(x.dateEffet), valeur: saisie(x.prixLitreHT), referenceId: p.id } }))),
+    ...reg.composants.map((c) => ({ genre: "composant" as const, type: "Composant", libelle: `${c.libelle} · ${c.contenanceMl} ml`, affichage: `${saisie(c.coutUnitHT)} €`, date: c.dateEffet, v: { id: c.id, dateEffet: iso(c.dateEffet), valeur: saisie(c.coutUnitHT), libelle: c.libelle, contenanceMl: String(c.contenanceMl), optionnel: c.optionnel } })),
+    ...reg.faconnages.map((f) => ({ genre: "faconnage" as const, type: "Façonnage", libelle: `${f.contenanceMl} ml`, affichage: `${saisie(f.coutFixeSerie)} € / ${f.qteLotRef} + ${saisie(Number(f.coutVarUnitHT).toFixed(2))} €`, date: f.dateEffet, v: { id: f.id, dateEffet: iso(f.dateEffet), valeur: saisie(f.coutVarUnitHT), contenanceMl: String(f.contenanceMl), coutFixeSerie: saisie(f.coutFixeSerie), qteLotRef: String(f.qteLotRef) } })),
+  ];
+
   return (
     <div className="space-y-8">
       <EntetePage
         titre={`Coûts de revient · ${nom}`}
-        description={`${espace === "maya" ? "Moteur de calcul repris de Maya OS (valeurs du classeur, testées)" : "Même moteur de calcul que Maison Maya, avec les valeurs propres à Amari"} : coût du liquide avec taux de perte, conditionnement par contenance, façonnage amorti sur le lot. Toute valeur est historisée par date d'effet ; aucun arrondi intermédiaire.`}
+        description={`${espace === "maya" ? "Moteur de calcul repris de Maya OS (valeurs du classeur, testées)" : `Même moteur de calcul que Maison Maya, avec les valeurs propres à ${nom}`} : coût du liquide avec taux de perte, conditionnement par contenance, façonnage amorti sur le lot. Toute valeur est historisée par date d'effet ; aucun arrondi intermédiaire.`}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Indicateur titre="Taux de perte appliqué" valeur={taux ? pourcent(Number(taux.valeur)) : null} detail={taux ? `Depuis le ${de(taux.dateEffet)}` : undefined} />
@@ -105,7 +124,7 @@ export default async function CoutsRevient({ params }: { params: Promise<{ espac
             <CardTitle>Prix du liquide</CardTitle>
             <CardDescription>€ HT par litre, valeur applicable aujourd&apos;hui.</CardDescription>
             <CardAction>
-              <NouvelleValeur espace={espace} genre="prix_liquide" aujourdhui={auj} parfums={parfums.map((p) => ({ id: p.id, libelle: p.libelle }))} />
+              <NouvelleValeur espace={espace} genre="prix_liquide" aujourdhui={auj} parfums={optionsParfums} />
             </CardAction>
           </CardHeader>
           <CardContent>
@@ -171,6 +190,42 @@ export default async function CoutsRevient({ params }: { params: Promise<{ espac
           </CardContent>
         </Card>
       </div>
+
+      {registre.length > 0 && (
+        <Section titre="Valeurs enregistrées" description="Tout ce qui a été saisi, y compris les anciennes valeurs et celles à venir. Corrigez ou supprimez une erreur de saisie ici.">
+          <Card className="p-0 overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Concerne</TableHead>
+                  <TableHead className="text-right">Valeur HT</TableHead>
+                  <TableHead>Depuis le</TableHead>
+                  <TableHead>État</TableHead>
+                  <TableHead className="w-20" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {registre.map((r) => (
+                  <TableRow key={r.v.id}>
+                    <TableCell className="text-sm text-muted-foreground">{r.type}</TableCell>
+                    <TableCell className="font-medium">{r.libelle}</TableCell>
+                    <TableCell className="text-right tabular-nums">{r.affichage}</TableCell>
+                    <TableCell className="text-sm">{de(r.date)}</TableCell>
+                    <TableCell>{appliquees.has(r.v.id) ? <Badge variant="secondary">Appliquée</Badge> : <Badge variant="outline">{r.date > maintenant ? "À venir" : "Remplacée"}</Badge>}</TableCell>
+                    <TableCell>
+                      <div className="flex justify-end">
+                        <NouvelleValeur espace={espace} genre={r.genre} aujourdhui={auj} parfums={optionsParfums} v={r.v} />
+                        <SupprimerValeur espace={espace} genre={r.genre} id={r.v.id} libelle={`${r.type} ${r.libelle}`} />
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+        </Section>
+      )}
     </div>
   );
 }

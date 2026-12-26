@@ -10,7 +10,7 @@ import { aujourdhui, dateCourte, horodatage } from "@/lib/dates";
 import { CANAUX, ETATS_LIVRAISON, ETATS_OPERATION_SYNC, PROVENANCES_ZONE, SOURCES_COUT, STOCK_SYNC } from "@/lib/domaine";
 import { rentabiliteVente } from "@/lib/calcul/vente";
 import { EntetePage, Section } from "@/components/entete-page";
-import { AnnulerVente, CorrigerVente, LivraisonVente, ReglerVente } from "@/components/vente/actions-vente";
+import { AnnulerVente, CorrigerVente, LivraisonVente, ModifierReglement, ReglerVente } from "@/components/vente/actions-vente";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -31,16 +31,16 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
 
 export default async function DetailVente({ params }: { params: Promise<{ espace: string; id: string }> }) {
   const { espace, id } = await params;
-  if (espace !== "pm") notFound();
   await exigerEspaceAdmin(espace);
+  const pm = espace === "pm";
   const v = await prisma.vente.findFirst({
-    where: { id, activiteId: "pm" },
+    where: { id, activiteId: espace },
     include: { lignes: { include: { consommations: { include: { ligneLot: { include: { lot: true } } } } } }, vendeur: true, auteur: true, corrections: { orderBy: { createdAt: "desc" } } },
   });
   if (!v) notFound();
   const [zones, flux, ops] = await Promise.all([
-    prisma.zone.findMany({ where: { activiteId: "pm" }, orderBy: { libelle: "asc" } }),
-    prisma.mouvementTresorerie.findMany({ where: { OR: [{ venteId: v.id }, { libelle: `Remboursement ${v.numero}` }] } }),
+    prisma.zone.findMany({ where: { activiteId: espace }, orderBy: { libelle: "asc" } }),
+    prisma.mouvementTresorerie.findMany({ where: { activiteId: espace, annule: false, OR: [{ venteId: v.id }, { libelle: `Remboursement ${v.numero}` }] } }),
     prisma.operationSync.findMany({ where: { venteId: v.id } }),
   ]);
   const r = rentabiliteVente(v.lignes, v.coutCommandeCents);
@@ -50,7 +50,7 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
     <div className="space-y-8">
       <div className="space-y-3">
         <Button variant="ghost" size="sm" asChild className="-ml-2">
-          <Link href="/pm/ventes">
+          <Link href={`/${espace}/ventes`}>
             <ChevronLeftIcon /> Journal des ventes
           </Link>
         </Button>
@@ -66,10 +66,12 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
           actions={
             !annulee && (
               <>
-                {!v.regleeLe && <ReglerVente venteId={v.id} dateVente={v.dateVente} aujourdhui={aujourdhui()} />}
-                {PLANIFICATION_LIVRAISONS && <LivraisonVente vente={v} />}
-                <CorrigerVente vente={v} zones={zones.map((z) => ({ id: z.id, libelle: z.libelle }))} aujourdhui={aujourdhui()} />
-                <AnnulerVente venteId={v.id} reglee={!!v.regleeLe} montantCents={v.montantCents} />
+                {v.regleeLe
+                  ? <ModifierReglement venteId={v.id} dateVente={v.dateVente} regleeLe={v.regleeLe} moyen={v.moyenPaiement} aujourdhui={aujourdhui()} espace={espace} />
+                  : <ReglerVente venteId={v.id} dateVente={v.dateVente} aujourdhui={aujourdhui()} espace={espace} />}
+                {pm && PLANIFICATION_LIVRAISONS && <LivraisonVente vente={v} />}
+                <CorrigerVente vente={v} zones={zones.map((z) => ({ id: z.id, libelle: z.libelle }))} aujourdhui={aujourdhui()} espace={espace} />
+                <AnnulerVente venteId={v.id} reglee={!!v.regleeLe} montantCents={v.montantCents} espace={espace} />
               </>
             )
           }
@@ -96,12 +98,12 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
               <Info label="Vendeur">{v.vendeur.nom}</Info>
               <Info label="Saisi par">{v.auteur.nom}</Info>
               <Info label="Canal">{CANAUX[v.canal as keyof typeof CANAUX] ?? v.canal}</Info>
-              <Info label="Zone de vente">{v.zoneLibelle ?? "Zone non renseignée"}</Info>
-              <Info label="Provenance de la zone">{PROVENANCES_ZONE[v.zoneProvenance as keyof typeof PROVENANCES_ZONE]}</Info>
+              {pm && <Info label="Zone de vente">{v.zoneLibelle ?? "Zone non renseignée"}</Info>}
+              {pm && <Info label="Provenance de la zone">{PROVENANCES_ZONE[v.zoneProvenance as keyof typeof PROVENANCES_ZONE]}</Info>}
               <Info label="Règlement">{v.regleeLe ? `Réglée le ${dateCourte(v.regleeLe)}` : "Non réglée"}</Info>
               <Info label="Moyen de paiement">{libellePaiement(v.moyenPaiement, v.reglements) ?? "Non renseigné"}</Info>
               {v.ville && <Info label="Ville">{v.ville}</Info>}
-              <Info label="Trajet">{v.lieuDepart || v.lieuArrivee ? `${v.lieuDepart ?? "—"} → ${v.lieuArrivee ?? "—"}` : "Non renseigné"}</Info>
+              {pm && <Info label="Trajet">{v.lieuDepart || v.lieuArrivee ? `${v.lieuDepart ?? "—"} → ${v.lieuArrivee ?? "—"}` : "Non renseigné"}</Info>}
               {(PLANIFICATION_LIVRAISONS || v.livraisonEtat !== "AUCUNE") && <Info label="Livraison">
                 {v.livraisonEtat === "AUCUNE"
                   ? "Aucune"
@@ -157,7 +159,7 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
                     {{ LOT: "Lot", FORMAT: "Prix de touche du format", REFERENCE: "Prix de touche de la référence", MANUEL: "Correction manuelle", ABSENT: "Absent", TESTEUR: "Décante sur testeur (amortit le testeur)" }[l.coutSource] ?? l.coutSource}
                     {l.consommations.map((c) => (
                       <div key={c.id} className="text-xs">
-                        <Link href="/pm/lots" className="hover:underline">{c.ligneLot.lot.numero}</Link> du {dateCourte(c.ligneLot.lot.dateLot)} · {c.quantite} × {euros(c.coutUnitaireCents)}
+                        <Link href={`/${espace}/lots`} className="hover:underline">{c.ligneLot.lot.numero}</Link> du {dateCourte(c.ligneLot.lot.dateLot)} · {c.quantite} × {euros(c.coutUnitaireCents)}
                       </div>
                     ))}
                   </TableCell>
@@ -220,7 +222,7 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
                       <span className="font-medium">{{ CORRECTION: "Correction", ANNULATION: "Annulation", LIVRAISON: "Livraison", REGLEMENT: "Règlement" }[c.type] ?? c.type}</span> · {c.motif}
                       <div className="text-xs text-muted-foreground">
                         {c.auteurNom}
-                        {c.type !== "LIVRAISON" && (c.effetStock ? " · stock modifié" : " · sans effet sur le stock")}
+                        {(c.type === "CORRECTION" || c.type === "ANNULATION") && (c.effetStock ? " · stock modifié" : " · sans effet sur le stock")}
                       </div>
                     </TableCell>
                   </TableRow>

@@ -2,11 +2,12 @@
 
 import { useTransition } from "react";
 import { toast } from "sonner";
-import { PencilIcon, PlusIcon, XIcon } from "lucide-react";
+import { PencilIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogueFormulaire } from "@/components/dialogue-formulaire";
 import { ChampCase, ChampSelect, ChampTexte } from "@/components/champs";
-import { ajouterCreneau, ajouterFermeture, enregistrerZone, supprimerCreneau, supprimerFermeture } from "@/app/actions/zones";
+import { ajouterCreneau, ajouterFermeture, enregistrerZone, supprimerCreneau, supprimerFermeture, supprimerZone } from "@/app/actions/zones";
+import { BoutonAction } from "@/components/fidelite/gestes";
 import { JOURS_SEMAINE } from "@/lib/domaine";
 import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
 
@@ -44,6 +45,14 @@ export function EditerZone({ zone }: { zone?: Z }) {
       )}
       {zone && <ChampCase nom="active" libelle="Zone active (proposée à la saisie)" defaut={zone.active} />}
     </DialogueFormulaire>
+  );
+}
+
+export function SupprimerZone({ zone }: { zone: { id: string; libelle: string } }) {
+  return (
+    <BoutonAction variant="ghost" size="icon-sm" className="text-destructive" aria-label={`Supprimer ${zone.libelle}`} title="Supprimer" action={() => supprimerZone(zone.id)} confirmer={{ titre: `Supprimer la zone « ${zone.libelle} » ?`, texte: "Possible seulement si aucune vente n'y est rattachée. Sinon, désactivez-la depuis « Modifier ».", bouton: "Supprimer" }}>
+      <Trash2Icon />
+    </BoutonAction>
   );
 }
 

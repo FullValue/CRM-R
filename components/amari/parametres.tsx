@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PencilIcon, PlusIcon } from "lucide-react";
+import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Field, FieldDescription, FieldLabel, FieldSeparator } from "@/components/ui/field";
 import { ErreurChamp } from "@/components/formulaire";
@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { DialogueFormulaire } from "@/components/dialogue-formulaire";
 import { ChampCase, ChampSelect, ChampTexte, ChampZoneTexte } from "@/components/champs";
 import { bpVersPourcent, centsVersSaisie, saisieVersBp } from "@/lib/argent";
-import { enregistrerCoutFixe, enregistrerDetailPoste, enregistrerParticipant, enregistrerPoste } from "@/app/actions/amari";
+import { BoutonAction } from "@/components/fidelite/gestes";
+import { enregistrerCoutFixe, enregistrerDetailPoste, enregistrerParticipant, enregistrerPoste, supprimerParametre, type GenreParametre } from "@/app/actions/amari";
 
 /**
  * Bouton d'ouverture d'un dialogue. Il reçoit le clic du dialogue (asChild) :
@@ -24,6 +25,21 @@ function Declencheur({ edition, libelle, ...props }: { edition: boolean; libelle
     <Button variant="outline" size="sm" {...props}>
       <PlusIcon /> {libelle}
     </Button>
+  );
+}
+
+const TEXTES_SUPPRESSION: Record<GenreParametre, string> = {
+  poste: "Possible seulement si aucune dépense, aucun coût fixe et aucun détail ne s'y rattache. Sinon, désactivez-le.",
+  detail: "Possible seulement si aucune dépense ne s'y rattache. Sinon, désactivez-le.",
+  participant: "Possible seulement s'il n'a aucune part dans une dépense ou un détail de poste. Sinon, désactivez-le.",
+  coutFixe: "Le modèle disparaît de la saisie. Les dépenses déjà enregistrées restent.",
+};
+
+export function SupprimerParametre({ espace, genre, id, libelle }: { espace: string; genre: GenreParametre; id: string; libelle: string }) {
+  return (
+    <BoutonAction variant="ghost" size="icon-sm" className="text-destructive" aria-label={`Supprimer ${libelle}`} title="Supprimer" action={() => supprimerParametre(espace, genre, id)} confirmer={{ titre: `Supprimer « ${libelle} » ?`, texte: TEXTES_SUPPRESSION[genre], bouton: "Supprimer" }}>
+      <Trash2Icon />
+    </BoutonAction>
   );
 }
 

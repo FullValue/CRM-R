@@ -12,7 +12,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 
 export const metadata: Metadata = { title: "Catalogue" };
 
-const PREFIXES: Record<string, string> = { maya: "MM", amari: "AA", pm: "PM" };
+const PREFIXES: Record<string, string> = { maya: "MM", amari: "AA", sansmarque: "SM", pm: "PM" };
 
 function normaliser(s: string | null | undefined) {
   return (s ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();

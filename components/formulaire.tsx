@@ -31,21 +31,24 @@ export function Formulaire<T>({
   messageSucces?: string;
 }) {
   const ref = useRef<HTMLFormElement>(null);
-  const [etat, envoyer] = useActionState<Resultat<T> | null, FormData>(async (_p, fd) => action(fd), null);
+  const [etat, envoyer] = useActionState<Resultat<T> | null, FormData>(async (_p, fd) => {
+    const r = await action(fd);
+    // Message affiché ici, pas dans un effet : si l'action retire la ligne qui
+    // porte ce formulaire (suppression, règlement…), l'effet ne passe jamais.
+    if (r.ok) toast.success(r.message ?? messageSucces ?? "Enregistré.");
+    else toast.error(r.message);
+    return r;
+  }, null);
   const [enCours, demarrer] = useTransition();
   const dernier = useRef<Resultat<T> | null>(null);
 
   useEffect(() => {
     if (!etat || etat === dernier.current) return;
     dernier.current = etat;
-    if (etat.ok) {
-      toast.success(etat.message ?? messageSucces ?? "Enregistré.");
-      if (viderApresSucces) ref.current?.reset();
-      surSucces?.(etat);
-    } else {
-      toast.error(etat.message);
-    }
-  }, [etat, viderApresSucces, surSucces, messageSucces]);
+    if (!etat.ok) return;
+    if (viderApresSucces) ref.current?.reset();
+    surSucces?.(etat);
+  }, [etat, viderApresSucces, surSucces]);
 
   return (
     <ContexteFormulaire value={{ champs: etat && !etat.ok ? (etat.champs ?? {}) : {}, enCours }}>

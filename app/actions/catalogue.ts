@@ -5,7 +5,8 @@ import { prisma, estDoublon } from "@/lib/db";
 import { verifierEspaceAdmin } from "@/lib/auth/acces";
 import { journaliser } from "@/lib/audit";
 import { saisieVersCents } from "@/lib/argent";
-import { appliquerMouvement, planifierAjustementShopify } from "@/lib/services/stock";
+import { appliquerMouvement, planifierAjustementShopify, saisirStockLieu } from "@/lib/services/stock";
+import { entrerStockDepart, supprimerFormat, supprimerReference } from "@/lib/services/catalogue";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
 import { lireReglages } from "@/lib/reglages";
 import { familleOlfactive, notes } from "@/lib/calcul/olfactif";
@@ -32,6 +33,26 @@ function lireFormat(fd: FormData, prefixe = "") {
   return { libelle, sku, prixVenteCents: prix ?? 0, contenanceMl, champs };
 }
 
+/** Stock de départ saisi à la création : vide = 0. Le camion n'existe que pour la Parfumerie Mobile. */
+function lireStockDepart(fd: FormData, espace: string, champs: Record<string, string>) {
+  const lire = (nom: string) => {
+    const txt = champ(fd, nom);
+    if (txt === "") return 0;
+    const v = Number(txt);
+    if (Number.isInteger(v) && v >= 0 && v <= 100000) return v;
+    champs[nom] = "Nombre d'unités entier, positif ou nul.";
+    return 0;
+  };
+  return { depot: lire("stockDepart"), camion: espace === "pm" ? lire("stockCamion") : 0 };
+}
+
+const CODE_REFERENCE = /^[A-Z0-9][A-Z0-9._-]{1,30}$/;
+
+function rafraichirProduit(espace: string) {
+  revalidatePath(`/${espace}`, "layout");
+  revalidatePath("/tableau-de-bord");
+}
+
 export async function creerReference(espace: string, fd: FormData): Promise<Resultat<{ id: string }>> {
   return executer(async () => {
     const u = await verifierEspaceAdmin(espace);
@@ -42,7 +63,12 @@ export async function creerReference(espace: string, fd: FormData): Promise<Resu
     const confirmer = fd.get("confirmerSimilaire") === "on";
     const f = lireFormat(fd);
     const champs: Record<string, string> = { ...f.champs };
-    if (!/^[A-Z0-9][A-Z0-9._-]{1,30}$/.test(code)) champs.code = "Code de référence : lettres, chiffres, tirets (ex. PM-015).";
+    const stock = lireStockDepart(fd, espace, champs);
+    // Prix d'achat facultatif (Parfumerie Mobile) : premier prix de touche du produit.
+    const coutTxt = espace === "pm" ? champ(fd, "cout") : "";
+    const cout = coutTxt === "" ? null : saisieVersCents(coutTxt);
+    if (coutTxt !== "" && (cout === null || cout < 0)) champs.cout = "Montant invalide (ex. 13,00).";
+    if (!CODE_REFERENCE.test(code)) champs.code = "Code de référence : lettres, chiffres, tirets (ex. PM-015).";
     if (libelle.length < 2) champs.libelle = "Libellé obligatoire.";
     if (Object.keys(champs).length) throw new ErreurMetier("Certains champs sont à corriger.", champs);
 
@@ -59,11 +85,13 @@ export async function creerReference(espace: string, fd: FormData): Promise<Resu
 
     const ref = await prisma.$transaction(async (tx) => {
       const r = await tx.reference.create({ data: { activiteId: espace, code, libelle, famille, marque } });
-      await tx.format.create({ data: { activiteId: espace, referenceId: r.id, sku: f.sku, libelle: f.libelle, prixVenteCents: f.prixVenteCents, contenanceMl: f.contenanceMl } });
+      const cree = await tx.format.create({ data: { activiteId: espace, referenceId: r.id, sku: f.sku, libelle: f.libelle, prixVenteCents: f.prixVenteCents, contenanceMl: f.contenanceMl } });
+      await entrerStockDepart(tx, cree.id, stock, u);
+      if (cout !== null) await tx.prixTouche.create({ data: { referenceId: r.id, coutCents: cout, dateEffet: new Date(), auteurNom: u.nom } });
       await journaliser({ activiteId: espace, auteur: u, action: "reference.creation", entite: "Reference", entiteId: r.id, resume: `Référence ${code} · ${libelle} créée` }, tx);
       return r;
     });
-    revalidatePath(`/${espace}/catalogue`);
+    rafraichirProduit(espace);
     return { ok: true, message: `Référence ${code} créée.`, donnees: { id: ref.id } };
   });
 }
@@ -75,18 +103,26 @@ export async function modifierReference(espace: string, id: string, fd: FormData
     if (!ref) throw new ErreurMetier("Référence introuvable dans cet espace.");
     const libelle = champ(fd, "libelle");
     if (libelle.length < 2) throw new ErreurMetier("Libellé obligatoire.", { libelle: "Obligatoire." });
+    const code = champ(fd, "code").toUpperCase() || ref.code;
+    if (code !== ref.code && !CODE_REFERENCE.test(code)) throw new ErreurMetier("Code de référence : lettres, chiffres, tirets (ex. PM-015).", { code: "Format invalide." });
     const liste = (nom: string) => notes(champ(fd, nom)).join(", ") || null;
     const pyramide = { notesTete: liste("notesTete"), notesCoeur: liste("notesCoeur"), notesFond: liste("notesFond"), accords: liste("accords") };
     const data = {
+      code,
       libelle,
       marque: champ(fd, "marque") || null,
       famille: champ(fd, "famille") || familleOlfactive({ tete: pyramide.notesTete, coeur: pyramide.notesCoeur, fond: pyramide.notesFond, accords: pyramide.accords }),
       ...pyramide,
       description: champ(fd, "description") || null,
     };
-    await prisma.reference.update({ where: { id }, data });
-    await journaliser({ activiteId: espace, auteur: u, action: "reference.modification", entite: "Reference", entiteId: id, resume: `Référence ${ref.code} modifiée`, details: { avant: { libelle: ref.libelle, famille: ref.famille }, apres: data } });
-    revalidatePath(`/${espace}/catalogue`, "layout");
+    try {
+      await prisma.reference.update({ where: { id }, data });
+    } catch (e) {
+      if (estDoublon(e)) throw new ErreurMetier(`La référence ${code} existe déjà dans cet espace.`, { code: "Code déjà utilisé." });
+      throw e;
+    }
+    await journaliser({ activiteId: espace, auteur: u, action: "reference.modification", entite: "Reference", entiteId: id, resume: `Référence ${ref.code} modifiée${code !== ref.code ? ` (nouveau code ${code})` : ""}`, details: { avant: { code: ref.code, libelle: ref.libelle, famille: ref.famille }, apres: data } });
+    rafraichirProduit(espace);
     return { ok: true, message: "Référence mise à jour." };
   });
 }
@@ -100,8 +136,38 @@ export async function basculerArchivageReference(espace: string, id: string): Pr
     const etat = ref.etat === "ACTIF" ? "ARCHIVE" : "ACTIF";
     await prisma.reference.update({ where: { id }, data: { etat } });
     await journaliser({ activiteId: espace, auteur: u, action: etat === "ARCHIVE" ? "reference.archivage" : "reference.reactivation", entite: "Reference", entiteId: id, resume: `Référence ${ref.code} ${etat === "ARCHIVE" ? "archivée" : "réactivée"}` });
-    revalidatePath(`/${espace}/catalogue`);
+    rafraichirProduit(espace);
     return { ok: true, message: etat === "ARCHIVE" ? "Référence archivée : elle n'est plus proposée à la saisie." : "Référence réactivée." };
+  });
+}
+
+/** Suppression définitive d'un produit jamais vendu, commandé ni mis en testeur. */
+export async function supprimerReferenceAction(espace: string, id: string): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    await supprimerReference(u.espace, id, u);
+    rafraichirProduit(espace);
+    return { ok: true, message: "Produit supprimé." };
+  });
+}
+
+export async function supprimerFormatAction(espace: string, id: string): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    await supprimerFormat(u.espace, id, u);
+    rafraichirProduit(espace);
+    return { ok: true, message: "Format supprimé." };
+  });
+}
+
+/** Saisie directe du stock réel d'un format, depuis sa case (tous les espaces). */
+export async function fixerStock(espace: string, formatId: string, emplacement: "CAMION" | "DEPOT", valeur: number): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    const delta = await saisirStockLieu({ espace: u.espace, formatId, emplacement, valeur, auteur: u });
+    rafraichirProduit(espace);
+    if (espace === "pm") revalidatePath("/vendeur", "layout");
+    return { ok: true, message: delta === 0 ? "Stock inchangé." : `Stock enregistré : ${valeur} (${delta > 0 ? "+" : ""}${delta}).` };
   });
 }
 
@@ -111,15 +177,19 @@ export async function ajouterFormat(espace: string, referenceId: string, fd: For
     const ref = await prisma.reference.findFirst({ where: { id: referenceId, activiteId: espace } });
     if (!ref) throw new ErreurMetier("Référence introuvable.");
     const f = lireFormat(fd);
+    const stock = lireStockDepart(fd, espace, f.champs);
     if (Object.keys(f.champs).length) throw new ErreurMetier("Certains champs sont à corriger.", f.champs);
     try {
-      const cree = await prisma.format.create({ data: { activiteId: espace, referenceId, sku: f.sku, libelle: f.libelle, prixVenteCents: f.prixVenteCents, contenanceMl: f.contenanceMl } });
-      await journaliser({ activiteId: espace, auteur: u, action: "format.creation", entite: "Format", entiteId: cree.id, resume: `Format ${f.sku} ajouté à ${ref.code}` });
+      await prisma.$transaction(async (tx) => {
+        const cree = await tx.format.create({ data: { activiteId: espace, referenceId, sku: f.sku, libelle: f.libelle, prixVenteCents: f.prixVenteCents, contenanceMl: f.contenanceMl } });
+        await entrerStockDepart(tx, cree.id, stock, u);
+        await journaliser({ activiteId: espace, auteur: u, action: "format.creation", entite: "Format", entiteId: cree.id, resume: `Format ${f.sku} ajouté à ${ref.code}` }, tx);
+      });
     } catch (e) {
       if (estDoublon(e)) throw new ErreurMetier(`Le code de format ${f.sku} est déjà utilisé.`, { sku: "SKU déjà utilisé." });
       throw e;
     }
-    revalidatePath(`/${espace}/catalogue/${referenceId}`);
+    rafraichirProduit(espace);
     return { ok: true, message: "Format ajouté." };
   });
 }
@@ -147,7 +217,7 @@ export async function modifierFormat(espace: string, formatId: string, fd: FormD
       resume: `Format ${f.sku} modifié${avant.prixVenteCents !== f.prixVenteCents ? " (prix)" : ""}${avant.etat !== etat ? ` (${etat === "ARCHIVE" ? "archivé" : "réactivé"})` : ""}`,
       details: { avant: { sku: avant.sku, libelle: avant.libelle, prixVenteCents: avant.prixVenteCents, etat: avant.etat }, apres: { sku: f.sku, libelle: f.libelle, prixVenteCents: f.prixVenteCents, etat } },
     });
-    revalidatePath(`/${espace}/catalogue/${avant.referenceId}`);
+    rafraichirProduit(espace);
     return { ok: true, message: "Format mis à jour. Les ventes passées gardent leur prix d'origine." };
   });
 }
@@ -194,9 +264,8 @@ export async function mouvementStockManuel(espace: string, formatId: string, fd:
       if (emplacement === "DEPOT") await planifierAjustementShopify(tx, { formatId, delta, cle: `mouvement:${m.id}` });
       await journaliser({ activiteId: espace, auteur: u, action: "stock.mouvement", entite: "Format", entiteId: formatId, resume: `${type === "ENTREE" ? "Entrée" : "Ajustement"} de ${delta > 0 ? "+" : ""}${delta} sur ${f.sku}${espace === "pm" ? (emplacement === "CAMION" ? " (camion)" : " (dépôt)") : ""}`, motif }, tx);
     });
-    revalidatePath(`/${espace}/stock`);
-    revalidatePath(`/${espace}/camion`);
-    revalidatePath(`/${espace}/catalogue/${f.referenceId}`);
+    rafraichirProduit(espace);
+    if (espace === "pm") revalidatePath("/vendeur", "layout");
     return { ok: true, message: `Mouvement enregistré (${delta > 0 ? "+" : ""}${delta}).` };
   });
 }
@@ -214,8 +283,38 @@ export async function ajouterPrixTouche(espace: string, referenceId: string, fd:
     if (formatId && formatId !== "REFERENCE" && !f) throw new ErreurMetier("Format inconnu.");
     await prisma.prixTouche.create({ data: { referenceId, formatId: f?.id ?? null, coutCents: cout, dateEffet: new Date(), auteurNom: u.nom } });
     await journaliser({ activiteId: espace, auteur: u, action: "prix_touche.ajout", entite: "Reference", entiteId: referenceId, resume: `Prix de touche ${f ? f.libelle : "de la référence"} ${ref.code} : ${(cout / 100).toFixed(2)} €` });
-    revalidatePath(`/${espace}/catalogue/${referenceId}`);
-    revalidatePath(`/${espace}/rentabilite`);
+    rafraichirProduit(espace);
     return { ok: true, message: "Prix de touche enregistré : il s'applique aux prochaines ventes." };
+  });
+}
+
+async function prixToucheDe(espace: string, id: string) {
+  const p = await prisma.prixTouche.findFirst({ where: { id, reference: { activiteId: espace } }, include: { reference: true } });
+  if (!p) throw new ErreurMetier("Prix de touche introuvable.");
+  return p;
+}
+
+/** Corrige un prix de touche mal saisi, sans changer sa date. Les ventes déjà faites gardent leur coût. */
+export async function modifierPrixTouche(espace: string, id: string, fd: FormData): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    const p = await prixToucheDe(espace, id);
+    const cout = saisieVersCents(champ(fd, "cout"));
+    if (cout === null || cout < 0) throw new ErreurMetier("Coût invalide (0 € est accepté).", { cout: "Montant invalide." });
+    await prisma.prixTouche.update({ where: { id }, data: { coutCents: cout } });
+    await journaliser({ activiteId: espace, auteur: u, action: "prix_touche.modification", entite: "Reference", entiteId: p.referenceId, resume: `Prix de touche ${p.reference.code} corrigé : ${(p.coutCents / 100).toFixed(2)} € → ${(cout / 100).toFixed(2)} €` });
+    rafraichirProduit(espace);
+    return { ok: true, message: "Prix de touche corrigé." };
+  });
+}
+
+export async function supprimerPrixTouche(espace: string, id: string): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    const p = await prixToucheDe(espace, id);
+    await prisma.prixTouche.delete({ where: { id } });
+    await journaliser({ activiteId: espace, auteur: u, action: "prix_touche.suppression", entite: "Reference", entiteId: p.referenceId, resume: `Prix de touche ${p.reference.code} supprimé : ${(p.coutCents / 100).toFixed(2)} €` });
+    rafraichirProduit(espace);
+    return { ok: true, message: "Prix de touche supprimé." };
   });
 }

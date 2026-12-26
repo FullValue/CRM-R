@@ -9,6 +9,7 @@ import { EntetePage, Section } from "@/components/entete-page";
 import { BarreFiltres } from "@/components/filtres";
 import { Indicateur } from "@/components/indicateur";
 import { MouvementStock } from "@/components/catalogue/actions-fiche";
+import { StockEditable } from "@/components/stock-editable";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -42,7 +43,7 @@ export default async function PageStock({ params, searchParams }: { params: Prom
 
   return (
     <div className="space-y-8">
-      <EntetePage titre={`Stock · ${ESPACES[espace as EspaceId].nom}`} description="Quantités par format, dernière mise à jour et mouvements tracés. Une sortie au-delà du stock disponible est bloquée selon la règle D03." />
+      <EntetePage titre={`Stock · ${ESPACES[espace as EspaceId].nom}`} description="Touchez un chiffre et tapez la quantité réelle : l'écart est enregistré et tracé. Les flèches ouvrent un ajout ou un retrait avec un motif." />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Indicateur titre="Unités en stock" valeur={nombre(unites)} detail={`${formats.length} formats actifs`} />
         <Indicateur titre="Valeur au prix de vente" valeur={euros(valeur)} definition="Σ quantité disponible × prix de vente courant, formats actifs." />
@@ -59,8 +60,8 @@ export default async function PageStock({ params, searchParams }: { params: Prom
             <TableHeader>
               <TableRow>
                 <TableHead>Référence</TableHead>
-                <TableHead>Format</TableHead>
-                <TableHead>SKU</TableHead>
+                <TableHead className="max-sm:hidden">Format</TableHead>
+                <TableHead className="max-sm:hidden">SKU</TableHead>
                 {pm && <TableHead className="text-right">Dépôt</TableHead>}
                 {pm && <TableHead className="text-right">Camion</TableHead>}
                 <TableHead className="text-right">{pm ? "Total" : "Disponible"}</TableHead>
@@ -72,21 +73,22 @@ export default async function PageStock({ params, searchParams }: { params: Prom
             <TableBody>
               {visibles.map((f) => (
                 <TableRow key={f.id}>
-                  <TableCell>
+                  <TableCell className="max-sm:whitespace-normal">
                     <Link className="hover:underline font-medium" href={`/${espace}/catalogue/${f.referenceId}`}>
                       {f.reference.libelle}
                     </Link>
+                    <div className="text-xs text-muted-foreground sm:hidden">{f.libelle}</div>
                   </TableCell>
-                  <TableCell>{f.libelle}</TableCell>
-                  <TableCell className="font-mono text-xs">{f.sku}</TableCell>
-                  {pm && <TableCell className="text-right tabular-nums">{f.quantite - f.quantiteCamion}</TableCell>}
+                  <TableCell className="max-sm:hidden">{f.libelle}</TableCell>
+                  <TableCell className="font-mono text-xs max-sm:hidden">{f.sku}</TableCell>
+                  {pm && <TableCell className="text-right"><StockEditable espace={espace} formatId={f.id} valeur={f.quantite - f.quantiteCamion} libelle={`${f.reference.libelle} ${f.libelle}`} /></TableCell>}
                   {pm && (
                     <TableCell className="text-right tabular-nums">
-                      {f.quantiteCamion <= f.seuilCamion && f.quantite - f.quantiteCamion > 0 ? <Badge variant="outline" className="border-amber-400 text-amber-700" title="Bientôt en rupture dans le camion">{f.quantiteCamion}</Badge> : f.quantiteCamion}
+                      <StockEditable espace={espace} formatId={f.id} emplacement="CAMION" valeur={f.quantiteCamion} libelle={`${f.reference.libelle} ${f.libelle}`} alerte={f.quantiteCamion <= f.seuilCamion && f.quantite - f.quantiteCamion > 0 ? "faible" : undefined} />
                     </TableCell>
                   )}
                   <TableCell className="text-right tabular-nums">
-                    {f.quantite <= 0 ? <Badge variant="destructive">{f.quantite}</Badge> : f.quantite <= SEUIL_STOCK_FAIBLE ? <Badge variant="outline">{f.quantite}</Badge> : f.quantite}
+                    {!pm ? <StockEditable espace={espace} formatId={f.id} valeur={f.quantite} libelle={`${f.reference.libelle} ${f.libelle}`} alerte={f.quantite <= 0 ? "rupture" : f.quantite <= SEUIL_STOCK_FAIBLE ? "faible" : undefined} /> : f.quantite <= 0 ? <Badge variant="destructive">{f.quantite}</Badge> : f.quantite <= SEUIL_STOCK_FAIBLE ? <Badge variant="outline">{f.quantite}</Badge> : f.quantite}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">{horodatage(f.stockMajLe)}</TableCell>
                   <TableCell className="text-sm">{f.lienStatut === "LIE" ? "Shopify (emplacement validé)" : "CRM local"}</TableCell>

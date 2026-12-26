@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AnnulerVente, ReglerVente } from "@/components/vente/actions-vente";
+import { AnnulerVente, CorrigerVente, ModifierReglement, ReglerVente } from "@/components/vente/actions-vente";
 
 /** Journal des ventes de Maison Maya ou d'Amari, tous canaux. */
 export async function JournalMarque({ espace, periode }: { espace: EspaceId; periode: Periode }) {
@@ -62,7 +62,7 @@ export async function JournalMarque({ espace, periode }: { espace: EspaceId; per
             {ventes.map((v) => (
               <TableRow key={v.id} className={v.statut === "ANNULEE" ? "opacity-60" : undefined}>
                 <TableCell className="whitespace-nowrap">
-                  <div className="font-medium tabular-nums">{v.numero}</div>
+                  <Link href={`/${espace}/ventes/${v.id}`} className="font-medium tabular-nums hover:underline">{v.numero}</Link>
                   <div className="text-xs text-muted-foreground">{dateCourte(v.dateVente)}</div>
                 </TableCell>
                 <TableCell>
@@ -85,7 +85,10 @@ export async function JournalMarque({ espace, periode }: { espace: EspaceId; per
                 <TableCell>
                   {v.statut === "CONFIRMEE" && (
                     <div className="flex justify-end">
-                      {!v.regleeLe && <ReglerVente venteId={v.id} dateVente={v.dateVente} aujourdhui={auj} espace={espace} compact />}
+                      <CorrigerVente vente={v} zones={[]} aujourdhui={auj} espace={espace} compact />
+                      {v.regleeLe
+                        ? <ModifierReglement venteId={v.id} dateVente={v.dateVente} regleeLe={v.regleeLe} moyen={v.moyenPaiement} aujourdhui={auj} espace={espace} compact />
+                        : <ReglerVente venteId={v.id} dateVente={v.dateVente} aujourdhui={auj} espace={espace} compact />}
                       <AnnulerVente venteId={v.id} reglee={!!v.regleeLe} montantCents={v.montantCents} espace={espace} compact />
                     </div>
                   )}

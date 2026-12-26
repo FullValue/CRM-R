@@ -74,7 +74,7 @@ export default async function Tresorerie({ params, searchParams }: { params: Pro
                   <TableHead>Libellé</TableHead>
                   <TableHead className="text-right">Effet</TableHead>
                   <TableHead>Origine</TableHead>
-                  <TableHead className="w-10" />
+                  <TableHead className="w-20" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -108,7 +108,14 @@ export default async function Tresorerie({ params, searchParams }: { params: Pro
                       <TableCell>
                         <Badge variant="outline">{{ VENTE: "Vente", MANUEL: "Manuel", REMBOURSEMENT: "Remboursement" }[f.origine] ?? f.origine}</Badge>
                       </TableCell>
-                      <TableCell>{!f.annule && f.origine !== "VENTE" && <AnnulerMouvement id={f.id} libelle={f.libelle} />}</TableCell>
+                      <TableCell>
+                        {!f.annule && f.origine !== "VENTE" && (
+                          <div className="flex justify-end">
+                            {f.origine === "MANUEL" && <NouveauMouvement aujourdhui={aujourdhui()} m={{ id: f.id, type: f.type, dateReglement: f.dateReglement, montantCents: f.montantCents, libelle: f.libelle, motif: f.motif }} />}
+                            <AnnulerMouvement id={f.id} libelle={f.libelle} />
+                          </div>
+                        )}
+                      </TableCell>
                     </TableRow>
                   );
                 })}

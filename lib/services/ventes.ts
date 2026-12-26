@@ -371,6 +371,9 @@ export type SaisieCorrection = {
   zoneId: string | null;
   coutCommandeCents: number | null;
   repercuterStock: boolean;
+  /** Canal corrigé (inchangé si absent). */
+  canal?: string | null;
+  /** Une quantité à 0 retire la ligne de la vente. */
   lignes: { id: string; quantite: number; prixUnitaireCents: number; coutUnitaireCents: number | null }[];
 };
 
@@ -380,9 +383,10 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
   if (!c.client) throw new ErreurMetier("Le client est obligatoire.", { client: "Obligatoire." });
   if (!estDateIso(c.dateVente) || c.dateVente > aujourdhui()) throw new ErreurMetier("Date de vente invalide.", { dateVente: "Date invalide." });
   for (const l of c.lignes) {
-    if (!Number.isInteger(l.quantite) || l.quantite < 1) throw new ErreurMetier("Chaque quantité doit être un entier positif.");
+    if (!Number.isInteger(l.quantite) || l.quantite < 0) throw new ErreurMetier("Chaque quantité doit être un entier positif (0 pour retirer l'article).", { [`quantite-${l.id}`]: "Entier attendu." });
     if (l.prixUnitaireCents < 0 || (l.coutUnitaireCents !== null && l.coutUnitaireCents < 0)) throw new ErreurMetier("Montants négatifs refusés.");
   }
+  if (c.canal && (!Object.hasOwn(CANAUX, c.canal))) throw new ErreurMetier("Canal inconnu.", { canal: "Canal inconnu." });
   const { politique } = { politique: (await lireReglages())["stock.politique"] === "AUTORISER" ? ("AUTORISER" as const) : ("BLOQUER" as const) };
 
   await prisma.$transaction(async (tx) => {
@@ -390,6 +394,9 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
     if (!v) throw new ErreurMetier("Vente introuvable.");
     if (v.statut === "ANNULEE") throw new ErreurMetier("Une vente annulée ne peut plus être corrigée.");
     const avant = photo(v, v.lignes);
+    if (v.lignes.every((l) => c.lignes.find((x) => x.id === l.id)?.quantite === 0)) throw new ErreurMetier("Une vente garde au moins un article : pour tout retirer, annulez la vente.");
+    // Le canal d'une commande du site ne se change pas : son stock et ses points en dépendent.
+    const canal = c.canal && v.canal !== "SHOPIFY" && c.canal !== "SHOPIFY" ? c.canal : v.canal;
     const zone = c.zoneId ? await tx.zone.findFirst({ where: { id: c.zoneId, activiteId: espace } }) : null;
     // Un client renommé à la correction rejoint la fiche correspondant au nouveau nom.
     const fiche = c.client.trim() === v.client ? (v.clientId ? { id: v.clientId } : null) : await ficheDeVente(tx, espace, c.client);
@@ -401,8 +408,8 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
     for (const l of v.lignes) {
       const n = c.lignes.find((x) => x.id === l.id);
       if (!n) continue;
-      // Une décante est une prestation unique : seul son prix se corrige.
-      if (l.typeVente === "DECANTE" && n.quantite !== l.quantite)
+      // Une décante est une prestation unique : son prix se corrige, ou elle se retire.
+      if (l.typeVente === "DECANTE" && n.quantite !== l.quantite && n.quantite !== 0)
         throw new ErreurMetier(`${l.formatLibelle} : la quantité d'une décante ne se corrige pas, corrigez son prix.`);
       const ecart = l.quantite - n.quantite; // > 0 : moins vendu → retour en stock
       if (ecart !== 0 && c.repercuterStock && l.typeVente !== "DECANTE") {
@@ -424,6 +431,10 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
         if (ecart > 0) await libererConsommations(tx, { ligneVenteId: l.id }, ecart);
         else await consommerFifo(tx, l.formatId, -ecart, { ligneVenteId: l.id }, l.coutUnitaireCents);
       }
+      if (n.quantite === 0) {
+        await tx.ligneVente.delete({ where: { id: l.id } });
+        continue;
+      }
       let coutUnitaire = n.coutUnitaireCents;
       const coutSource = n.coutUnitaireCents === l.coutUnitaireCents ? l.coutSource : n.coutUnitaireCents === null ? "ABSENT" : "MANUEL";
       if (coutSource === "LOT" && ecart !== 0 && c.repercuterStock) {
@@ -443,6 +454,7 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
         client: c.client.trim(),
         clientId: fiche?.id ?? null,
         commentaire: c.commentaire,
+        canal,
         dateVente: c.dateVente,
         zoneId: zone?.id ?? null,
         zoneLibelle: zone?.libelle ?? null,
@@ -552,22 +564,55 @@ export async function annulerVente(
 }
 
 /** Enregistre le règlement d'une vente : crée l'encaissement à sa date (FIN-03). */
-export async function reglerVente(venteId: string, date: string, auteur: UtilisateurCourant, espace: EspaceId = ESPACE_VENTES) {
+export async function reglerVente(venteId: string, date: string, auteur: UtilisateurCourant, espace: EspaceId = ESPACE_VENTES, moyen: string | null = null) {
   if (!estDateIso(date)) throw new ErreurMetier("Date de règlement invalide.");
   if (date > aujourdhui()) throw new ErreurMetier("La date de règlement ne peut pas être dans le futur.");
+  if (moyen && !estMoyenPaiementPropose(moyen)) throw new ErreurMetier("Moyen de paiement non accepté : espèces, carte ou virement.", { moyen: "Non accepté." });
   await prisma.$transaction(async (tx) => {
     const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: espace } });
     if (!v) throw new ErreurMetier("Vente introuvable.");
     if (date < v.dateVente) throw new ErreurMetier("La date de règlement ne peut pas précéder la vente.");
     if (v.statut === "ANNULEE") throw new ErreurMetier("Vente annulée.");
     if (v.regleeLe) throw new ErreurMetier("Cette vente est déjà réglée.");
-    await tx.vente.update({ where: { id: venteId }, data: { regleeLe: date } });
+    await tx.vente.update({ where: { id: venteId }, data: { regleeLe: date, ...(moyen ? { moyenPaiement: moyen, reglements: null } : {}) } });
     await tx.mouvementTresorerie.upsert({
       where: { venteId },
       create: { activiteId: espace, dateReglement: date, type: "ENCAISSEMENT", montantCents: v.montantCents, libelle: `Vente ${v.numero}`, origine: "VENTE", venteId, auteurNom: auteur.nom },
       update: { dateReglement: date, montantCents: v.montantCents, annule: false },
     });
     await journaliser({ activiteId: espace, auteur, action: "vente.reglement", entite: "Vente", entiteId: venteId, resume: `Règlement de ${v.numero} au ${date}` }, tx);
+  });
+}
+
+/**
+ * Corrige un règlement déjà enregistré : date, moyen de paiement, ou retour à
+ * « non réglée » (`date` null). L'encaissement suit la vente.
+ */
+export async function modifierReglement(venteId: string, r: { date: string | null; moyen: string | null }, auteur: UtilisateurCourant, espace: EspaceId = ESPACE_VENTES) {
+  if (r.date !== null && !estDateIso(r.date)) throw new ErreurMetier("Date de règlement invalide.", { date: "Date invalide." });
+  if (r.date !== null && r.date > aujourdhui()) throw new ErreurMetier("La date de règlement ne peut pas être dans le futur.", { date: "Date future." });
+  await prisma.$transaction(async (tx) => {
+    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: espace } });
+    if (!v) throw new ErreurMetier("Vente introuvable.");
+    if (v.statut === "ANNULEE") throw new ErreurMetier("Vente annulée.");
+    if (!v.regleeLe) throw new ErreurMetier("Cette vente n'est pas encore réglée.");
+    if (r.date !== null && r.date < v.dateVente) throw new ErreurMetier("La date de règlement ne peut pas précéder la vente.", { date: "Antérieure à la vente." });
+    // Un ancien moyen (Lydia, chèque, plusieurs moyens) reste valable tant qu'on n'y touche pas.
+    if (r.moyen && r.moyen !== v.moyenPaiement && !estMoyenPaiementPropose(r.moyen)) throw new ErreurMetier("Moyen de paiement non accepté : espèces, carte ou virement.", { moyen: "Non accepté." });
+    const apres = r.date === null
+      ? { regleeLe: null, moyenPaiement: null, reglements: null }
+      : { regleeLe: r.date, moyenPaiement: r.moyen, reglements: r.moyen === "MIXTE" ? v.reglements : null };
+    await tx.vente.update({ where: { id: venteId }, data: apres });
+    if (r.date === null) await tx.mouvementTresorerie.updateMany({ where: { venteId }, data: { annule: true } });
+    else
+      await tx.mouvementTresorerie.upsert({
+        where: { venteId },
+        create: { activiteId: espace, dateReglement: r.date, type: "ENCAISSEMENT", montantCents: v.montantCents, libelle: `Vente ${v.numero}`, origine: "VENTE", venteId, auteurNom: auteur.nom },
+        update: { dateReglement: r.date, montantCents: v.montantCents, annule: false },
+      });
+    const motif = r.date === null ? "Règlement retiré" : "Règlement corrigé";
+    await tx.correctionVente.create({ data: { venteId, type: "REGLEMENT", motif, avant: JSON.stringify({ regleeLe: v.regleeLe, moyenPaiement: v.moyenPaiement, reglements: v.reglements }), apres: JSON.stringify(apres), auteurNom: auteur.nom } });
+    await journaliser({ activiteId: espace, auteur, action: "vente.reglement", entite: "Vente", entiteId: venteId, resume: `${motif} sur ${v.numero}`, details: { avant: { regleeLe: v.regleeLe, moyenPaiement: v.moyenPaiement }, apres } }, tx);
   });
 }
 

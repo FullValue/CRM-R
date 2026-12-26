@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { verifierEspaceAdmin, verifierSaisieVente } from "@/lib/auth/acces";
-import { annulerVente, corrigerVente, enregistrerVente, majLivraison, reglerVente, type IssueVente } from "@/lib/services/ventes";
+import { annulerVente, corrigerVente, enregistrerVente, majLivraison, modifierReglement, reglerVente, type IssueVente } from "@/lib/services/ventes";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
 import { saisieVersCents } from "@/lib/argent";
 import { aujourdhui } from "@/lib/dates";
@@ -82,7 +82,8 @@ export async function declarerVente(donnees: unknown): Promise<Resultat<IssueVen
 function lignesCorrection(fd: FormData) {
   const ids = fd.getAll("ligneId").map(String);
   return ids.map((id) => {
-    const q = Number(champ(fd, `quantite-${id}`));
+    // Case vidée : erreur de saisie, jamais un retrait silencieux de l'article.
+    const q = champ(fd, `quantite-${id}`) === "" ? NaN : Number(champ(fd, `quantite-${id}`));
     const pu = saisieVersCents(champ(fd, `prix-${id}`));
     const coutTxt = champ(fd, `cout-${id}`);
     const cout = coutTxt === "" ? null : saisieVersCents(coutTxt);
@@ -92,9 +93,9 @@ function lignesCorrection(fd: FormData) {
   });
 }
 
-export async function corrigerVenteAction(venteId: string, fd: FormData): Promise<Resultat> {
+export async function corrigerVenteAction(venteId: string, fd: FormData, espace: string = "pm"): Promise<Resultat> {
   return executer(async () => {
-    const u = await verifierEspaceAdmin("pm");
+    const u = await verifierEspaceAdmin(espace);
     const coutCmdTxt = champ(fd, "coutCommande");
     const coutCommande = coutCmdTxt === "" ? null : saisieVersCents(coutCmdTxt);
     if (coutCmdTxt !== "" && coutCommande === null) throw new ErreurMetier("Prix de touche de commande invalide.", { coutCommande: "Invalide." });
@@ -108,14 +109,19 @@ export async function corrigerVenteAction(venteId: string, fd: FormData): Promis
         dateVente: champ(fd, "dateVente"),
         zoneId: zone && zone !== "aucune" ? zone : null,
         coutCommandeCents: coutCommande,
+        canal: champ(fd, "canal") || null,
         repercuterStock: fd.get("repercuterStock") === "on",
         lignes: lignesCorrection(fd),
       },
       u,
+      u.espace,
     );
-    revalidatePath("/pm", "layout");
-    revalidatePath("/fidelite", "layout");
-    envoyerEnsuite({ venteId });
+    revalidatePath(`/${u.espace}`, "layout");
+    revalidatePath("/tableau-de-bord");
+    if (u.espace === "pm") {
+      revalidatePath("/fidelite", "layout");
+      envoyerEnsuite({ venteId });
+    }
     return { ok: true, message: "Vente corrigée. Journal, indicateurs et stock sont à jour." };
   });
 }
@@ -137,9 +143,23 @@ export async function annulerVenteAction(venteId: string, fd: FormData, espace: 
 export async function reglerVenteAction(venteId: string, fd: FormData, espace: string = "pm"): Promise<Resultat> {
   return executer(async () => {
     const u = await verifierEspaceAdmin(espace);
-    await reglerVente(venteId, champ(fd, "date"), u, u.espace);
+    const moyen = champ(fd, "moyen");
+    await reglerVente(venteId, champ(fd, "date"), u, u.espace, moyen && moyen !== "aucun" ? moyen : null);
     revalidatePath(`/${u.espace}`, "layout");
     return { ok: true, message: "Règlement enregistré : l'encaissement entre dans le fonds de roulement à sa date." };
+  });
+}
+
+/** Corrige ou retire le règlement d'une vente déjà réglée. */
+export async function modifierReglementAction(venteId: string, fd: FormData, espace: string = "pm"): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    const retirer = fd.get("nonReglee") === "on";
+    const moyen = champ(fd, "moyen");
+    await modifierReglement(venteId, { date: retirer ? null : champ(fd, "date"), moyen: moyen && moyen !== "aucun" ? moyen : null }, u, u.espace);
+    revalidatePath(`/${u.espace}`, "layout");
+    revalidatePath("/tableau-de-bord");
+    return { ok: true, message: retirer ? "Vente remise en « non réglée » : l'encaissement est retiré." : "Règlement corrigé." };
   });
 }
 

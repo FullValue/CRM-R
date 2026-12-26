@@ -5,7 +5,7 @@ import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { bpVersPourcent, euros } from "@/lib/argent";
 import { EntetePage, Section } from "@/components/entete-page";
-import { EditerDetail, EditerParticipant, EditerPoste } from "@/components/amari/parametres";
+import { EditerDetail, EditerParticipant, EditerPoste, SupprimerParametre } from "@/components/amari/parametres";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -83,7 +83,10 @@ export default async function Parametres({ params }: { params: Promise<{ espace:
                       Dépensé <strong className="tabular-nums">{euros(parParticipant.get(p.id) ?? 0)}</strong>
                     </p>
                   </div>
-                  <EditerParticipant espace={espace} participant={p} />
+                  <div className="flex">
+                    <EditerParticipant espace={espace} participant={p} />
+                    <SupprimerParametre espace={espace} genre="participant" id={p.id} libelle={p.nom} />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -113,6 +116,7 @@ export default async function Parametres({ params }: { params: Promise<{ espace:
                   <CardAction className="flex items-center gap-1">
                     {poste.actif && <EditerDetail espace={espace} posteId={poste.id} postes={refsPostes} participants={refsParticipants} />}
                     <EditerPoste espace={espace} poste={poste} />
+                    <SupprimerParametre espace={espace} genre="poste" id={poste.id} libelle={poste.libelle} />
                   </CardAction>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -139,7 +143,7 @@ export default async function Parametres({ params }: { params: Promise<{ espace:
                           <TableHead>Détail</TableHead>
                           <TableHead>Répartition</TableHead>
                           <TableHead className="text-right">Dépensé</TableHead>
-                          <TableHead className="w-10" />
+                          <TableHead className="w-20" />
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -164,7 +168,10 @@ export default async function Parametres({ params }: { params: Promise<{ espace:
                                 ))}
                             </TableCell>
                             <TableCell className="align-top">
-                              <EditerDetail espace={espace} posteId={poste.id} postes={refsPostes} participants={refsParticipants} detail={d} />
+                              <div className="flex justify-end">
+                                <EditerDetail espace={espace} posteId={poste.id} postes={poste.actif ? refsPostes : [...refsPostes, { id: poste.id, libelle: poste.libelle }]} participants={refsParticipants} detail={d} />
+                                <SupprimerParametre espace={espace} genre="detail" id={d.id} libelle={d.libelle} />
+                              </div>
                             </TableCell>
                           </TableRow>
                         ))}

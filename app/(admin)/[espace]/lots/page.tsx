@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Jauge } from "@/components/jauge";
 import { fraisAnnexes } from "@/lib/calcul/lots";
-import { AnnulerLot, NouveauLot, TransfertMarque } from "@/components/lots/formulaires";
+import { AnnulerLot, ModifierLot, NouveauLot, TransfertMarque } from "@/components/lots/formulaires";
 import type { OptionFormat } from "@/components/lots/choix-format";
 
 export const metadata: Metadata = { title: "Commandes et séries" };
@@ -84,7 +84,7 @@ export default async function Lots({ params }: { params: Promise<{ espace: strin
             {lots.map((lot) => {
               const qte = lot.lignes.reduce((a, l) => a + l.quantite, 0);
               const sortis = lot.lignes.reduce((a, l) => a + l.quantite - l.restant, 0);
-              const annulable = lot.statut === "ACTIF" && lot.type !== "TRANSFERT" && sortis === 0;
+              const annulable = lot.statut === "ACTIF" && sortis === 0;
               return (
                 <Card key={lot.id} className="gap-0 overflow-hidden p-0" data-annule={lot.statut === "ANNULE" || undefined}>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b p-4">
@@ -106,7 +106,24 @@ export default async function Lots({ params }: { params: Promise<{ espace: strin
                       <Jauge couvertCents={sortis} totalCents={qte} libelle={`Écoulement du lot ${lot.numero}`} compacte unites />
                       <p className="mt-1 text-xs text-muted-foreground tabular-nums">{nombre(sortis)} / {nombre(qte)} unité(s) sorties</p>
                     </div>
-                    {annulable && <AnnulerLot espace={espace} lotId={lot.id} numero={lot.numero} />}
+                    {lot.statut === "ACTIF" && (
+                      <div className="flex items-center">
+                        <ModifierLot
+                          espace={espace}
+                          options={options}
+                          aujourdhui={auj}
+                          lot={{
+                            id: lot.id, numero: lot.numero, type: lot.type, dateLot: lot.dateLot, fournisseur: lot.fournisseur, fraisCents: lot.fraisCents, note: lot.note,
+                            lignes: lot.lignes.map((l) => ({
+                              id: l.id, formatId: l.formatId, libelle: `${l.format.reference.libelle} · ${l.format.libelle}`, quantite: l.quantite, sorties: l.quantite - l.restant,
+                              coutAchatCents: l.coutAchatCents, coutJusCents: l.coutJusCents, coutFlaconnageCents: l.coutFlaconnageCents, coutAutresCents: l.coutAutresCents,
+                              fraisAchatCents: l.fraisAchatCents, fraisJusCents: l.fraisJusCents, fraisFlaconnageCents: l.fraisFlaconnageCents, fraisAutresCents: l.fraisAutresCents,
+                            })),
+                          }}
+                        />
+                        {annulable && <AnnulerLot espace={espace} lotId={lot.id} numero={lot.numero} transfert={lot.type === "TRANSFERT"} />}
+                      </div>
+                    )}
                   </div>
                   <Table>
                     <TableHeader>

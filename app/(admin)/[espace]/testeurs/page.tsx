@@ -9,7 +9,7 @@ import { Indicateur } from "@/components/indicateur";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Jauge } from "@/components/jauge";
-import { NouveauTesteur, RetirerTesteur, type OptionTesteur } from "@/components/lots/formulaires";
+import { ModifierTesteur, NouveauTesteur, RemettreTesteur, RetirerTesteur, SupprimerTesteur, type OptionTesteur } from "@/components/lots/formulaires";
 import { coutsTesteurs } from "@/lib/requetes/couts-testeurs";
 import { mlPreleves } from "@/lib/requetes/decantes";
 import { resteDecantableMl, volumeTesteurMl } from "@/lib/calcul/decantes";
@@ -83,9 +83,13 @@ export default async function Testeurs({ params }: { params: Promise<{ espace: s
                 {x.couverture.amortiLe && <p className="mt-1 text-xs text-muted-foreground">Amorti le {dateCourte(x.couverture.amortiLe)}</p>}
               </TableCell>
               <TableCell>
-                {x.statut === "ACTIF" && (
+                <div className="flex items-center justify-end">
+                {x.statut === "ACTIF" ? (
                   <RetirerTesteur espace={espace} id={x.id} libelle={x.reference.libelle} aujourdhui={auj} depuis={x.dateMiseEnPlace} vide={resteDecantableMl(volumeTesteurMl(x.format), preleves.get(x.id) ?? 0) === 0} />
-                )}
+                ) : <RemettreTesteur espace={espace} id={x.id} libelle={x.reference.libelle} />}
+                  <ModifierTesteur espace={espace} aujourdhui={auj} t={{ id: x.id, libelle: x.reference.libelle, dateMiseEnPlace: x.dateMiseEnPlace, emplacement: x.emplacement, note: x.note, coutCents: x.coutCents }} />
+                  <SupprimerTesteur espace={espace} id={x.id} libelle={x.reference.libelle} actif={x.statut === "ACTIF"} />
+                </div>
               </TableCell>
             </TableRow>
           ))}

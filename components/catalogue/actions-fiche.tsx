@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { toast } from "sonner";
-import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon, PlusIcon, ArrowDownUpIcon, TagIcon } from "lucide-react";
+import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon, PlusIcon, ArrowDownUpIcon, TagIcon, Trash2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -16,15 +16,20 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { DialogueFormulaire } from "@/components/dialogue-formulaire";
+import { BoutonAction } from "@/components/fidelite/gestes";
 import { ChampSelect, ChampTexte, ChampZoneTexte } from "@/components/champs";
-import { centsVersSaisie } from "@/lib/argent";
+import { centsVersSaisie, euros } from "@/lib/argent";
 import {
   ajouterFormat,
   ajouterPrixTouche,
   basculerArchivageReference,
   modifierFormat,
+  modifierPrixTouche,
   modifierReference,
   mouvementStockManuel,
+  supprimerFormatAction,
+  supprimerPrixTouche,
+  supprimerReferenceAction,
 } from "@/app/actions/catalogue";
 
 export function ModifierReference({
@@ -32,7 +37,7 @@ export function ModifierReference({
   reference,
 }: {
   espace: string;
-  reference: { id: string; libelle: string; marque: string | null; famille: string | null; notesTete: string | null; notesCoeur: string | null; notesFond: string | null; accords: string | null; description: string | null };
+  reference: { id: string; code: string; libelle: string; marque: string | null; famille: string | null; notesTete: string | null; notesCoeur: string | null; notesFond: string | null; accords: string | null; description: string | null };
 }) {
   return (
     <DialogueFormulaire
@@ -46,7 +51,10 @@ export function ModifierReference({
       description="Séparez les notes par des virgules. Laissez la famille vide pour la déduire des notes."
       action={(fd) => modifierReference(espace, reference.id, fd)}
     >
-      <ChampTexte nom="libelle" libelle="Nom" defaultValue={reference.libelle} required />
+      <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+        <ChampTexte nom="libelle" libelle="Nom" defaultValue={reference.libelle} required />
+        <ChampTexte nom="code" libelle="Code de référence" defaultValue={reference.code} required />
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <ChampTexte nom="marque" libelle="Marque" defaultValue={reference.marque ?? ""} placeholder="Ex. Xerjoff" />
         <ChampTexte nom="famille" libelle="Famille olfactive" defaultValue={reference.famille ?? ""} placeholder="Boisé, floral… (auto si vide)" />
@@ -99,6 +107,47 @@ export function ArchiverReference({ espace, id, etat, nbVentes }: { espace: stri
   );
 }
 
+export function SupprimerReference({ espace, id, libelle }: { espace: string; id: string; libelle: string }) {
+  return (
+    <BoutonAction
+      variant="outline"
+      className="text-destructive"
+      action={() => supprimerReferenceAction(espace, id)}
+      redirection={`/${espace}/catalogue`}
+      confirmer={{ titre: `Supprimer « ${libelle} » ?`, texte: "Le produit, ses formats et son stock disparaissent définitivement. Possible seulement s'il n'a jamais été vendu, commandé ni mis en testeur : sinon, archivez-le.", bouton: "Supprimer définitivement" }}
+    >
+      <Trash2Icon /> Supprimer
+    </BoutonAction>
+  );
+}
+
+export function SupprimerFormat({ espace, format }: { espace: string; format: { id: string; libelle: string } }) {
+  return (
+    <BoutonAction
+      variant="ghost"
+      size="icon-sm"
+      className="text-destructive"
+      aria-label={`Supprimer le format ${format.libelle}`}
+      title="Supprimer ce format"
+      action={() => supprimerFormatAction(espace, format.id)}
+      confirmer={{ titre: `Supprimer le format ${format.libelle} ?`, texte: "Le format et son stock disparaissent définitivement. S'il a déjà été vendu ou commandé, archivez-le plutôt depuis « Modifier ».", bouton: "Supprimer définitivement" }}
+    >
+      <Trash2Icon />
+    </BoutonAction>
+  );
+}
+
+/** Quantités présentes à la création d'un produit ou d'un format. */
+export function ChampsStockDepart({ espace }: { espace: string }) {
+  if (espace !== "pm") return <ChampTexte nom="stockDepart" libelle="Stock de départ" inputMode="numeric" placeholder="0" aide="Unités déjà en stock." />;
+  return (
+    <>
+      <ChampTexte nom="stockDepart" libelle="Stock au dépôt" inputMode="numeric" placeholder="0" />
+      <ChampTexte nom="stockCamion" libelle="Stock dans le camion" inputMode="numeric" placeholder="0" />
+    </>
+  );
+}
+
 function ChampsFormat({ f }: { f?: { libelle: string; sku: string; prixVenteCents: number; contenanceMl: number | null } }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -122,6 +171,9 @@ export function AjouterFormat({ espace, referenceId }: { espace: string; referen
       action={(fd) => ajouterFormat(espace, referenceId, fd)}
     >
       <ChampsFormat />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <ChampsStockDepart espace={espace} />
+      </div>
     </DialogueFormulaire>
   );
 }
@@ -130,7 +182,7 @@ export function ModifierFormat({ espace, format }: { espace: string; format: { i
   return (
     <DialogueFormulaire
       declencheur={
-        <Button size="icon-sm" variant="ghost" aria-label={`Modifier le format ${format.libelle}`}>
+        <Button size="icon-sm" variant="ghost" aria-label={`Modifier le format ${format.libelle}`} title="Modifier le nom, le prix, le SKU…">
           <PencilIcon />
         </Button>
       }
@@ -169,7 +221,7 @@ export function MouvementStock({
     <DialogueFormulaire
       declencheur={
         declencheur ?? (
-          <Button size="icon-sm" variant="ghost" aria-label={`Modifier le stock ${format.libelle}`}>
+          <Button size="icon-sm" variant="ghost" aria-label={`Ajouter ou retirer du stock ${format.libelle}`} title="Ajouter ou retirer du stock">
             <ArrowDownUpIcon />
           </Button>
         )
@@ -221,5 +273,33 @@ export function NouveauPrixTouche({ espace, referenceId, formats }: { espace: st
       />
       <ChampTexte nom="cout" libelle="Coût unitaire (€)" inputMode="decimal" required placeholder="13,00" />
     </DialogueFormulaire>
+  );
+}
+
+export function ModifierPrixTouche({ espace, prix }: { espace: string; prix: { id: string; coutCents: number } }) {
+  return (
+    <DialogueFormulaire
+      declencheur={<Button size="icon-sm" variant="ghost" aria-label={`Corriger le prix de touche ${euros(prix.coutCents)}`}><PencilIcon /></Button>}
+      titre="Corriger le prix de touche"
+      description="Pour une erreur de saisie : la date ne change pas et les ventes déjà faites gardent leur coût. Si le prix d'achat a changé, ajoutez plutôt un nouveau prix de touche."
+      action={(fd) => modifierPrixTouche(espace, prix.id, fd)}
+    >
+      <ChampTexte nom="cout" libelle="Coût unitaire (€)" inputMode="decimal" defaultValue={centsVersSaisie(prix.coutCents)} required />
+    </DialogueFormulaire>
+  );
+}
+
+export function SupprimerPrixTouche({ espace, prix }: { espace: string; prix: { id: string; coutCents: number } }) {
+  return (
+    <BoutonAction
+      variant="ghost"
+      size="icon-sm"
+      className="text-destructive"
+      aria-label={`Supprimer le prix de touche ${euros(prix.coutCents)}`}
+      action={() => supprimerPrixTouche(espace, prix.id)}
+      confirmer={{ titre: "Supprimer ce prix de touche ?", texte: "Le prix précédent, s'il existe, s'appliquera aux prochaines ventes. Les ventes déjà faites gardent leur coût.", bouton: "Supprimer" }}
+    >
+      <Trash2Icon />
+    </BoutonAction>
   );
 }

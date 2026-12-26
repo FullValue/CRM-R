@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { horodatage } from "@/lib/dates";
 import { ESPACES, estEspace } from "@/lib/domaine";
 import { EntetePage } from "@/components/entete-page";
-import { ActivationUtilisateur, EditerUtilisateur } from "@/components/admin";
+import { ActivationUtilisateur, EditerUtilisateur, SupprimerUtilisateur } from "@/components/admin";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -60,7 +60,7 @@ export default async function Utilisateurs() {
                   <TableCell>
                     <div className="flex items-center justify-end gap-1">
                       <EditerUtilisateur u={{ id: u.id, nom: u.nom, email: u.email, role: u.role, gestionnaire: u.gestionnaire, prixModifiable: u.prixModifiable, espaces }} />
-                      {u.id !== moi.id && <ActivationUtilisateur id={u.id} actif={u.actif} />}
+                      {u.id !== moi.id && <><ActivationUtilisateur id={u.id} actif={u.actif} /><SupprimerUtilisateur id={u.id} nom={u.nom} /></>}
                     </div>
                   </TableCell>
                 </TableRow>
