@@ -4,7 +4,7 @@ import { EmblemeAmari, MotMarque } from "@/components/mot-marque";
 import Link from "next/link";
 import { LienRapide } from "@/components/lien-rapide";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRightIcon, BarChart3Icon, BookOpenIcon, BoxesIcon, CalculatorIcon, CalendarClockIcon, ChevronDownIcon,
   CoinsIcon, FileClockIcon, FileUpIcon, LayoutDashboardIcon, LogOutIcon, MapIcon, MenuIcon,
@@ -161,9 +161,10 @@ const MENU_LIVRAISON: Groupe[] = PLANIFICATION_LIVRAISONS ? MENUS.pm : [{ titre:
 ] }];
 
 /**
- * Espace « Carte de fidélité » : à côté des marques dans la barre du haut. Ce
- * n'est pas une activité (ni stock ni ventes propres) : il s'ouvre avec l'accès
- * à la Parfumerie Mobile, dont il suit les clients et les achats.
+ * Espace « Carte de fidélité » : un widget toujours visible dans la barre
+ * latérale (dans le menu, sur téléphone), pas un onglet du haut. Ce n'est pas
+ * une activité (ni stock ni ventes propres) : il s'ouvre avec l'accès à la
+ * Parfumerie Mobile, dont il suit les clients et les achats.
  */
 const FIDELITE = { segment: "fidelite", nom: "Carte de fidélité", accueil: "/fidelite" };
 const MENU_FIDELITE: Groupe[] = [
@@ -228,8 +229,6 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
   const afficherAdmin = gestionnaire && (segment === "admin" || (!espace && !enLivraison && !enFidelite));
   const titre = enLivraison ? "Livraison" : espace ? ESPACES[espace].nom : enFidelite ? FIDELITE.nom : segment === "admin" ? "Administration" : "Vue d’ensemble";
   const onglets = enLivraison ? ONGLETS_LIVRAISON : espace ? ONGLETS[espace] : enFidelite ? ONGLETS_FIDELITE : ongletsHorsEspace(espaces);
-  // « Carte de fidélité » se range juste après « Sans marque ».
-  const rangFidelite = espaces.includes("sansmarque") ? "sansmarque" : espaces.at(-1);
   const routeActive = [VUE_ENSEMBLE, ...groupes.flatMap((g) => g.liens), ...ADMIN.liens, ...onglets]
     .filter((l) => chemin === l.href || chemin.startsWith(`${l.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
@@ -297,6 +296,19 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
     );
   }
 
+  function widgetFidelite(fermer?: () => void) {
+    if (!livraisonPossible || menuReduit) return null;
+    return (
+      <LienRapide href={FIDELITE.accueil} data-palette="or" className="crm-fid-widget" aria-label={FIDELITE.nom} title={FIDELITE.nom} onClick={fermer} aria-current={enFidelite ? "true" : undefined}>
+        <i aria-hidden="true"><IdCardIcon /></i>
+        <span>
+          <strong>{FIDELITE.nom}</strong>
+          <small>Clients, points, cadeaux</small>
+        </span>
+      </LienRapide>
+    );
+  }
+
   const initiales = nom.trim().split(/\s+/).slice(0, 2).map((mot) => mot[0]).join("").toUpperCase();
   return (
     <PalettesContext.Provider value={palettes}>
@@ -309,6 +321,7 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
             {espace === "pm" ? <span className="crm-brand-sous">Parfumerie</span> : enFidelite ? <span className="crm-brand-sous">Fidélité</span> : !enLivraison && (espace === "maya" || espace === "amari") ? <MotMarque marque={espace} /> : espace === "sansmarque" && !enLivraison ? <span className="crm-brand-long">Sans marque</span> : <span className="crm-brand-long">CRM centralisé</span>}<span className="crm-brand-court" aria-hidden="true">CRM</span>
           </Link>
           {navigation()}
+          {widgetFidelite()}
           <button type="button" className="crm-nav-link crm-collapse" aria-label={replie ? "Déplier le menu" : "Réduire le menu"} onClick={() => setReplie(!replie)} aria-expanded={!replie}>
             {replie ? <PanelLeftOpenIcon aria-hidden="true" /> : <PanelLeftCloseIcon aria-hidden="true" />}
             <span>Réduire le menu</span>
@@ -324,6 +337,7 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
                 <SheetContent side="bottom" className="crm-mobile-sheet" aria-describedby={undefined} showCloseButton={false}>
                   <FeuilleGlissante onFermer={() => setMenuMobile(false)}>
                     <SheetTitle className="crm-brand">{enLivraison ? "Mode livraison" : "CRM centralisé"}</SheetTitle>
+                    {widgetFidelite(() => setMenuMobile(false))}
                     {navigation(() => setMenuMobile(false))}
                   </FeuilleGlissante>
                 </SheetContent>
@@ -332,16 +346,9 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
 
             <nav className="crm-workspaces" aria-label="Changer d’espace">
               {espaces.map((e) => (
-                <Fragment key={e}>
-                  <LienRapide href={ACCUEILS[e]} data-palette={palettes[e]} className="crm-workspace-link" aria-current={espace === e ? "true" : undefined}>
-                    <i aria-hidden="true" /> {ESPACES[e].nom}
-                  </LienRapide>
-                  {livraisonPossible && e === rangFidelite && (
-                    <LienRapide href={FIDELITE.accueil} data-palette="or" className="crm-workspace-link" aria-current={enFidelite ? "true" : undefined}>
-                      <i aria-hidden="true" /> {FIDELITE.nom}
-                    </LienRapide>
-                  )}
-                </Fragment>
+                <LienRapide key={e} href={ACCUEILS[e]} data-palette={palettes[e]} className="crm-workspace-link" aria-current={espace === e ? "true" : undefined}>
+                  <i aria-hidden="true" /> {ESPACES[e].nom}
+                </LienRapide>
               ))}
             </nav>
             <div className="crm-mobile-spaces">
@@ -356,7 +363,6 @@ export function CadreCRM({ nom, email, espaces, gestionnaire, palettesInitiales,
                   {espaces.map((e) => (
                     <DropdownMenuItem key={e} asChild><Link href={ACCUEILS[e]} aria-current={espace === e ? "true" : undefined}>{ESPACES[e].nom}</Link></DropdownMenuItem>
                   ))}
-                  {livraisonPossible && <DropdownMenuItem asChild><Link href={FIDELITE.accueil} aria-current={enFidelite ? "true" : undefined}>{FIDELITE.nom}</Link></DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
