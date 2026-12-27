@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { vientDuMobile } from "@/lib/ventes-mobile";
 import { euros } from "@/lib/argent";
 import { aujourdhui, dateCourte, type Periode } from "@/lib/dates";
 import { CANAUX, ESPACES, type EspaceId } from "@/lib/domaine";
@@ -80,7 +81,7 @@ export async function JournalMarque({ espace, periode }: { espace: EspaceId; per
                     </div>
                   ))}
                 </TableCell>
-                <TableCell><Badge variant="secondary">{CANAUX[v.canal as keyof typeof CANAUX] ?? v.canal}</Badge></TableCell>
+                <TableCell><Badge variant="secondary">{CANAUX[v.canal as keyof typeof CANAUX] ?? v.canal}</Badge>{vientDuMobile(v) && <div className="mt-1 text-xs text-muted-foreground">Parfumerie Mobile</div>}</TableCell>
                 <TableCell className="text-right tabular-nums">{euros(v.montantCents)}</TableCell>
                 <TableCell>
                   <ActionsJournal vente={v} aujourdhui={auj} espace={espace} />

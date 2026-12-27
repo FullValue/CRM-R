@@ -73,7 +73,7 @@ export default async function PageCarteClient({ params }: { params: Promise<{ id
               {c.mouvements.map((m) => (
                 <TableRow key={m.id}>
                   <TableCell>
-                    {m.venteId ? <Link href={`/pm/ventes/${m.venteId}`} className="font-medium hover:underline">{m.libelle}</Link> : <span className="font-medium">{m.libelle}</span>}
+                    {m.venteId ? <Link href={`/${m.vente?.activiteId ?? "pm"}/ventes/${m.venteId}`} className="font-medium hover:underline">{m.libelle}</Link> : <span className="font-medium">{m.libelle}</span>}
                     <div className="text-xs text-muted-foreground">{TYPES_POINTS[m.type] ?? m.type}, {horodatage(m.createdAt)}{m.auteurNom ? `, ${m.auteurNom}` : ""}</div>
                   </TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">{m.points > 0 ? "+" : ""}{nombre(m.points)}</TableCell>

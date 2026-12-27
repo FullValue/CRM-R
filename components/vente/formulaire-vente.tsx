@@ -358,10 +358,17 @@ export function FormulaireVente({
           <span className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-50 animate-in zoom-in-50 duration-500"><CheckCircle2Icon className="size-10 text-emerald-600" /></span>
           <CardTitle className="text-xl">{succes.statut === "deja" ? "Vente déjà enregistrée" : "Vente enregistrée"}</CardTitle>
           <CardDescription>
-            Référence de la vente <span className="font-mono font-semibold text-foreground">{succes.numero}</span> · total {euros(succes.montantCents)}
+            {succes.ventes.length > 1 ? "Références" : "Référence de la vente"} <span className="font-mono font-semibold text-foreground">{succes.numero}</span> · total {euros(succes.montantCents)}
           </CardDescription>
         </CardHeader>
         <CardContent className="text-center text-sm text-muted-foreground">
+          {succes.ventes.some((v) => v.espace !== "pm") && (
+            <ul className="mx-auto mb-3 max-w-xs space-y-1 text-foreground" aria-label="Chiffre d'affaires par espace">
+              {succes.ventes.map((v) => (
+                <li key={v.venteId} className="flex justify-between gap-4"><span>CA {ESPACES[v.espace].nom}</span><span className="tabular-nums">{euros(v.montantCents)}</span></li>
+              ))}
+            </ul>
+          )}
           {succes.fidelite && <p className="mb-3 text-lg font-semibold text-foreground">+{succes.fidelite.gagnes} points de fidélité, {succes.fidelite.points} au total</p>}
           {succes.statut === "deja" ? "La relance a retrouvé la vente existante : aucun doublon, aucun mouvement de stock supplémentaire." : "Le journal, le stock et les indicateurs sont à jour."}
         </CardContent>
@@ -413,7 +420,7 @@ export function FormulaireVente({
           />
           <FieldDescription>
             {source === "CAMION" ? "Vente en direct : les articles sortent du camion." : "Les articles sortent du point de stockage, comme une commande du site."}
-            {" "}Les parfums Maison Maya, Amari et Sans marque sortent du stock de leur marque.
+            {" "}Les parfums Maison Maya, Amari et Sans marque sortent du stock de leur marque et comptent dans son chiffre d&apos;affaires.
           </FieldDescription>
         </Field>
 

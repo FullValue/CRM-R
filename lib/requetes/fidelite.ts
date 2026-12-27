@@ -53,7 +53,7 @@ export async function detailCarte(id: string) {
     where: { id, activiteId },
     include: {
       client: { select: { id: true, nom: true } }, recompenses: { orderBy: { debloqueeLe: "desc" } }, _count: { select: { appareils: true } },
-      mouvements: { orderBy: { createdAt: "desc" }, take: 50 }, envois: { orderBy: { prevuLe: "desc" }, take: 30 },
+      mouvements: { orderBy: { createdAt: "desc" }, take: 50, include: { vente: { select: { activiteId: true } } } }, envois: { orderBy: { prevuLe: "desc" }, take: 30 },
     },
   });
   if (!c) return null;

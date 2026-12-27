@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { euros, pourcent } from "@/lib/argent";
 import { aujourdhui, dateCourte, horodatage } from "@/lib/dates";
 import { CANAUX, ETATS_LIVRAISON, ETATS_OPERATION_SYNC, PROVENANCES_ZONE, SOURCES_COUT, STOCK_SYNC } from "@/lib/domaine";
+import { vientDuMobile } from "@/lib/ventes-mobile";
 import { rentabiliteVente } from "@/lib/calcul/vente";
 import { EntetePage, Section } from "@/components/entete-page";
 import { AnnulerVente, CorrigerVente, LivraisonVente, ModifierReglement, ReglerVente, SupprimerVente } from "@/components/vente/actions-vente";
@@ -35,7 +36,7 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
   const pm = espace === "pm";
   const v = await prisma.vente.findFirst({
     where: { id, activiteId: espace },
-    include: { lignes: { include: { consommations: { include: { ligneLot: { include: { lot: true } } } } } }, vendeur: true, auteur: true, corrections: { orderBy: { createdAt: "desc" } } },
+    include: { fiche: { select: { activiteId: true } }, lignes: { include: { consommations: { include: { ligneLot: { include: { lot: true } } } } } }, vendeur: true, auteur: true, corrections: { orderBy: { createdAt: "desc" } } },
   });
   if (!v) notFound();
   const [zones, flux, ops] = await Promise.all([
@@ -95,12 +96,12 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
           </CardHeader>
           <CardContent>
             <dl className="grid gap-4 sm:grid-cols-3">
-              <Info label="Client">{v.clientId ? <Link href={`/${espace}/clients/${v.clientId}`} className="hover:underline">{v.client}</Link> : v.client}</Info>
+              <Info label="Client">{v.clientId ? <Link href={`/${v.fiche?.activiteId ?? espace}/clients/${v.clientId}`} className="hover:underline">{v.client}</Link> : v.client}</Info>
               <Info label="Date de vente">{dateCourte(v.dateVente)}</Info>
               <Info label="Saisie le">{horodatage(v.saisieLe)}</Info>
               <Info label="Vendeur">{v.vendeur.nom}</Info>
               <Info label="Saisi par">{v.auteur.nom}</Info>
-              <Info label="Canal">{CANAUX[v.canal as keyof typeof CANAUX] ?? v.canal}</Info>
+              <Info label="Canal">{CANAUX[v.canal as keyof typeof CANAUX] ?? v.canal}{vientDuMobile(v) && " · Parfumerie Mobile"}</Info>
               {pm && <Info label="Zone de vente">{v.zoneLibelle ?? "Zone non renseignée"}</Info>}
               {pm && <Info label="Provenance de la zone">{PROVENANCES_ZONE[v.zoneProvenance as keyof typeof PROVENANCES_ZONE]}</Info>}
               <Info label="Règlement">{v.regleeLe ? `Réglée le ${dateCourte(v.regleeLe)}` : "Non réglée"}</Info>

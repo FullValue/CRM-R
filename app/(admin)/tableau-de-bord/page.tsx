@@ -7,7 +7,7 @@ import { exigerDeverrouille } from "@/lib/auth/pin";
 import { prisma } from "@/lib/db";
 import { euros } from "@/lib/argent";
 import { ajouterJours, aujourdhui, horodatage, jourMois, resoudrePeriode } from "@/lib/dates";
-import { CANAUX, ESPACES, MARQUES_MAISON, estEspace, type EspaceId } from "@/lib/domaine";
+import { CANAUX, ESPACES, estEspace, type EspaceId } from "@/lib/domaine";
 import { lireReglages } from "@/lib/reglages";
 import { EntetePage, Section } from "@/components/entete-page";
 import { BarreFiltres } from "@/components/filtres";
@@ -81,17 +81,13 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
       _sum: { montantCents: true },
       _count: { _all: true },
     }),
-    // Produits des marques maison vendus par la Parfumerie Mobile : transférés dans
-    // son stock (lots de transfert), ou pris directement dans celui de la marque.
+    // Produits Maison Maya / Amari revendus par la Parfumerie Mobile (lots de transfert).
     filtre.includes("pm")
-      ? Promise.all([prisma.consommationLot.findMany({
+      ? prisma.consommationLot.findMany({
           where: { ligneLot: { lot: { type: "TRANSFERT" } }, ligneVente: { vente: { activiteId: "pm", statut: "CONFIRMEE", dateVente: { gte: periode.debut, lte: periode.fin } } } },
           select: { quantite: true, ligneVente: { select: { prixUnitaireCents: true } } },
-        }), prisma.ligneVente.findMany({
-          where: { format: { activiteId: { in: [...MARQUES_MAISON] } }, vente: { activiteId: "pm", statut: "CONFIRMEE", dateVente: { gte: periode.debut, lte: periode.fin } } },
-          select: { quantite: true, prixUnitaireCents: true },
-        })])
-      : null,
+        })
+      : [],
     prisma.journalAudit.findMany({
       where: { activiteId: { in: filtre }, NOT: { action: { startsWith: "connexion." } } },
       orderBy: { createdAt: "desc" },
@@ -127,8 +123,7 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
   }
   const caTotal = [...caParEspace.values()].reduce((a, e) => a + e.ca, 0);
   const nbVentes = [...caParEspace.values()].reduce((a, e) => a + e.nb, 0);
-  const [transferes, directs] = maisonParPm ?? [[], []];
-  const maisonCents = transferes.reduce((a, c) => a + c.quantite * (c.ligneVente?.prixUnitaireCents ?? 0), 0) + directs.reduce((a, l) => a + l.quantite * l.prixUnitaireCents, 0);
+  const maisonCents = maisonParPm.reduce((a, c) => a + c.quantite * (c.ligneVente?.prixUnitaireCents ?? 0), 0);
   const detailCanaux = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([c, v]) => `${CANAUX[c as keyof typeof CANAUX] ?? c} ${euros(v)}`).join(" · ");
   // Le détail d'une carte s'ouvre sur la même période que la vue d'ensemble.
   const suitePeriode = new URLSearchParams(Object.entries({ periode: sp.periode, du: sp.du, au: sp.au }).filter((e): e is [string, string] => !!e[1])).toString();
@@ -222,7 +217,7 @@ export default async function VueEnsemble({ searchParams }: { searchParams: Prom
                 detail={[
                   x ? `${x.nb} vente(s)` : "Aucune vente sur la période",
                   x ? detailCanaux(x.canaux) : "",
-                  e === "pm" && maisonCents > 0 ? `dont ${euros(maisonCents)} de produits des marques maison` : "",
+                  e === "pm" && maisonCents > 0 ? `dont ${euros(maisonCents)} de produits Maya / Amari` : "",
                 ].filter(Boolean).join(" · ")}
                 lien={lienVentes[e]}
               />

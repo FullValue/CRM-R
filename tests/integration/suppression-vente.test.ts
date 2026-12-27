@@ -48,8 +48,9 @@ describe("supprimer une vente", () => {
     await creerLot("maya", { type: "PRODUCTION", dateLot: auj, fournisseur: null, fraisCents: 0, note: null, lignes: [{ formatId: ids.maya, quantite: 5, coutJusCents: 700, coutFlaconnageCents: 0, coutAutresCents: 0 }] }, admin);
     const avant = await etat("maya");
     const v = await enregistrerVente(vente([ligne("maya"), ligne("pm")]), admin);
-    await expect(supprimerVente(v.venteId, { retourStock: true }, admin, "maya")).rejects.toThrow("introuvable");
-    await supprimerVente(v.venteId, { retourStock: true }, admin);
+    const partMaya = v.ventes.find((x) => x.espace === "maya")!;
+    await expect(supprimerVente(partMaya.venteId, { retourStock: true }, admin)).rejects.toThrow("introuvable");
+    await supprimerVente(partMaya.venteId, { retourStock: true }, admin, "maya");
     expect(await etat("maya")).toEqual(avant);
     expect(await prisma.ligneLot.findFirstOrThrow({ where: { formatId: ids.maya } })).toMatchObject({ quantite: 5, restant: 5 });
   });

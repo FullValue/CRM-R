@@ -3,6 +3,7 @@ import { prisma, estDoublon, type Tx } from "@/lib/db";
 import { journaliser } from "@/lib/audit";
 import { estClientDePassage, normaliserNomClient } from "@/lib/calcul/clients";
 import type { EspaceId } from "@/lib/domaine";
+import { SAISIES_MOBILE } from "@/lib/ventes-mobile";
 import { ErreurMetier } from "@/lib/services/resultat";
 import { DECLENCHEURS, ESPACE_FIDELITE, PALIERS_DEFAUT, SCENARIOS_DEFAUT, type Declencheur } from "./domaine";
 import { annulerPrevus, programmer } from "./messages";
@@ -109,12 +110,15 @@ export async function inscrire(saisie: SaisieInscription, options: { source?: "S
   }
 }
 
+/** Panier de plusieurs ventes : seule la dernière créditée écrit au client, avec les points de toutes. */
+type AnnoncePoints = { silencieux?: boolean; dejaGagnes?: number };
+
 /**
  * Ajoute ou retire des points, débloque ou retire les cadeaux correspondants et
  * programme les messages. Idempotent par `cleUnique`. Un cadeau déjà remis au
  * client n'est jamais repris.
  */
-export async function crediter(tx: Tx, carteId: string, points: number, m: { type: string; libelle: string; cleUnique: string; venteId?: string | null; auteur?: Auteur }) {
+export async function crediter(tx: Tx, carteId: string, points: number, m: { type: string; libelle: string; cleUnique: string; venteId?: string | null; auteur?: Auteur } & AnnoncePoints) {
   // Écriture d'abord : en PostgreSQL, elle verrouille la carte pendant le calcul.
   const c = await tx.carteFidelite.update({ where: { id: carteId }, data: { majLe: new Date() } });
   if (points === 0 || (await tx.mouvementPoints.findUnique({ where: { cleUnique: m.cleUnique }, select: { id: true } }))) return null;
@@ -126,12 +130,12 @@ export async function crediter(tx: Tx, carteId: string, points: number, m: { typ
     data: { pointsTotal: r.total, pointsBase: r.base, tour: r.tour, ...(m.type === "ACHAT" && points > 0 ? { dernierAchatLe: new Date() } : {}) },
   });
   const enCours = pointsEnCours(r);
-  const contexte = { gagnes: points, points: undefined as number | undefined };
+  const contexte = { gagnes: points + (m.dejaGagnes ?? 0), points: undefined as number | undefined };
 
   if (points > 0) {
     if (m.type === "ACHAT") {
       await annulerPrevus(tx, carteId, ["PANIER_SITE", "INACTIVITE", "PROCHE_PALIER"]);
-      await programmer(tx, c, "ACHAT", `achat:${m.cleUnique}`, contexte);
+      if (!m.silencieux) await programmer(tx, c, "ACHAT", `achat:${m.cleUnique}`, contexte);
     }
     const existantes = await tx.recompenseFidelite.findMany({ where: { carteId } });
     for (const { palier, tour } of r.acquis) {
@@ -144,7 +148,7 @@ export async function crediter(tx: Tx, carteId: string, points: number, m: { typ
       await programmer(tx, c, "PALIER_ATTEINT", `palier:${rec.id}`, { cadeau: dansPhrase(palier.libelle) });
     }
     const suivant = prochainPalier(enCours, paliers);
-    if (suivant) await programmer(tx, c, "PROCHE_PALIER", `proche:${carteId}:${suivant.palier.id}:${r.tour}`, { points: suivant.manquants });
+    if (suivant && !m.silencieux) await programmer(tx, c, "PROCHE_PALIER", `proche:${carteId}:${suivant.palier.id}:${r.tour}`, { points: suivant.manquants });
   } else {
     await tx.recompenseFidelite.updateMany({
       where: { carteId, statut: "DISPONIBLE", OR: [{ tour: { gt: r.tour } }, { tour: r.tour, points: { gt: enCours } }] },
@@ -160,13 +164,13 @@ export async function crediter(tx: Tx, carteId: string, points: number, m: { typ
  * annulation ou changement de client. Appelé dans la transaction de la vente ;
  * sans carte, ne fait rien.
  */
-export async function alignerPointsVente(tx: Tx, venteId: string, auteur: Auteur = null) {
+export async function alignerPointsVente(tx: Tx, venteId: string, auteur: Auteur = null, annonce: AnnoncePoints = {}) {
   const v = await tx.vente.findUnique({ where: { id: venteId }, include: { points: true, fiche: { include: { carte: true } } } });
   // Commande du site : ses points suivent le montant payé (commandes-site.ts), jamais les deux.
   if (!v || v.canal === "SHOPIFY") return null;
   const carte = v.fiche?.carte ?? null;
   if (!carte && v.points.length === 0) return null;
-  const programme = await tx.programmeFidelite.findUnique({ where: { activiteId: v.activiteId } });
+  const programme = await tx.programmeFidelite.findUnique({ where: { activiteId: carte?.activiteId ?? v.activiteId } });
   const attribues = new Map<string, number>();
   for (const p of v.points) attribues.set(p.carteId, (attribues.get(p.carteId) ?? 0) + p.points);
   const cible = v.statut === "CONFIRMEE" && programme ? pointsPourMontant(v.montantCents, programme.pointsParEuro) : 0;
@@ -182,7 +186,7 @@ export async function alignerPointsVente(tx: Tx, venteId: string, auteur: Auteur
       const premier = !v.points.some((p) => p.carteId === carte.id);
       const r = await crediter(tx, carte.id, ecart, {
         type: v.statut === "ANNULEE" ? "ANNULATION" : premier ? "ACHAT" : "CORRECTION",
-        libelle: `Achat ${v.numero}`, cleUnique: `vente:${v.id}:${v.points.length}`, venteId, auteur,
+        libelle: `Achat ${v.numero}`, cleUnique: `vente:${v.id}:${v.points.length}`, venteId, auteur, ...annonce,
       });
       if (r) resultat = { carteId: carte.id, ...r };
     }
@@ -202,7 +206,7 @@ export async function lireCarteScannee(brut: string, activiteId: string = ESPACE
   const points = pointsEnCours({ total: c.pointsTotal, base: c.pointsBase, tour: c.tour });
   const depuis = new Date(Date.now() - 2 * 86_400_000);
   const ventes = await prisma.vente.findMany({
-    where: { activiteId, statut: "CONFIRMEE", canal: { not: "SHOPIFY" }, saisieLe: { gte: depuis }, points: { none: {} }, OR: [{ clientId: null }, { clientId: c.clientId }, { fiche: { carte: null } }] },
+    where: { AND: [activiteId === ESPACE_FIDELITE ? SAISIES_MOBILE : { activiteId }], statut: "CONFIRMEE", canal: { not: "SHOPIFY" }, saisieLe: { gte: depuis }, points: { none: {} }, OR: [{ clientId: null }, { clientId: c.clientId }, { fiche: { carte: null } }] },
     include: { lignes: { select: { quantite: true, referenceLibelle: true } } },
     orderBy: { saisieLe: "desc" },
     take: 6,
@@ -237,7 +241,7 @@ async function carteActive(tx: Tx, id: string) {
 export async function rattacherVente(carteId: string, venteId: string, auteur: NonNullable<Auteur>) {
   return prisma.$transaction(async (tx) => {
     const c = await carteActive(tx, carteId);
-    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: c.activiteId }, include: { points: { select: { id: true } }, fiche: { include: { carte: true } } } });
+    const v = await tx.vente.findFirst({ where: { id: venteId, ...(c.activiteId === ESPACE_FIDELITE ? SAISIES_MOBILE : { activiteId: c.activiteId }) }, include: { points: { select: { id: true } }, fiche: { include: { carte: true } } } });
     if (!v) throw new ErreurMetier("Vente introuvable.");
     if (v.statut !== "CONFIRMEE") throw new ErreurMetier("Cette vente est annulée.");
     if (v.canal === "SHOPIFY") throw new ErreurMetier("Les commandes du site donnent leurs points toutes seules.");

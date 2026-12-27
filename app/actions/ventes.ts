@@ -12,9 +12,17 @@ import { retirerTesteur } from "@/lib/services/lots";
 import { envoyerEnsuite } from "@/lib/fidelite/apres";
 import { MARQUES_MAISON } from "@/lib/domaine";
 
-/** Une vente de la Parfumerie Mobile peut toucher le stock des marques maison. */
+/** Une saisie dans la Parfumerie Mobile peut créer des ventes chez les marques maison. */
 function actualiserMarques() {
   for (const m of MARQUES_MAISON) revalidatePath(`/${m}`, "layout");
+}
+
+/** Une vente modifiée peut toucher une carte de fidélité, même celle d'une marque si elle a été saisie dans la Parfumerie Mobile. */
+function actualiserFidelite(ou?: { venteId: string }) {
+  actualiserMarques();
+  revalidatePath("/vendeur", "layout");
+  revalidatePath("/fidelite", "layout");
+  if (ou) envoyerEnsuite(ou);
 }
 
 const schemaVente = z.object({
@@ -75,9 +83,11 @@ export async function declarerVente(donnees: unknown): Promise<Resultat<IssueVen
     revalidatePath("/pm", "layout");
     revalidatePath("/vendeur", "layout");
     actualiserMarques();
+    revalidatePath("/tableau-de-bord");
     if (issue.fidelite) {
       revalidatePath("/fidelite", "layout");
-      envoyerEnsuite({ venteId: issue.venteId });
+      // La plus grosse vente du panier porte le message au client.
+      envoyerEnsuite({ venteId: issue.ventes.reduce((a, v) => (v.montantCents > a.montantCents ? v : a)).venteId });
     }
     return {
       ok: true,
@@ -126,11 +136,7 @@ export async function corrigerVenteAction(venteId: string, fd: FormData, espace:
     );
     revalidatePath(`/${u.espace}`, "layout");
     revalidatePath("/tableau-de-bord");
-    if (u.espace === "pm") {
-      actualiserMarques();
-      revalidatePath("/fidelite", "layout");
-      envoyerEnsuite({ venteId });
-    }
+    actualiserFidelite({ venteId });
     return { ok: true, message: "Vente corrigée. Journal, indicateurs et stock sont à jour." };
   });
 }
@@ -141,11 +147,7 @@ export async function annulerVenteAction(venteId: string, fd: FormData, espace: 
     await annulerVente(venteId, { motif: champ(fd, "motif"), retourStock: fd.get("retourStock") === "on" }, u, u.espace);
     revalidatePath(`/${u.espace}`, "layout");
     revalidatePath("/tableau-de-bord");
-    if (u.espace === "pm") {
-      actualiserMarques();
-      revalidatePath("/fidelite", "layout");
-      envoyerEnsuite({ venteId });
-    }
+    actualiserFidelite({ venteId });
     return { ok: true, message: "Vente annulée." };
   });
 }
@@ -157,12 +159,8 @@ export async function supprimerVenteAction(venteId: string, fd: FormData, espace
     const { numero, cartes } = await supprimerVente(venteId, { retourStock: fd.get("retourStock") === "on" }, u, u.espace);
     revalidatePath(`/${u.espace}`, "layout");
     revalidatePath("/tableau-de-bord");
-    if (u.espace === "pm") {
-      actualiserMarques();
-      revalidatePath("/vendeur", "layout");
-      revalidatePath("/fidelite", "layout");
-      for (const carteId of cartes) envoyerEnsuite({ carteId });
-    }
+    actualiserFidelite();
+    for (const carteId of cartes) envoyerEnsuite({ carteId });
     return { ok: true, message: `Vente ${numero} supprimée.` };
   });
   if (r.ok && depuisFiche) redirect(`/${espace}/ventes`);

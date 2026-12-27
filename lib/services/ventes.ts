@@ -14,6 +14,7 @@ import { consommerFifo, coutImpute, libererConsommations } from "./lots";
 import { ErreurMetier } from "./resultat";
 import { ficheDeVente } from "./clients";
 import { alignerPointsVente } from "@/lib/fidelite/cartes";
+import { auProrata, clesPanier, cleVente, repartirReglements, vientDuMobile } from "@/lib/ventes-mobile";
 
 export const ESPACE_VENTES = "pm";
 
@@ -64,9 +65,9 @@ export async function coutApplicable(tx: Tx, referenceId: string, formatId: stri
 }
 
 /**
- * D'où sort (et où revient) un article vendu : le camion n'existe que pour les
- * articles de la Parfumerie Mobile. Un parfum d'une marque maison sort du stock
- * de sa marque, quelle que soit l'origine choisie pour la vente.
+ * Où revient un article corrigé, annulé ou supprimé : le camion n'existe que
+ * pour les articles de la Parfumerie Mobile ; un parfum d'une marque maison
+ * retourne au stock de sa marque.
  */
 function lieuArticle(activiteFormat: string, sourceStock: string): Emplacement {
   return !estMarqueMaison(activiteFormat) && estEmplacement(sourceStock) ? sourceStock : "DEPOT";
@@ -148,13 +149,30 @@ function valider(s: SaisieVente, reglages: Awaited<ReturnType<typeof lireReglage
 }
 
 export type IssueVente = {
-  statut: "creee" | "deja"; venteId: string; numero: string; montantCents: number;
+  statut: "creee" | "deja"; venteId: string;
+  /** Numéro de la vente, ou des ventes d'un panier de plusieurs marques. */
+  numero: string;
+  /** Total du panier. */
+  montantCents: number;
+  /** Une vente par espace : le chiffre d'affaires d'un parfum revient à sa marque. */
+  ventes: { venteId: string; numero: string; espace: EspaceId; montantCents: number }[];
   /** Points de fidélité gagnés par le client, s'il a une carte. */
   fidelite?: { gagnes: number; points: number } | null;
 };
 
+function resumePanier(ventes: IssueVente["ventes"]) {
+  return { venteId: ventes[0].venteId, numero: ventes.map((v) => v.numero).join(" + "), montantCents: ventes.reduce((a, v) => a + v.montantCents, 0), ventes };
+}
+
+/** Panier déjà enregistré sous cette clé (relance après une coupure), ou null. */
+async function panierExistant(cle: string): Promise<IssueVente | null> {
+  const ventes = await prisma.vente.findMany({ where: { cleIdempotence: { in: clesPanier(cle) } }, select: { id: true, numero: true, activiteId: true, montantCents: true }, orderBy: { cleIdempotence: "asc" } });
+  return ventes.length ? { statut: "deja", ...resumePanier(ventes.map((v) => ({ venteId: v.id, numero: v.numero, espace: v.activiteId as EspaceId, montantCents: v.montantCents }))) } : null;
+}
+
 /**
- * Enregistre une vente (PM-02, VEN-01). Idempotente : une relance avec la même
+ * Enregistre une vente (PM-02, VEN-01). Depuis la Parfumerie Mobile, un panier
+ * de plusieurs marques donne une vente par marque (lib/ventes-mobile.ts). Idempotente : une relance avec la même
  * clé renvoie la vente déjà enregistrée, sans second mouvement (VEN-02, R12).
  */
 export async function enregistrerVente(
@@ -163,8 +181,8 @@ export async function enregistrerVente(
   options: { espace?: EspaceId; depuisShopify?: boolean } = {},
 ): Promise<IssueVente> {
   const espace = options.espace ?? ESPACE_VENTES;
-  const existante = await prisma.vente.findUnique({ where: { cleIdempotence: s.cleIdempotence } });
-  if (existante) return { statut: "deja", venteId: existante.id, numero: existante.numero, montantCents: existante.montantCents };
+  const existante = await panierExistant(s.cleIdempotence);
+  if (existante) return existante;
 
   const reglages = await lireReglages();
   valider(s, reglages, espace === "pm" && !options.depuisShopify);
@@ -194,7 +212,13 @@ export async function enregistrerVente(
               .map((g) => [g.testeurId!, g._sum.decanteMl ?? 0])
           : [],
       );
-      const lignes = [];
+      const lignes: {
+        espace: EspaceId;
+        article: {
+          formatId: string; referenceId: string; referenceCode: string; referenceLibelle: string; formatLibelle: string;
+          quantite: number; prixUnitaireCents: number; coutUnitaireCents: number | null; coutSource: string; typeVente: string; decanteMl: number | null; testeurId: string | null;
+        };
+      }[] = [];
       for (const [i, l] of s.lignes.entries()) {
         if (l.type === "DECANTE") {
           const t = testeurs.get(l.testeurId ?? "");
@@ -214,7 +238,7 @@ export async function enregistrerVente(
               { [`ligne-${i}-quantite`]: reste === 0 ? "Testeur vide." : `${reste} ml au plus.` },
             );
           preleve.set(t.id, deja + ml);
-          lignes.push({
+          lignes.push({ espace, article: {
             formatId: t.formatId,
             referenceId: t.referenceId,
             referenceCode: t.reference.code,
@@ -229,7 +253,7 @@ export async function enregistrerVente(
             typeVente: "DECANTE",
             decanteMl: l.decanteMl ?? null,
             testeurId: t.id,
-          });
+          } });
           continue;
         }
         const f = parId.get(l.formatId);
@@ -241,7 +265,7 @@ export async function enregistrerVente(
         const cout = revient
           ? { coutUnitaireCents: revient.cents, coutSource: revient.cents === null ? "ABSENT" : "REVIENT" }
           : await coutApplicable(tx, f.referenceId, f.id);
-        lignes.push({
+        lignes.push({ espace: f.activiteId as EspaceId, article: {
           formatId: f.id,
           referenceId: f.referenceId,
           referenceCode: f.reference.code,
@@ -254,121 +278,145 @@ export async function enregistrerVente(
           typeVente: l.type === "BLISTER" ? "BLISTER" : "COMPLET",
           decanteMl: null,
           testeurId: null,
-        });
+        } });
       }
-      const r = rentabiliteVente(lignes, s.coutCommandeCents ?? null);
-      // Paiement en plusieurs moyens : la somme des parts doit faire le total de la vente.
-      let mixte: { moyen: string; montantCents: number }[] | null = null;
+      // Une vente par espace : le chiffre d'affaires d'un parfum revient à sa marque.
+      const espaces = ESPACES_VENDUS_PM.filter((e) => lignes.some((l) => l.espace === e));
+      const paniers = espaces.map((e) => {
+        const articles = lignes.filter((l) => l.espace === e).map((l) => l.article);
+        return { espace: e, articles, montantCents: rentabiliteVente(articles, null).montantCents };
+      });
+      const montants = paniers.map((p) => p.montantCents);
+      const totalCents = montants.reduce((a, m) => a + m, 0);
+      // Paiement en plusieurs moyens : la somme des parts doit faire le total du panier.
+      let mixte: { moyen: string; montantCents: number }[][] | null = null;
       if (s.moyenPaiement === "MIXTE" && s.reglements) {
-        const erreur = erreurReglements(s.reglements, r.montantCents);
+        const erreur = erreurReglements(s.reglements, totalCents);
         if (erreur) throw new ErreurMetier(erreur, { moyenPaiement: erreur });
-        mixte = s.reglements.map((x) => ({ moyen: x.moyen, montantCents: x.montantCents }));
+        mixte = repartirReglements(s.reglements, montants);
       }
+      const coutsCommande = s.coutCommandeCents === null || s.coutCommandeCents === undefined ? null : auProrata(s.coutCommandeCents, montants);
       const zone = s.zoneId ? await tx.zone.findFirst({ where: { id: s.zoneId, activiteId: espace, active: true } }) : null;
       if (s.zoneId && !zone) throw new ErreurMetier("Zone inconnue ou désactivée.", { zone: "Zone inconnue." });
 
       const canal = options.depuisShopify ? "SHOPIFY" : Object.hasOwn(CANAUX, s.canal) && s.canal !== "SHOPIFY" ? s.canal : "TERRAIN";
-      // Seule la Parfumerie Mobile a un camion ; une commande du site sort du dépôt.
-      const sourceStock: Emplacement =
-        espace !== "pm" || options.depuisShopify ? "DEPOT" : estEmplacement(s.sourceStock) ? s.sourceStock : emplacementParDefaut(canal);
-      const numero = await prochainNumero(tx, s.dateVente, espace);
       // Fiche client : historique d'achat et recherche à la vente suivante.
       const fiche = await ficheDeVente(tx, espace, s.client, s.clientId);
-      const vente = await tx.vente.create({
-        data: {
-          activiteId: espace,
-          numero,
-          cleIdempotence: s.cleIdempotence,
-          client: fiche?.nom ?? s.client.trim(),
-          clientId: fiche?.id ?? null,
-          commentaire: s.commentaire || null,
-          dateVente: s.dateVente,
-          vendeurId,
-          auteurId: auteur.id,
-          canal,
-          sourceStock,
-          zoneId: zone?.id ?? null,
-          zoneLibelle: zone?.libelle ?? null,
-          zoneProvenance: zone ? s.zoneProvenance : "NON_RENSEIGNEE",
-          coutCommandeCents: s.coutCommandeCents ?? null,
-          montantCents: r.montantCents,
-          coutCents: r.coutCents,
-          coutSource: r.coutSource,
-          regleeLe: s.regleeLe ?? null,
-          moyenPaiement: s.moyenPaiement || null,
-          reglements: mixte ? JSON.stringify(mixte) : null,
-          ville: s.ville?.trim() || null,
-          lieuDepart: s.lieuDepart?.trim() || null,
-          lieuArrivee: s.lieuArrivee?.trim() || null,
-          livraisonEtat: s.livraison?.etat ?? "AUCUNE",
-          livraisonDate: s.livraison?.date ?? null,
-          livraisonCreneau: s.livraison?.creneau ?? null,
-          livraisonVille: s.livraison?.ville ?? null,
-          lignes: { create: lignes },
-        },
-        include: { lignes: true },
-      });
 
-      let aSynchroniser = false;
-      for (const l of vente.lignes) {
-        if (l.typeVente === "DECANTE") continue;
-        // Commande Shopify sur un article lié : le stock local suit déjà
-        // l'inventaire Shopify (notification inventory_levels), pas de second débit.
-        if (options.depuisShopify && parId.get(l.formatId)?.lienStatut === "LIE") continue;
-        const lieu = lieuArticle(parId.get(l.formatId)?.activiteId ?? espace, sourceStock);
-        await appliquerMouvement(tx, {
-          formatId: l.formatId,
-          quantite: -l.quantite,
-          type: "SORTIE_VENTE",
-          origine: options.depuisShopify ? "SHOPIFY" : auteur.role === "VENDEUR" ? "VENDEUR" : "CRM",
-          auteur,
-          venteId: vente.id,
-          motif: `Vente ${numero}`,
-          cleUnique: `vente:${l.id}:sortie`,
-          politique,
-          emplacement: lieu,
-        });
-        // Shopify a déjà décompté sa propre commande : aucun ajustement à lui
-        // renvoyer. Shopify suit le dépôt : une vente du camion ne le touche pas.
-        if (!options.depuisShopify && lieu === "DEPOT" && (await planifierAjustementShopify(tx, { formatId: l.formatId, delta: -l.quantite, cle: `vente:${l.id}`, venteId: vente.id })))
-          aSynchroniser = true;
-      }
-      if (aSynchroniser) await tx.vente.update({ where: { id: vente.id }, data: { stockSync: "A_SYNCHRONISER" } });
-      const rLots = await imputerLots(tx, vente.id, s.coutCommandeCents ?? null);
-
-      if (s.regleeLe) {
-        await tx.mouvementTresorerie.create({
+      const ventes: { venteId: string; numero: string; espace: EspaceId; montantCents: number }[] = [];
+      for (const [i, panier] of paniers.entries()) {
+        const coutCommandeCents = coutsCommande?.[i] ?? null;
+        const r = rentabiliteVente(panier.articles, coutCommandeCents);
+        // Une part réglée par un seul moyen n'est plus un paiement mixte.
+        const parts = mixte?.[i] ?? null;
+        const moyenPaiement = parts && parts.length < 2 ? (parts[0]?.moyen ?? s.reglements![0].moyen) : s.moyenPaiement || null;
+        // Seule la Parfumerie Mobile a un camion ; une commande du site sort du dépôt.
+        const sourceStock: Emplacement =
+          panier.espace !== "pm" || options.depuisShopify ? "DEPOT" : estEmplacement(s.sourceStock) ? s.sourceStock : emplacementParDefaut(canal);
+        const numero = await prochainNumero(tx, s.dateVente, panier.espace);
+        const vente = await tx.vente.create({
           data: {
-            activiteId: espace,
-            dateReglement: s.regleeLe,
-            type: "ENCAISSEMENT",
-            montantCents: rLots.montantCents,
-            libelle: `Vente ${numero}`,
-            origine: "VENTE",
-            venteId: vente.id,
-            auteurNom: auteur.nom,
+            activiteId: panier.espace,
+            numero,
+            cleIdempotence: toutesMarques ? cleVente(s.cleIdempotence, panier.espace) : s.cleIdempotence,
+            client: fiche?.nom ?? s.client.trim(),
+            clientId: fiche?.id ?? null,
+            commentaire: s.commentaire || null,
+            dateVente: s.dateVente,
+            vendeurId,
+            auteurId: auteur.id,
+            canal,
+            sourceStock,
+            zoneId: zone?.id ?? null,
+            zoneLibelle: zone?.libelle ?? null,
+            zoneProvenance: zone ? s.zoneProvenance : "NON_RENSEIGNEE",
+            coutCommandeCents,
+            montantCents: r.montantCents,
+            coutCents: r.coutCents,
+            coutSource: r.coutSource,
+            regleeLe: s.regleeLe ?? null,
+            moyenPaiement,
+            reglements: parts && parts.length > 1 ? JSON.stringify(parts) : null,
+            ville: s.ville?.trim() || null,
+            lieuDepart: s.lieuDepart?.trim() || null,
+            lieuArrivee: s.lieuArrivee?.trim() || null,
+            livraisonEtat: s.livraison?.etat ?? "AUCUNE",
+            livraisonDate: s.livraison?.date ?? null,
+            livraisonCreneau: s.livraison?.creneau ?? null,
+            livraisonVille: s.livraison?.ville ?? null,
+            lignes: { create: panier.articles },
           },
+          include: { lignes: true },
         });
+
+        let aSynchroniser = false;
+        for (const l of vente.lignes) {
+          if (l.typeVente === "DECANTE") continue;
+          // Commande Shopify sur un article lié : le stock local suit déjà
+          // l'inventaire Shopify (notification inventory_levels), pas de second débit.
+          if (options.depuisShopify && parId.get(l.formatId)?.lienStatut === "LIE") continue;
+          await appliquerMouvement(tx, {
+            formatId: l.formatId,
+            quantite: -l.quantite,
+            type: "SORTIE_VENTE",
+            origine: options.depuisShopify ? "SHOPIFY" : auteur.role === "VENDEUR" ? "VENDEUR" : "CRM",
+            auteur,
+            venteId: vente.id,
+            motif: `Vente ${numero}`,
+            cleUnique: `vente:${l.id}:sortie`,
+            politique,
+            emplacement: sourceStock,
+          });
+          // Shopify a déjà décompté sa propre commande : aucun ajustement à lui
+          // renvoyer. Shopify suit le dépôt : une vente du camion ne le touche pas.
+          if (!options.depuisShopify && sourceStock === "DEPOT" && (await planifierAjustementShopify(tx, { formatId: l.formatId, delta: -l.quantite, cle: `vente:${l.id}`, venteId: vente.id })))
+            aSynchroniser = true;
+        }
+        if (aSynchroniser) await tx.vente.update({ where: { id: vente.id }, data: { stockSync: "A_SYNCHRONISER" } });
+        const rLots = await imputerLots(tx, vente.id, coutCommandeCents);
+
+        if (s.regleeLe) {
+          await tx.mouvementTresorerie.create({
+            data: {
+              activiteId: panier.espace,
+              dateReglement: s.regleeLe,
+              type: "ENCAISSEMENT",
+              montantCents: rLots.montantCents,
+              libelle: `Vente ${numero}`,
+              origine: "VENTE",
+              venteId: vente.id,
+              auteurNom: auteur.nom,
+            },
+          });
+        }
+        await journaliser(
+          {
+            activiteId: panier.espace,
+            auteur,
+            action: "vente.creation",
+            entite: "Vente",
+            entiteId: vente.id,
+            resume: `Vente ${numero} enregistrée (${panier.articles.length} ligne(s))${toutesMarques && panier.espace !== "pm" ? " depuis la Parfumerie Mobile" : ""}`,
+            details: { montantCents: r.montantCents, canal: vente.canal, sourceStock, zone: vente.zoneLibelle, provenance: vente.zoneProvenance },
+          },
+          tx,
+        );
+        ventes.push({ venteId: vente.id, numero, espace: panier.espace, montantCents: r.montantCents });
       }
-      await journaliser(
-        {
-          activiteId: espace,
-          auteur,
-          action: "vente.creation",
-          entite: "Vente",
-          entiteId: vente.id,
-          resume: `Vente ${numero} enregistrée (${lignes.length} ligne(s))`,
-          details: { montantCents: r.montantCents, canal: vente.canal, sourceStock, zone: vente.zoneLibelle, provenance: vente.zoneProvenance },
-        },
-        tx,
-      );
-      const pts = await alignerPointsVente(tx, vente.id, auteur);
-      return { statut: "creee" as const, venteId: vente.id, numero, montantCents: r.montantCents, fidelite: pts && { gagnes: pts.gagnes, points: pts.points } };
+
+      // Points de tout le panier ; un seul message au client, avec la plus grosse vente.
+      let fidelite = null as { gagnes: number; points: number } | null;
+      const ordre = [...ventes].sort((a, b) => a.montantCents - b.montantCents);
+      for (const [i, v] of ordre.entries()) {
+        const pts = await alignerPointsVente(tx, v.venteId, auteur, { silencieux: i < ordre.length - 1, dejaGagnes: fidelite?.gagnes ?? 0 });
+        if (pts) fidelite = { gagnes: (fidelite?.gagnes ?? 0) + pts.gagnes, points: pts.points };
+      }
+      return { statut: "creee" as const, ...resumePanier(ventes), fidelite };
     });
   } catch (e) {
     if (estDoublon(e)) {
-      const deja = await prisma.vente.findUnique({ where: { cleIdempotence: s.cleIdempotence } });
-      if (deja) return { statut: "deja", venteId: deja.id, numero: deja.numero, montantCents: deja.montantCents };
+      const deja = await panierExistant(s.cleIdempotence);
+      if (deja) return deja;
     }
     throw e;
   }
@@ -421,9 +469,13 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
     if (v.lignes.every((l) => c.lignes.find((x) => x.id === l.id)?.quantite === 0)) throw new ErreurMetier("Une vente garde au moins un article : pour tout retirer, annulez la vente.");
     // Le canal d'une commande du site ne se change pas : son stock et ses points en dépendent.
     const canal = c.canal && v.canal !== "SHOPIFY" && c.canal !== "SHOPIFY" ? c.canal : v.canal;
-    const zone = c.zoneId ? await tx.zone.findFirst({ where: { id: c.zoneId, activiteId: espace } }) : null;
+    // Vente d'une marque saisie dans la Parfumerie Mobile : sa zone (non modifiable
+    // ici) et sa fiche client, donc sa carte de fidélité, restent celles du mobile.
+    const mobile = vientDuMobile(v);
+    const zoneId = mobile ? v.zoneId : c.zoneId;
+    const zone = zoneId ? await tx.zone.findFirst({ where: { id: zoneId, activiteId: mobile ? ESPACE_VENTES : espace } }) : null;
     // Un client renommé à la correction rejoint la fiche correspondant au nouveau nom.
-    const fiche = c.client.trim() === v.client ? (v.clientId ? { id: v.clientId } : null) : await ficheDeVente(tx, espace, c.client);
+    const fiche = c.client.trim() === v.client ? (v.clientId ? { id: v.clientId } : null) : await ficheDeVente(tx, mobile ? ESPACE_VENTES : espace, c.client);
 
     const correction = await tx.correctionVente.create({
       data: { venteId, type: "CORRECTION", motif: c.motif, avant: "{}", apres: "{}", effetStock: c.repercuterStock, auteurNom: auteur.nom },

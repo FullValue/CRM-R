@@ -5,7 +5,7 @@ import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { euros } from "@/lib/argent";
 import { aujourdhui, dateCourte, resoudrePeriode } from "@/lib/dates";
-import { CANAUX, ESPACES, ESPACES_VENDUS_PM, ETATS_LIVRAISON, PROVENANCES_ZONE, type EspaceId } from "@/lib/domaine";
+import { CANAUX, ETATS_LIVRAISON, PROVENANCES_ZONE } from "@/lib/domaine";
 import { agregerVentes, unitesFlacons } from "@/lib/calcul/vente";
 import { filtreVentes, ventesDetaillees, type FiltresVentes } from "@/lib/requetes/pm";
 import { lireReglages } from "@/lib/reglages";
@@ -33,7 +33,7 @@ export default async function JournalVentes({ params, searchParams }: { params: 
   const [ventes, tous, refs, vendeurs, zones, reglages] = await Promise.all([
     ventesDetaillees(where, 500),
     prisma.vente.findMany({ where, select: { statut: true, montantCents: true, coutCents: true, lignes: { select: { quantite: true, typeVente: true } } } }),
-    prisma.reference.findMany({ where: { activiteId: { in: [...ESPACES_VENDUS_PM] } }, orderBy: { code: "asc" } }),
+    prisma.reference.findMany({ where: { activiteId: "pm" }, orderBy: { code: "asc" } }),
     prisma.utilisateur.findMany({ where: { habilitations: { some: { activiteId: "pm" } } }, orderBy: { nom: "asc" } }),
     prisma.zone.findMany({ where: { activiteId: "pm" }, orderBy: { libelle: "asc" } }),
     lireReglages(),
@@ -61,7 +61,7 @@ export default async function JournalVentes({ params, searchParams }: { params: 
         periode
         recherche={{ placeholder: "Rechercher un client" }}
         selects={[
-          { nom: "reference", libelle: "Référence", options: [{ valeur: "tous", libelle: "Toutes les références" }, ...refs.map((r) => ({ valeur: r.id, libelle: `${r.code} · ${r.libelle}${r.activiteId === "pm" ? "" : ` · ${ESPACES[r.activiteId as EspaceId].court}`}${r.etat === "ARCHIVE" ? " (archivée)" : ""}` }))] },
+          { nom: "reference", libelle: "Référence", options: [{ valeur: "tous", libelle: "Toutes les références" }, ...refs.map((r) => ({ valeur: r.id, libelle: `${r.code} · ${r.libelle}${r.etat === "ARCHIVE" ? " (archivée)" : ""}` }))] },
           { nom: "vendeur", libelle: "Vendeur", options: [{ valeur: "tous", libelle: "Tous les vendeurs" }, ...vendeurs.map((v) => ({ valeur: v.id, libelle: v.nom }))] },
           { nom: "zone", libelle: "Zone", options: [{ valeur: "tous", libelle: "Toutes les zones" }, { valeur: "aucune", libelle: "Zone non renseignée" }, ...zones.map((z) => ({ valeur: z.id, libelle: z.libelle }))] },
           {

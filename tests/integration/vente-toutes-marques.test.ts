@@ -1,11 +1,13 @@
 /**
  * La Parfumerie Mobile vend tous les parfums : les siens et ceux des marques
- * maison, qui sortent du stock de leur marque (et y reviennent).
+ * maison, qui sortent du stock de leur marque et comptent dans son chiffre
+ * d'affaires.
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { annulerVente, corrigerVente, enregistrerVente, type SaisieVente } from "@/lib/services/ventes";
+import { annulerVente, corrigerVente, enregistrerVente, supprimerVente, type SaisieVente } from "@/lib/services/ventes";
 import { donneesFormulaireVente } from "@/lib/requetes/pm";
+import { SAISIES_MOBILE } from "@/lib/ventes-mobile";
 import { creerLot } from "@/lib/services/lots";
 import { aujourdhui } from "@/lib/dates";
 import type { EspaceId } from "@/lib/domaine";
@@ -42,17 +44,42 @@ describe("Vente de toutes les marques dans la Parfumerie Mobile", () => {
     for (const e of ["pm", ...MARQUES]) expect(catalogue.find((r) => r.formats.some((f) => f.id === ids[e]))?.espace).toBe(e);
   });
 
-  it("une vente terrain sort du camion pour la Parfumerie Mobile, du stock de la marque pour les autres ; l'annulation rend tout", async () => {
+  it("chaque parfum compte dans le chiffre d'affaires de sa marque, jamais dans celui de la Parfumerie Mobile", async () => {
     const r = await enregistrerVente(vente([ligne("pm"), ...MARQUES.map((m) => ligne(m, 2))]), vendeur);
+    expect(r.montantCents).toBe(35000);
+    expect(r.ventes.map((v) => [v.espace, v.montantCents])).toEqual([["pm", 5000], ["maya", 10000], ["amari", 10000], ["sansmarque", 10000]]);
+    for (const x of r.ventes) {
+      const v = await prisma.vente.findUniqueOrThrow({ where: { id: x.venteId }, include: { lignes: { include: { format: true } } } });
+      expect([v.activiteId, v.montantCents, v.sourceStock]).toEqual([x.espace, x.montantCents, x.espace === "pm" ? "CAMION" : "DEPOT"]);
+      expect(v.lignes.every((l) => l.format.activiteId === x.espace)).toBe(true);
+      expect(await prisma.mouvementTresorerie.findMany({ where: { venteId: v.id }, select: { activiteId: true, montantCents: true } })).toEqual([{ activiteId: x.espace, montantCents: x.montantCents }]);
+    }
     expect(await etat("pm")).toEqual({ quantite: 9, quantiteCamion: 3 });
     for (const m of MARQUES) expect(await etat(m)).toEqual({ quantite: 8, quantiteCamion: 0 });
-    const v = await prisma.vente.findUniqueOrThrow({ where: { id: r.venteId } });
-    expect([v.activiteId, v.montantCents, v.sourceStock]).toEqual(["pm", 35000, "CAMION"]);
-    expect(await prisma.mouvementTresorerie.count({ where: { venteId: r.venteId, activiteId: "pm" } })).toBe(1);
 
-    await annulerVente(r.venteId, { motif: "Test retour", retourStock: true }, vendeur);
+    for (const x of r.ventes) await annulerVente(x.venteId, { motif: "Test retour", retourStock: true }, vendeur, x.espace);
     expect(await etat("pm")).toEqual({ quantite: 10, quantiteCamion: 4 });
     for (const m of MARQUES) expect(await etat(m)).toEqual({ quantite: 10, quantiteCamion: 0 });
+  });
+
+  it("un panier d'une seule marque ne crée aucune vente dans la Parfumerie Mobile ; une relance ne double rien", async () => {
+    const s = vente([ligne("amari")], { client: "Panier Amari" });
+    const [a, b] = await Promise.all([enregistrerVente(s, vendeur), enregistrerVente(s, vendeur)]);
+    const c = await enregistrerVente(s, vendeur);
+    expect(new Set([a.venteId, b.venteId, c.venteId]).size).toBe(1);
+    expect(c).toMatchObject({ statut: "deja", numero: a.numero, ventes: [{ espace: "amari" }] });
+    expect(await prisma.vente.findMany({ where: { client: "Panier Amari" }, select: { activiteId: true } })).toEqual([{ activiteId: "amari" }]);
+    expect(await prisma.vente.count({ where: { ...SAISIES_MOBILE, auteurId: vendeur.id, client: "Panier Amari" } })).toBe(1);
+    await supprimerVente(a.venteId, { retourStock: true }, vendeur, "amari");
+  });
+
+  it("paiement en plusieurs moyens et coût de commande répartis sans perdre un centime", async () => {
+    const r = await enregistrerVente(vente([ligne("pm"), ligne("amari", 2)], { moyenPaiement: "MIXTE", reglements: [{ moyen: "CARTE", montantCents: 7000 }, { moyen: "ESPECES", montantCents: 8000 }], coutCommandeCents: 1000 }), vendeur);
+    const [pm, amari] = await Promise.all(r.ventes.map((v) => prisma.vente.findUniqueOrThrow({ where: { id: v.venteId } })));
+    expect([pm.moyenPaiement, pm.reglements]).toEqual(["CARTE", null]);
+    expect([amari.moyenPaiement, JSON.parse(amari.reglements!)]).toEqual(["MIXTE", [{ moyen: "CARTE", montantCents: 2000 }, { moyen: "ESPECES", montantCents: 8000 }]]);
+    expect([pm.coutCommandeCents, amari.coutCommandeCents]).toEqual([333, 667]);
+    for (const v of r.ventes) await supprimerVente(v.venteId, { retourStock: true }, vendeur, v.espace);
   });
 
   it("une correction de quantité touche le stock de la marque", async () => {
@@ -62,7 +89,7 @@ describe("Vente de toutes les marques dans la Parfumerie Mobile", () => {
     await corrigerVente(r.venteId, {
       motif: "Erreur de quantité", client: "Client toutes marques", commentaire: null, dateVente: auj, zoneId: null, coutCommandeCents: null, repercuterStock: true,
       lignes: [{ id: l.id, quantite: 1, prixUnitaireCents: 5000, coutUnitaireCents: 1200 }],
-    }, vendeur);
+    }, vendeur, "amari");
     expect(await etat("amari")).toEqual({ quantite: 9, quantiteCamion: 0 });
   });
 

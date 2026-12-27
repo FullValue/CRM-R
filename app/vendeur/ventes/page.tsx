@@ -2,6 +2,7 @@ import { libellePaiement } from "@/lib/paiement";
 import type { Metadata } from "next";
 import { exigerUtilisateur } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
+import { SAISIES_MOBILE } from "@/lib/ventes-mobile";
 import { euros } from "@/lib/argent";
 import { ajouterJours, aujourdhui, dateCourte, horodatage } from "@/lib/dates";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -20,7 +21,7 @@ export default async function MesVentes() {
   const u = await exigerUtilisateur();
   const depuis = ajouterJours(aujourdhui(), -6);
   const ventes = await prisma.vente.findMany({
-    where: { activiteId: "pm", auteurId: u.id, dateVente: { gte: depuis } },
+    where: { ...SAISIES_MOBILE, auteurId: u.id, dateVente: { gte: depuis } },
     include: { lignes: true },
     orderBy: { saisieLe: "desc" },
   });

@@ -87,6 +87,33 @@ describe("points des ventes", () => {
     await annulerVente(v.venteId, { motif: "Retour", retourStock: false }, admin);
     expect(await carteDe(i.carteId)).toMatchObject({ points: 0, cadeaux: [] });
   });
+  it("panier avec un parfum de marque : points du total, un seul message, correction et suppression suivies chez la marque", async () => {
+    await prisma.activite.upsert({ where: { id: "maya" }, create: { id: "maya", nom: "Maison Maya" }, update: {} });
+    const ref = await prisma.reference.create({ data: { activiteId: "maya", code: "MM-FID", libelle: "Maya fidélité" } });
+    const f = await prisma.format.create({ data: { activiteId: "maya", referenceId: ref.id, sku: "MM-FID-50", libelle: "50 ml", prixVenteCents: 5000, quantite: 10 } });
+    const zone = await prisma.zone.create({ data: { activiteId: "pm", libelle: "Zone fid", ville: "Paris", lat: 48.8, lng: 2.3, rayonKm: 5 } });
+    const i = await inscrire(personne());
+    const { carte } = await carteDe(i.carteId);
+    const v = await enregistrerVente(vente({ clientId: carte.clientId, zoneId: zone.id, zoneProvenance: "SAISIE", lignes: [{ formatId, quantite: 1, prixUnitaireCents: 4000 }, { formatId: f.id, quantite: 1, prixUnitaireCents: 5000 }] }), admin);
+    expect(v.fidelite).toEqual({ gagnes: 90, points: 90 });
+    const envois = await prisma.envoiFidelite.findMany({ where: { carteId: i.carteId, declencheur: "ACHAT" } });
+    expect(envois.map((e) => e.titre)).toEqual(["+90 points"]);
+    const maya = v.ventes.find((x) => x.espace === "maya")!;
+    const l = await prisma.ligneVente.findFirstOrThrow({ where: { venteId: maya.venteId } });
+    const client = (await prisma.client.findUniqueOrThrow({ where: { id: carte.clientId } })).nom;
+    await corrigerVente(maya.venteId, { motif: "Prix corrigé", client, commentaire: null, dateVente: auj, zoneId: null, coutCommandeCents: null, repercuterStock: false, lignes: [{ id: l.id, quantite: 1, prixUnitaireCents: 3000, coutUnitaireCents: null }] }, admin, "maya");
+    expect((await carteDe(i.carteId)).points).toBe(70);
+    expect(await prisma.vente.findUniqueOrThrow({ where: { id: maya.venteId } })).toMatchObject({ clientId: carte.clientId, zoneId: zone.id });
+    await supprimerVente(maya.venteId, { retourStock: true }, admin, "maya");
+    expect((await carteDe(i.carteId)).points).toBe(40);
+  });
+  it("carte scannée après une vente Maya du mobile : points rattachés", async () => {
+    const f = await prisma.format.findFirstOrThrow({ where: { activiteId: "maya", sku: "MM-FID-50" } });
+    const i = await inscrire(personne());
+    const v = await enregistrerVente(vente({ client: "Client de passage", lignes: [{ formatId: f.id, quantite: 1, prixUnitaireCents: 5000 }] }), admin);
+    expect((await lireCarteScannee((await carteDe(i.carteId)).carte.numero)).ventes.map((x) => x.id)).toContain(v.venteId);
+    expect(await rattacherVente(i.carteId, v.venteId, admin)).toMatchObject({ gagnes: 50 });
+  });
   it("une vente supprimée reprend ses points", async () => {
     const i = await inscrire(personne());
     const v = await enregistrerVente(vente({ clientId: (await carteDe(i.carteId)).carte.clientId }), admin);

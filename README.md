@@ -74,9 +74,11 @@ npm run lint && npm run typecheck
 
 - **Vente toutes marques** : la Parfumerie Mobile propose à la vente ses
   références et celles de Maison Maya, d'Amari et de Sans marque
-  (`ESPACES_VENDUS_PM`). La vente, l'encaissement et la marge restent à la
-  Parfumerie Mobile ; l'article sort du stock de sa marque, sans passer par le
-  camion. `/pm/stock` liste tout ce stock, en lecture seule pour les marques.
+  (`ESPACES_VENDUS_PM`). Chaque parfum compte pour sa marque : stock, chiffre
+  d'affaires, encaissement et marge. Un panier de plusieurs marques donne une
+  vente par marque (`lib/ventes-mobile.ts`), au même client et avec des points
+  de fidélité sur le total. `/pm/stock` liste tout ce stock, en lecture seule
+  pour les marques.
 - **Modifier ou supprimer une vente** : depuis le journal ou la fiche, dans
   chaque espace. La suppression est définitive (encaissement et points retirés,
   stock rendu au choix) et laisse une trace au journal d'audit ; l'annulation,
