@@ -8,7 +8,6 @@ import { EntetePage, Section } from "@/components/entete-page";
 import { BarreFiltres } from "@/components/filtres";
 import { Indicateur } from "@/components/indicateur";
 import { CouperCle, CreerCle } from "@/components/agent";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -27,7 +26,7 @@ const liste = (json: string | null): string[] => { try { const v: unknown = JSON
 
 /** Assistants branchés au CRM : leurs clés, et tout ce qu'ils ont demandé. */
 export default async function PageMuse({ searchParams }: { searchParams: Promise<{ cle?: string; statut?: string }> }) {
-  const u = await exigerGestionnaire();
+  await exigerGestionnaire();
   const sp = await searchParams;
   const il7 = new Date(new Date().getTime() - 7 * 86_400_000);
   const [cles, personnes, actions, faites] = await Promise.all([
@@ -43,13 +42,7 @@ export default async function PageMuse({ searchParams }: { searchParams: Promise
   const comptes = [...new Map(cles.map((c) => [c.compteId, c.compte.nom])).entries()];
   return (
     <div className="space-y-8">
-      <EntetePage titre="Muse" description="Les assistants branchés au CRM. Ils lisent tout sauf les comptes et les clés, avec les coordonnées des clients masquées en partie. Ils n'écrivent rien sans récapitulatif confirmé, et ne suppriment rien." actions={!u.parCode && <CreerCle personnes={personnes} />} />
-      {u.parCode && (
-        <Alert>
-          <AlertTitle>Connexion par mot de passe nécessaire</AlertTitle>
-          <AlertDescription>Vous êtes entré avec le code provisoire. Pour connecter une Muse, déconnectez-vous puis entrez avec votre mot de passe : une clé continue de fonctionner après la fin du code. Vous pouvez déjà couper une clé.</AlertDescription>
-        </Alert>
-      )}
+      <EntetePage titre="Muse" description="Les assistants branchés au CRM. Ils lisent tout sauf les comptes et les clés, avec les coordonnées des clients masquées en partie. Ils n'écrivent rien sans récapitulatif confirmé, et ne suppriment rien." actions={<CreerCle personnes={personnes} />} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Indicateur titre="Muse connectées" valeur={nombre(actives.length)} detail={actives.map((c) => c.compte.nom).join(", ") || "Aucune pour le moment"} vedette />
         <Indicateur titre="Enregistrements sur 7 jours" valeur={nombre(faites)} detail="Opérations confirmées" />

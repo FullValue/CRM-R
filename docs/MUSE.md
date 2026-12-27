@@ -4,7 +4,7 @@ Raphaël et Samuel parlent chacun à leur Muse (assistant de Meta). Un connecteu
 
 ## Connecter une Muse
 
-1. Se connecter au CRM **avec son mot de passe** (pas le code provisoire : une clé lui survivrait).
+1. Se connecter au CRM en direction, avec le mot de passe ou le code provisoire. Une clé continue de marcher après la fin du code : elle se coupe sur la page Muse.
 2. **Administration → Muse → Connecter une Muse**, choisir la personne. Cocher « campagnes » pour Raphaël seulement.
 3. Copier le message affiché et l'envoyer à cette Muse. La clé n'est montrée qu'une fois.
 4. Vérifier : lui demander le tableau de bord, puis une petite vente, et la retrouver dans Administration → Muse.
