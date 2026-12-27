@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AnnulerVente, CorrigerVente, ModifierReglement, ReglerVente } from "@/components/vente/actions-vente";
+import { ActionsJournal } from "@/components/vente/actions-vente";
 
 /** Journal des ventes de Maison Maya ou d'Amari, tous canaux. */
 export async function JournalMarque({ espace, periode }: { espace: EspaceId; periode: Periode }) {
@@ -83,15 +83,7 @@ export async function JournalMarque({ espace, periode }: { espace: EspaceId; per
                 <TableCell><Badge variant="secondary">{CANAUX[v.canal as keyof typeof CANAUX] ?? v.canal}</Badge></TableCell>
                 <TableCell className="text-right tabular-nums">{euros(v.montantCents)}</TableCell>
                 <TableCell>
-                  {v.statut === "CONFIRMEE" && (
-                    <div className="flex justify-end">
-                      <CorrigerVente vente={v} zones={[]} aujourdhui={auj} espace={espace} compact />
-                      {v.regleeLe
-                        ? <ModifierReglement venteId={v.id} dateVente={v.dateVente} regleeLe={v.regleeLe} moyen={v.moyenPaiement} aujourdhui={auj} espace={espace} compact />
-                        : <ReglerVente venteId={v.id} dateVente={v.dateVente} aujourdhui={auj} espace={espace} compact />}
-                      <AnnulerVente venteId={v.id} reglee={!!v.regleeLe} montantCents={v.montantCents} espace={espace} compact />
-                    </div>
-                  )}
+                  <ActionsJournal vente={v} aujourdhui={auj} espace={espace} />
                 </TableCell>
               </TableRow>
             ))}

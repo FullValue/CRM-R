@@ -1,7 +1,7 @@
 /** Carte de fidélité : inscription, points des ventes, cadeaux, messages, commandes du site. */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
-import { annulerVente, corrigerVente, enregistrerVente, type SaisieVente } from "@/lib/services/ventes";
+import { annulerVente, corrigerVente, enregistrerVente, supprimerVente, type SaisieVente } from "@/lib/services/ventes";
 import { ajusterPoints, crediterMontant, evenementSite, inscrire, lireCarteScannee, programmeFidelite, rattacherVente, remettreRecompense } from "@/lib/fidelite/cartes";
 import { detecterInactifs, traiterFile } from "@/lib/fidelite/messages";
 import { apercuCarte } from "@/lib/fidelite/apercu";
@@ -23,7 +23,7 @@ const auj = aujourdhui();
 let n = 0;
 const personne = (p: Partial<Parameters<typeof inscrire>[0]> = {}) => {
   n++;
-  return { prenom: "Lina", nom: `Fidèle ${String.fromCharCode(64 + n)}`, telephone: `06 00 00 00 ${String(n).padStart(2, "0")}`, email: `lina${n}@test.fr`, accordMessages: true, ...p };
+  return { prenom: "Lina", nom: `Fidèle ${"Z".repeat(Math.floor((n - 1) / 26))}${String.fromCharCode(65 + ((n - 1) % 26))}`, telephone: `06 00 00 00 ${String(n).padStart(2, "0")}`, email: `lina${n}@test.fr`, accordMessages: true, ...p };
 };
 const vente = (p: Partial<SaisieVente>): SaisieVente => ({
   cleIdempotence: `fid-${Math.random().toString(36).slice(2)}-${Date.now()}`, client: "Client", dateVente: auj, canal: "TERRAIN", sourceStock: "DEPOT", zoneId: null, zoneProvenance: "NON_RENSEIGNEE", regleeLe: auj,
@@ -85,6 +85,13 @@ describe("points des ventes", () => {
     await corrigerVente(v.venteId, { ...corr, lignes: [{ id: l.id, quantite: 1, prixUnitaireCents: 30000, coutUnitaireCents: null }] }, admin);
     expect(await carteDe(i.carteId)).toMatchObject({ points: 300, cadeaux: ["CIRE", "HUILE"] });
     await annulerVente(v.venteId, { motif: "Retour", retourStock: false }, admin);
+    expect(await carteDe(i.carteId)).toMatchObject({ points: 0, cadeaux: [] });
+  });
+  it("une vente supprimée reprend ses points", async () => {
+    const i = await inscrire(personne());
+    const v = await enregistrerVente(vente({ clientId: (await carteDe(i.carteId)).carte.clientId }), admin);
+    expect((await carteDe(i.carteId)).points).toBe(120);
+    expect((await supprimerVente(v.venteId, { retourStock: true }, admin)).cartes).toEqual([i.carteId]);
     expect(await carteDe(i.carteId)).toMatchObject({ points: 0, cadeaux: [] });
   });
   it("vente relancée avec la même clé : points comptés une fois", async () => {

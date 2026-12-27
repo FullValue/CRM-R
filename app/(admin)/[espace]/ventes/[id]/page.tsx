@@ -10,7 +10,7 @@ import { aujourdhui, dateCourte, horodatage } from "@/lib/dates";
 import { CANAUX, ETATS_LIVRAISON, ETATS_OPERATION_SYNC, PROVENANCES_ZONE, SOURCES_COUT, STOCK_SYNC } from "@/lib/domaine";
 import { rentabiliteVente } from "@/lib/calcul/vente";
 import { EntetePage, Section } from "@/components/entete-page";
-import { AnnulerVente, CorrigerVente, LivraisonVente, ModifierReglement, ReglerVente } from "@/components/vente/actions-vente";
+import { AnnulerVente, CorrigerVente, LivraisonVente, ModifierReglement, ReglerVente, SupprimerVente } from "@/components/vente/actions-vente";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -64,7 +64,8 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
             </span>
           }
           actions={
-            !annulee && (
+            <>
+              {!annulee && (
               <>
                 {v.regleeLe
                   ? <ModifierReglement venteId={v.id} dateVente={v.dateVente} regleeLe={v.regleeLe} moyen={v.moyenPaiement} aujourdhui={aujourdhui()} espace={espace} />
@@ -73,7 +74,9 @@ export default async function DetailVente({ params }: { params: Promise<{ espace
                 <CorrigerVente vente={v} zones={zones.map((z) => ({ id: z.id, libelle: z.libelle }))} aujourdhui={aujourdhui()} espace={espace} />
                 <AnnulerVente venteId={v.id} reglee={!!v.regleeLe} montantCents={v.montantCents} espace={espace} />
               </>
-            )
+              )}
+              <SupprimerVente vente={v} espace={espace} />
+            </>
           }
         />
       </div>

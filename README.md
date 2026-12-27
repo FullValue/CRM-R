@@ -77,6 +77,10 @@ npm run lint && npm run typecheck
   (`ESPACES_VENDUS_PM`). La vente, l'encaissement et la marge restent à la
   Parfumerie Mobile ; l'article sort du stock de sa marque, sans passer par le
   camion. `/pm/stock` liste tout ce stock, en lecture seule pour les marques.
+- **Modifier ou supprimer une vente** : depuis le journal ou la fiche, dans
+  chaque espace. La suppression est définitive (encaissement et points retirés,
+  stock rendu au choix) et laisse une trace au journal d'audit ; l'annulation,
+  elle, garde la vente et enregistre le remboursement.
 - **Lots (FIFO)** : `/[espace]/lots`. La Parfumerie Mobile enregistre des
   commandes de produits finis (prix d'achat unitaire) ; Maison Maya et
   Amari des séries de production (jus, flaconnage, autres par unité). Les frais

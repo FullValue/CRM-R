@@ -1,6 +1,6 @@
 "use client";
 
-import { BanIcon, CalendarCheckIcon, PencilIcon, WalletIcon } from "lucide-react";
+import { BanIcon, CalendarCheckIcon, PencilIcon, Trash2Icon, WalletIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogueFormulaire } from "@/components/dialogue-formulaire";
 import { ChampCase, ChampSelect, ChampTexte, ChampZoneTexte } from "@/components/champs";
@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { centsVersSaisie, euros } from "@/lib/argent";
 import { CANAUX, MOYENS_PAIEMENT, MOYENS_PAIEMENT_PROPOSES } from "@/lib/domaine";
-import { annulerVenteAction, corrigerVenteAction, livraisonAction, modifierReglementAction, reglerVenteAction } from "@/app/actions/ventes";
+import { annulerVenteAction, corrigerVenteAction, livraisonAction, modifierReglementAction, reglerVenteAction, supprimerVenteAction } from "@/app/actions/ventes";
 
 type LigneV = { id: string; referenceLibelle: string; formatLibelle: string; quantite: number; prixUnitaireCents: number; coutUnitaireCents: number | null; typeVente?: string | null };
 
@@ -32,19 +32,19 @@ export function CorrigerVente({
       large
       declencheur={
         compact ? (
-          <Button variant="ghost" size="icon" aria-label="Corriger la vente" title="Corriger">
+          <Button variant="ghost" size="icon" aria-label="Modifier la vente" title="Modifier">
             <PencilIcon />
           </Button>
         ) : (
           <Button variant="outline">
-            <PencilIcon /> Corriger
+            <PencilIcon /> Modifier
           </Button>
         )
       }
-      titre="Corriger la vente"
-      description="La correction est réservée à l'administration, porte un motif et met à jour journal, indicateurs et stock selon l'effet physique réel."
+      titre="Modifier la vente"
+      description="Le journal, les totaux, le fonds de roulement et le stock suivent la modification."
       action={(fd) => corrigerVenteAction(vente.id, fd, espace)}
-      libelleEnvoi="Enregistrer la correction"
+      libelleEnvoi="Enregistrer"
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <ChampTexte nom="client" libelle="Client" defaultValue={vente.client} required />
@@ -87,7 +87,7 @@ export function CorrigerVente({
       </div>
       <ChampCase nom="repercuterStock" libelle="Répercuter les écarts de quantité sur le stock" aide="Décochez si l'écart ne correspond à aucun mouvement physique (erreur de saisie sans sortie réelle)." defaut />
       <ChampZoneTexte nom="commentaire" libelle="Commentaire" defaultValue={vente.commentaire ?? ""} rows={2} />
-      <ChampTexte nom="motif" libelle="Motif de la correction" required placeholder="Ex. remise accordée, erreur de quantité" />
+      <ChampTexte nom="motif" libelle="Motif de la modification" required placeholder="Ex. remise accordée, erreur de quantité" />
     </DialogueFormulaire>
   );
 }
@@ -97,11 +97,11 @@ export function AnnulerVente({ venteId, reglee, montantCents, espace = "pm", com
     <DialogueFormulaire
       declencheur={
         compact ? (
-          <Button variant="ghost" size="icon" aria-label="Annuler la vente">
+          <Button variant="ghost" size="icon" aria-label="Annuler la vente" title="Annuler">
             <BanIcon />
           </Button>
         ) : (
-          <Button variant="destructive">
+          <Button variant="outline">
             <BanIcon /> Annuler la vente
           </Button>
         )
@@ -127,12 +127,73 @@ export function AnnulerVente({ venteId, reglee, montantCents, espace = "pm", com
   );
 }
 
+/** Suppression définitive : pour une erreur de saisie. Une vente réelle remboursée s'annule. */
+export function SupprimerVente({ vente, espace = "pm", compact }: { vente: { id: string; numero: string; client: string; statut: string; canal: string; montantCents: number; regleeLe: string | null }; espace?: string; compact?: boolean }) {
+  const site = vente.canal === "SHOPIFY";
+  return (
+    <DialogueFormulaire
+      declencheur={
+        compact ? (
+          <Button variant="ghost" size="icon" className="text-destructive" aria-label="Supprimer la vente" title="Supprimer">
+            <Trash2Icon />
+          </Button>
+        ) : (
+          <Button variant="destructive">
+            <Trash2Icon /> Supprimer
+          </Button>
+        )
+      }
+      titre={`Supprimer la vente ${vente.numero} ?`}
+      description={`${vente.client} · ${euros(vente.montantCents)}. Elle disparaît du journal et des totaux${vente.regleeLe ? ", et son encaissement est retiré du fonds de roulement" : ""}. C'est définitif. Pour un client remboursé, passez plutôt par « Annuler la vente » sur la fiche : le remboursement reste tracé.`}
+      action={(fd) => supprimerVenteAction(vente.id, fd, espace, !compact)}
+      libelleEnvoi="Supprimer"
+      varianteEnvoi="destructive"
+    >
+      {vente.statut === "ANNULEE" ? (
+        <p className="text-sm text-muted-foreground">Vente déjà annulée : le stock ne bouge pas.</p>
+      ) : (
+        <ChampCase
+          nom="retourStock"
+          libelle="Remettre les articles en stock"
+          aide={site ? "Commande du site : cochez seulement si l'article n'est pas parti." : "Décochez si les articles sont vraiment partis."}
+          defaut={!site}
+        />
+      )}
+    </DialogueFormulaire>
+  );
+}
+
+/** Boutons d'une ligne du journal, identiques dans tous les espaces. Sur téléphone : modifier et supprimer, le reste est sur la fiche. */
+export function ActionsJournal({ vente, zones = [], aujourdhui, espace }: {
+  vente: React.ComponentProps<typeof CorrigerVente>["vente"] & React.ComponentProps<typeof SupprimerVente>["vente"] & { moyenPaiement: string | null };
+  zones?: { id: string; libelle: string }[];
+  aujourdhui: string;
+  espace: string;
+}) {
+  return (
+    <div className="flex justify-end">
+      {vente.statut === "CONFIRMEE" && (
+        <>
+          <CorrigerVente vente={vente} zones={zones} aujourdhui={aujourdhui} espace={espace} compact />
+          <span className="flex max-sm:hidden">
+            {vente.regleeLe
+              ? <ModifierReglement venteId={vente.id} dateVente={vente.dateVente} regleeLe={vente.regleeLe} moyen={vente.moyenPaiement} aujourdhui={aujourdhui} espace={espace} compact />
+              : <ReglerVente venteId={vente.id} dateVente={vente.dateVente} aujourdhui={aujourdhui} espace={espace} compact />}
+            <AnnulerVente venteId={vente.id} reglee={!!vente.regleeLe} montantCents={vente.montantCents} espace={espace} compact />
+          </span>
+        </>
+      )}
+      <SupprimerVente vente={vente} espace={espace} compact />
+    </div>
+  );
+}
+
 export function ReglerVente({ venteId, dateVente, aujourdhui, espace = "pm", compact }: { venteId: string; dateVente: string; aujourdhui: string; espace?: string; compact?: boolean }) {
   return (
     <DialogueFormulaire
       declencheur={
         compact ? (
-          <Button variant="ghost" size="icon" aria-label="Enregistrer le règlement">
+          <Button variant="ghost" size="icon" aria-label="Enregistrer le règlement" title="Enregistrer le règlement">
             <WalletIcon />
           </Button>
         ) : (

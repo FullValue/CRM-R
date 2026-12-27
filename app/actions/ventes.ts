@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { verifierEspaceAdmin, verifierSaisieVente } from "@/lib/auth/acces";
-import { annulerVente, corrigerVente, enregistrerVente, majLivraison, modifierReglement, reglerVente, type IssueVente } from "@/lib/services/ventes";
+import { annulerVente, corrigerVente, enregistrerVente, majLivraison, modifierReglement, reglerVente, supprimerVente, type IssueVente } from "@/lib/services/ventes";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
 import { saisieVersCents } from "@/lib/argent";
 import { aujourdhui } from "@/lib/dates";
@@ -147,6 +148,25 @@ export async function annulerVenteAction(venteId: string, fd: FormData, espace: 
     }
     return { ok: true, message: "Vente annulée." };
   });
+}
+
+/** Supprime une vente. `depuisFiche` : sa page n'existe plus, on revient au journal. */
+export async function supprimerVenteAction(venteId: string, fd: FormData, espace: string = "pm", depuisFiche = false): Promise<Resultat> {
+  const r: Resultat = await executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    const { numero, cartes } = await supprimerVente(venteId, { retourStock: fd.get("retourStock") === "on" }, u, u.espace);
+    revalidatePath(`/${u.espace}`, "layout");
+    revalidatePath("/tableau-de-bord");
+    if (u.espace === "pm") {
+      actualiserMarques();
+      revalidatePath("/vendeur", "layout");
+      revalidatePath("/fidelite", "layout");
+      for (const carteId of cartes) envoyerEnsuite({ carteId });
+    }
+    return { ok: true, message: `Vente ${numero} supprimée.` };
+  });
+  if (r.ok && depuisFiche) redirect(`/${espace}/ventes`);
+  return r;
 }
 
 export async function reglerVenteAction(venteId: string, fd: FormData, espace: string = "pm"): Promise<Resultat> {

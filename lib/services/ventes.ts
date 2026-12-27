@@ -589,6 +589,68 @@ export async function annulerVente(
   });
 }
 
+/** Trace d'une vente supprimée au journal d'audit : son `entiteId` est la clé d'idempotence de la vente. */
+export const ENTITE_VENTE_SUPPRIMEE = "VenteSupprimee";
+
+/**
+ * Suppression définitive d'une vente saisie par erreur : elle sort du journal,
+ * des totaux et du fonds de roulement (encaissement et éventuel remboursement),
+ * et ses points de fidélité sont repris. Le stock n'est rendu que pour une vente
+ * confirmée ; celui d'une vente annulée a été réglé à l'annulation. Le journal
+ * d'audit garde la photo de la vente. Renvoie les cartes de fidélité touchées.
+ */
+export async function supprimerVente(venteId: string, p: { retourStock: boolean }, auteur: UtilisateurCourant, espace: EspaceId = ESPACE_VENTES) {
+  return prisma.$transaction(async (tx) => {
+    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: espace }, include: { lignes: { include: { format: { select: { activiteId: true } } } }, points: { select: { carteId: true } } } });
+    if (!v) throw new ErreurMetier("Vente introuvable : elle a peut-être déjà été supprimée.");
+    const rendre = p.retourStock && v.statut === "CONFIRMEE";
+    if (rendre) {
+      for (const l of v.lignes) {
+        if (l.typeVente === "DECANTE") continue;
+        const lieu = lieuArticle(l.format.activiteId, v.sourceStock);
+        await appliquerMouvement(tx, {
+          formatId: l.formatId,
+          quantite: l.quantite,
+          type: "RETOUR",
+          origine: "CRM",
+          auteur,
+          motif: `Vente ${v.numero} supprimée`,
+          cleUnique: `suppression:${l.id}`,
+          emplacement: lieu,
+        });
+        if (lieu !== "CAMION") await planifierAjustementShopify(tx, { formatId: l.formatId, delta: l.quantite, cle: `suppression:${l.id}` });
+        await libererConsommations(tx, { ligneVenteId: l.id });
+      }
+    }
+    if (v.statut === "CONFIRMEE") {
+      // Une vente annulée ne donne plus de points : ils repartent avant la suppression.
+      await tx.vente.update({ where: { id: venteId }, data: { statut: "ANNULEE" } });
+      await alignerPointsVente(tx, venteId, auteur);
+    }
+    await tx.mouvementTresorerie.deleteMany({ where: { OR: [{ venteId }, { activiteId: espace, origine: "REMBOURSEMENT", libelle: `Remboursement ${v.numero}` }] } });
+    // L'historique du stock reste, sans lien vers une vente qui n'existe plus.
+    await tx.mouvementStock.updateMany({ where: { venteId }, data: { venteId: null } });
+    await tx.operationSync.updateMany({ where: { venteId }, data: { venteId: null } });
+    await tx.vente.delete({ where: { id: venteId } });
+    await journaliser(
+      {
+        activiteId: espace,
+        auteur,
+        action: "vente.suppression",
+        entite: ENTITE_VENTE_SUPPRIMEE,
+        entiteId: v.cleIdempotence,
+        resume: `Vente ${v.numero} supprimée${rendre ? " avec remise en stock" : ""}`,
+        details: {
+          numero: v.numero, statut: v.statut, canal: v.canal, regleeLe: v.regleeLe, moyenPaiement: v.moyenPaiement, ...photo(v, v.lignes),
+          articles: v.lignes.map((l) => `${l.quantite} × ${l.referenceLibelle} ${l.formatLibelle}`),
+        },
+      },
+      tx,
+    );
+    return { numero: v.numero, cartes: [...new Set(v.points.map((x) => x.carteId))] };
+  });
+}
+
 /** Enregistre le règlement d'une vente : crée l'encaissement à sa date (FIN-03). */
 export async function reglerVente(venteId: string, date: string, auteur: UtilisateurCourant, espace: EspaceId = ESPACE_VENTES, moyen: string | null = null) {
   if (!estDateIso(date)) throw new ErreurMetier("Date de règlement invalide.");

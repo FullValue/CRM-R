@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { dateParis } from "@/lib/dates";
 import { estEspace } from "@/lib/domaine";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
-import { annulerVente, enregistrerVente } from "@/lib/services/ventes";
+import { annulerVente, enregistrerVente, ENTITE_VENTE_SUPPRIMEE } from "@/lib/services/ventes";
 import { carteDeCommande } from "@/lib/fidelite/cartes";
 
 /**
@@ -38,6 +38,8 @@ async function auteurSysteme(): Promise<UtilisateurCourant | null> {
 
 export async function importerCommande(activiteId: string, c: CommandeShopify): Promise<string> {
   if (!estEspace(activiteId)) return "Activité inconnue";
+  // Vente supprimée à la main dans le CRM : une notification répétée ne la recrée pas.
+  if (await prisma.journalAudit.findFirst({ where: { entite: ENTITE_VENTE_SUPPRIMEE, entiteId: `shopify:${c.id}` }, select: { id: true } })) return `Commande ${c.name ?? c.id} supprimée dans le CRM : ignorée`;
   const auteur = await auteurSysteme();
   if (!auteur) return "Aucun administrateur actif pour porter l'import";
   const lignes: { formatId: string; quantite: number; prixUnitaireCents: number }[] = [];

@@ -60,6 +60,8 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
     prisma.ligneVente.groupBy({ by: ["formatId"], where: { formatId: { in: formatIds } } }),
     prisma.ligneLot.groupBy({ by: ["formatId"], where: { formatId: { in: formatIds } } }),
   ]);
+  // Un parfum de marque maison peut être vendu par la Parfumerie Mobile : le lien mène au journal de la bonne activité.
+  const ventesLiees = new Map((await prisma.vente.findMany({ where: { id: { in: mouvements.flatMap((m) => m.venteId ?? []) } }, select: { id: true, activiteId: true } })).map((v) => [v.id, v.activiteId]));
   const rang = voisins.findIndex((v) => v.id === ref.id);
   const precedent = rang > 0 ? voisins[rang - 1] : null;
   const suivant = rang >= 0 && rang < voisins.length - 1 ? voisins[rang + 1] : null;
@@ -413,8 +415,8 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
                     {m.origine} · {m.auteurNom}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {m.venteId ? (
-                      <Link className="hover:underline" href={`/${espace}/ventes/${m.venteId}`}>
+                    {m.venteId && ventesLiees.has(m.venteId) ? (
+                      <Link className="hover:underline" href={`/${ventesLiees.get(m.venteId)}/ventes/${m.venteId}`}>
                         {m.motif}
                       </Link>
                     ) : (

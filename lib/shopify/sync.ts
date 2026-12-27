@@ -139,7 +139,8 @@ export async function traiterFile(activiteId: string, auteur: UtilisateurCourant
   const ventes = [...new Set(ops.map((o) => o.venteId).filter((v): v is string => !!v))];
   for (const venteId of ventes) {
     const restantes = await prisma.operationSync.count({ where: { venteId, statut: { not: "OK" } } });
-    await prisma.vente.update({ where: { id: venteId }, data: { stockSync: restantes === 0 ? "SYNCHRONISE" : "ERREUR" } });
+    // updateMany : la vente a pu être supprimée pendant l'envoi.
+    await prisma.vente.updateMany({ where: { id: venteId }, data: { stockSync: restantes === 0 ? "SYNCHRONISE" : "ERREUR" } });
   }
   await prisma.boutique.update({ where: { id: b.id }, data: ko === 0 ? { derniereSyncOk: new Date(), derniereErreur: null } : { derniereErreur: `${ko} ajustement(s) en échec` } });
   await journaliser({ activiteId, auteur, action: "shopify.file", entite: "Boutique", entiteId: b.id, resume: `File Shopify : ${ok} envoyé(s), ${ko} en échec` });

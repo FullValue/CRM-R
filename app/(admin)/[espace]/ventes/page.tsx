@@ -4,7 +4,7 @@ import { PlusIcon } from "lucide-react";
 import { exigerEspaceAdmin } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
 import { euros } from "@/lib/argent";
-import { dateCourte, resoudrePeriode } from "@/lib/dates";
+import { aujourdhui, dateCourte, resoudrePeriode } from "@/lib/dates";
 import { CANAUX, ESPACES, ESPACES_VENDUS_PM, ETATS_LIVRAISON, PROVENANCES_ZONE, type EspaceId } from "@/lib/domaine";
 import { agregerVentes, unitesFlacons } from "@/lib/calcul/vente";
 import { filtreVentes, ventesDetaillees, type FiltresVentes } from "@/lib/requetes/pm";
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { JournalMarque } from "@/components/vente/journal-marque";
 import { PLANIFICATION_LIVRAISONS } from "@/lib/mode";
+import { ActionsJournal } from "@/components/vente/actions-vente";
 
 export const metadata: Metadata = { title: "Journal des ventes" };
 
@@ -37,6 +38,8 @@ export default async function JournalVentes({ params, searchParams }: { params: 
     prisma.zone.findMany({ where: { activiteId: "pm" }, orderBy: { libelle: "asc" } }),
     lireReglages(),
   ]);
+  const auj = aujourdhui();
+  const optionsZones = zones.map((z) => ({ id: z.id, libelle: z.libelle }));
   // Totaux sur l'ensemble des ventes filtrées (pas seulement les lignes affichées).
   const ag = agregerVentes(tous);
   const unites = tous.filter((v) => v.statut !== "ANNULEE").reduce((a, v) => a + v.lignes.reduce((b, l) => b + unitesFlacons(l), 0), 0);
@@ -109,12 +112,13 @@ export default async function JournalVentes({ params, searchParams }: { params: 
               <TableHead>Vendeur · canal</TableHead>
               {PLANIFICATION_LIVRAISONS && <TableHead>Livraison</TableHead>}
               <TableHead>État</TableHead>
+              <TableHead className="w-20" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {ventes.length === 0 && (
               <TableRow>
-                <TableCell colSpan={10} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={11} className="py-8 text-center text-muted-foreground">
                   Aucune vente sur cette période avec ces filtres.
                 </TableCell>
               </TableRow>
@@ -169,6 +173,7 @@ export default async function JournalVentes({ params, searchParams }: { params: 
                     {v.stockSync === "A_SYNCHRONISER" && <Badge variant="outline">Stock à synchroniser</Badge>}
                   </div>
                 </TableCell>
+                <TableCell><ActionsJournal vente={v} zones={optionsZones} aujourdhui={auj} espace="pm" /></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -178,7 +183,7 @@ export default async function JournalVentes({ params, searchParams }: { params: 
                 <TableCell colSpan={4}>Total des ventes éligibles (hors annulées)</TableCell>
                 <TableCell className="text-right tabular-nums">{unites}</TableCell>
                 <TableCell className="text-right tabular-nums">{euros(ag.caCents)}</TableCell>
-                <TableCell colSpan={4} />
+                <TableCell colSpan={5} />
               </TableRow>
             </TableFooter>
           )}
