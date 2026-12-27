@@ -67,6 +67,57 @@ model Utilisateur {
   sessions       Session[]
   ventesVendues  Vente[]        @relation("VenteVendeur")
   ventesSaisies  Vente[]        @relation("VenteAuteur")
+  clesAgent      CleAgent[]     @relation("CleTitulaire")
+  clesCompte     CleAgent[]     @relation("CleCompte")
+}
+
+/// Clé d'un assistant (Muse) branché au CRM par /api/mcp. Seule l'empreinte de la
+/// clé est gardée. `compte` est un compte technique inactif (« Muse de Samuel ») :
+/// il signe ses saisies et ne peut pas se connecter.
+model CleAgent {
+  id          String        @id @default(cuid())
+  titulaireId String
+  compteId    String
+  jetonHash   String        @unique
+  // Derniers caractères, pour reconnaître la clé à l'écran.
+  apercu      String
+  // Peut lancer des campagnes de fidélité.
+  campagnes   Boolean       @default(false)
+  creePar     String
+  createdAt   DateTime      @default(now())
+  utiliseeLe  DateTime?
+  revoqueeLe  DateTime?
+  revoqueePar String?
+  titulaire   Utilisateur   @relation("CleTitulaire", fields: [titulaireId], references: [id], onDelete: Cascade)
+  compte      Utilisateur   @relation("CleCompte", fields: [compteId], references: [id])
+  actions     ActionAgent[]
+
+  @@index([titulaireId])
+}
+
+/// Écriture demandée par un assistant : son récapitulatif, puis son résultat une
+/// fois confirmée. L'identifiant sert de code de confirmation, une seule fois.
+model ActionAgent {
+  id        String    @id @default(cuid())
+  cleId     String
+  outil     String
+  args      String // JSON de la demande
+  titre     String
+  recap     String // JSON : lignes lues à la personne
+  alertes   String? // JSON : valeurs inhabituelles signalées
+  // Demande normalisée, et photo de son effet exact : tout écart à la confirmation bloque l'écriture.
+  demande   String
+  empreinte String
+  statut    String // A_RECTIFIER | A_CONFIRMER | FAITE | PERIMEE | ECHEC | ABANDONNEE
+  resultat  String?
+  erreur    String?
+  expireLe  DateTime
+  createdAt DateTime  @default(now())
+  traiteeLe DateTime?
+  cle       CleAgent  @relation(fields: [cleId], references: [id], onDelete: Cascade)
+
+  @@index([cleId, createdAt])
+  @@index([createdAt])
 }
 
 model Habilitation {

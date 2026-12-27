@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { exigerGestionnaire } from "@/lib/auth/acces";
 import { prisma } from "@/lib/db";
+import { DOMAINE_COMPTES_AGENT } from "@/lib/agent/cles";
 import { horodatage } from "@/lib/dates";
 import { ESPACES, estEspace } from "@/lib/domaine";
 import { EntetePage } from "@/components/entete-page";
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "Utilisateurs et accès" };
 export default async function Utilisateurs() {
   const moi = await exigerGestionnaire();
   const users = await prisma.utilisateur.findMany({
+    where: { NOT: { email: { endsWith: DOMAINE_COMPTES_AGENT } } },
     include: { habilitations: true, sessions: { where: { revoqueLe: null, expireLe: { gt: new Date() } }, select: { id: true } } },
     orderBy: [{ actif: "desc" }, { role: "asc" }, { nom: "asc" }],
   });

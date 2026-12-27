@@ -163,3 +163,47 @@ export async function saisirStockLieu(p: { espace?: EspaceId; formatId: string; 
     return ecart;
   });
 }
+
+/**
+ * Charge le camion depuis le dépôt (quantité > 0) ou rend au dépôt (< 0),
+ * plusieurs articles à la fois. Tout passe ou rien ne passe.
+ */
+export async function chargerVersCamion(saisies: { formatId: string; quantite: number }[], motif: string | null, auteur: { id: string; nom: string }) {
+  const lignes = saisies.filter((l) => l.quantite !== 0);
+  if (lignes.length === 0) throw new ErreurMetier("Indiquez au moins une quantité à charger ou à rendre.");
+  const charges = lignes.filter((l) => l.quantite > 0).reduce((a, l) => a + l.quantite, 0);
+  const rendus = lignes.filter((l) => l.quantite < 0).reduce((a, l) => a - l.quantite, 0);
+  await prisma.$transaction(async (tx) => {
+    const formats = await tx.format.count({ where: { id: { in: lignes.map((l) => l.formatId) }, activiteId: "pm" } });
+    if (formats !== new Set(lignes.map((l) => l.formatId)).size) throw new ErreurMetier("Article introuvable dans la Parfumerie Mobile.");
+    for (const l of lignes) {
+      const m = await deplacerVersCamion(tx, { formatId: l.formatId, quantite: l.quantite, auteur, motif });
+      // Shopify suit le dépôt : ce qui part dans le camion n'est plus en vente sur le site.
+      await planifierAjustementShopify(tx, { formatId: l.formatId, delta: -l.quantite, cle: `camion:${m.id}` });
+    }
+    await journaliser(
+      {
+        activiteId: "pm",
+        auteur,
+        action: "stock.camion",
+        entite: "Format",
+        resume: [charges && `${charges} unité(s) chargée(s) dans le camion`, rendus && `${rendus} rendue(s) au dépôt`].filter(Boolean).join(", "),
+        details: { lignes },
+        motif,
+      },
+      tx,
+    );
+  }, { timeout: 30000 });
+  return { charges, rendus };
+}
+
+/** Ajout ou retrait manuel (STK-02), tracé avec son motif, au dépôt ou dans le camion. */
+export async function mouvementManuel(p: { espace: EspaceId; formatId: string; delta: number; type: "ENTREE" | "AJUSTEMENT"; motif: string; emplacement: Emplacement; politique: "BLOQUER" | "AUTORISER"; auteur: { id: string; nom: string } }) {
+  await prisma.$transaction(async (tx) => {
+    const f = await tx.format.findFirst({ where: { id: p.formatId, activiteId: p.espace } });
+    if (!f) throw new ErreurMetier("Format introuvable.");
+    const m = await appliquerMouvement(tx, { formatId: f.id, quantite: p.delta, type: p.type, origine: "CRM", auteur: p.auteur, motif: p.motif, politique: p.politique, emplacement: p.emplacement });
+    if (p.emplacement === "DEPOT") await planifierAjustementShopify(tx, { formatId: f.id, delta: p.delta, cle: `mouvement:${m.id}` });
+    await journaliser({ activiteId: p.espace, auteur: p.auteur, action: "stock.mouvement", entite: "Format", entiteId: f.id, resume: `${p.type === "ENTREE" ? "Entrée" : "Ajustement"} de ${p.delta > 0 ? "+" : ""}${p.delta} sur ${f.sku}${p.espace === "pm" ? (p.emplacement === "CAMION" ? " (camion)" : " (dépôt)") : ""}`, motif: p.motif }, tx);
+  });
+}

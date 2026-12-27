@@ -6,19 +6,11 @@ import { prisma, estDoublon } from "@/lib/db";
 import { verifierEspaceAdmin } from "@/lib/auth/acces";
 import { journaliser } from "@/lib/audit";
 import { saisieVersCents } from "@/lib/argent";
-import { appliquerMouvement, planifierAjustementShopify, saisirStockLieu } from "@/lib/services/stock";
-import { entrerStockDepart, supprimerFormat, supprimerReference } from "@/lib/services/catalogue";
+import { mouvementManuel, saisirStockLieu } from "@/lib/services/stock";
+import { ajouterFormatProduit, CODE_REFERENCE, creerProduit, saisirCout, supprimerFormat, supprimerReference } from "@/lib/services/catalogue";
 import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
 import { lireReglages } from "@/lib/reglages";
 import { familleOlfactive, notes } from "@/lib/calcul/olfactif";
-
-function normaliser(s: string) {
-  return s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]/g, "");
-}
 
 function lireFormat(fd: FormData, prefixe = "") {
   const libelle = champ(fd, `${prefixe}libelleFormat`);
@@ -47,8 +39,6 @@ function lireStockDepart(fd: FormData, espace: string, champs: Record<string, st
   return { depot: lire("stockDepart"), camion: espace === "pm" ? lire("stockCamion") : 0 };
 }
 
-const CODE_REFERENCE = /^[A-Z0-9][A-Z0-9._-]{1,30}$/;
-
 function rafraichirProduit(espace: string) {
   revalidatePath(`/${espace}`, "layout");
   revalidatePath("/tableau-de-bord");
@@ -69,29 +59,8 @@ export async function creerReference(espace: string, fd: FormData): Promise<Resu
     const coutTxt = espace === "pm" ? champ(fd, "cout") : "";
     const cout = coutTxt === "" ? null : saisieVersCents(coutTxt);
     if (coutTxt !== "" && (cout === null || cout < 0)) champs.cout = "Montant invalide (ex. 13,00).";
-    if (!CODE_REFERENCE.test(code)) champs.code = "Code de référence : lettres, chiffres, tirets (ex. PM-015).";
-    if (libelle.length < 2) champs.libelle = "Libellé obligatoire.";
     if (Object.keys(champs).length) throw new ErreurMetier("Certains champs sont à corriger.", champs);
-
-    const existantes = await prisma.reference.findMany({ where: { activiteId: espace }, select: { code: true, libelle: true } });
-    if (existantes.some((r) => r.code === code)) throw new ErreurMetier(`La référence ${code} existe déjà dans cet espace.`, { code: "Code déjà utilisé." });
-    const similaire = existantes.find((r) => normaliser(r.libelle) === normaliser(libelle));
-    if (similaire && !confirmer) {
-      throw new ErreurMetier(`Une référence au libellé proche existe déjà (${similaire.code} · ${similaire.libelle}). Cochez « Créer quand même » si ce n'est pas un doublon.`, {
-        confirmerSimilaire: "Doublon possible.",
-      });
-    }
-    if (await prisma.format.findUnique({ where: { activiteId_sku: { activiteId: espace, sku: f.sku } } }))
-      throw new ErreurMetier(`Le code de format ${f.sku} est déjà utilisé.`, { sku: "SKU déjà utilisé." });
-
-    const ref = await prisma.$transaction(async (tx) => {
-      const r = await tx.reference.create({ data: { activiteId: espace, code, libelle, famille, marque } });
-      const cree = await tx.format.create({ data: { activiteId: espace, referenceId: r.id, sku: f.sku, libelle: f.libelle, prixVenteCents: f.prixVenteCents, contenanceMl: f.contenanceMl } });
-      await entrerStockDepart(tx, cree.id, stock, u);
-      if (cout !== null) await tx.prixTouche.create({ data: { referenceId: r.id, coutCents: cout, dateEffet: new Date(), auteurNom: u.nom } });
-      await journaliser({ activiteId: espace, auteur: u, action: "reference.creation", entite: "Reference", entiteId: r.id, resume: `Référence ${code} · ${libelle} créée` }, tx);
-      return r;
-    });
+    const ref = await creerProduit(u.espace, { code, libelle, famille, marque, format: f, stock, coutCents: cout, accepterSimilaire: confirmer }, u);
     rafraichirProduit(espace);
     return { ok: true, message: `Référence ${code} créée.`, donnees: { id: ref.id } };
   });
@@ -180,16 +149,7 @@ export async function ajouterFormat(espace: string, referenceId: string, fd: For
     const f = lireFormat(fd);
     const stock = lireStockDepart(fd, espace, f.champs);
     if (Object.keys(f.champs).length) throw new ErreurMetier("Certains champs sont à corriger.", f.champs);
-    try {
-      await prisma.$transaction(async (tx) => {
-        const cree = await tx.format.create({ data: { activiteId: espace, referenceId, sku: f.sku, libelle: f.libelle, prixVenteCents: f.prixVenteCents, contenanceMl: f.contenanceMl } });
-        await entrerStockDepart(tx, cree.id, stock, u);
-        await journaliser({ activiteId: espace, auteur: u, action: "format.creation", entite: "Format", entiteId: cree.id, resume: `Format ${f.sku} ajouté à ${ref.code}` }, tx);
-      });
-    } catch (e) {
-      if (estDoublon(e)) throw new ErreurMetier(`Le code de format ${f.sku} est déjà utilisé.`, { sku: "SKU déjà utilisé." });
-      throw e;
-    }
+    await ajouterFormatProduit(u.espace, referenceId, f, stock, u);
     rafraichirProduit(espace);
     return { ok: true, message: "Format ajouté." };
   });
@@ -260,11 +220,7 @@ export async function mouvementStockManuel(espace: string, formatId: string, fd:
       type = "AJUSTEMENT";
     }
     const politique = (await lireReglages())["stock.politique"] === "AUTORISER" ? "AUTORISER" : "BLOQUER";
-    await prisma.$transaction(async (tx) => {
-      const m = await appliquerMouvement(tx, { formatId, quantite: delta, type, origine: "CRM", auteur: u, motif, politique: mode === "INVENTAIRE" ? "AUTORISER" : politique, emplacement });
-      if (emplacement === "DEPOT") await planifierAjustementShopify(tx, { formatId, delta, cle: `mouvement:${m.id}` });
-      await journaliser({ activiteId: espace, auteur: u, action: "stock.mouvement", entite: "Format", entiteId: formatId, resume: `${type === "ENTREE" ? "Entrée" : "Ajustement"} de ${delta > 0 ? "+" : ""}${delta} sur ${f.sku}${espace === "pm" ? (emplacement === "CAMION" ? " (camion)" : " (dépôt)") : ""}`, motif }, tx);
-    });
+    await mouvementManuel({ espace: u.espace, formatId, delta, type, motif, emplacement, politique: mode === "INVENTAIRE" ? "AUTORISER" : politique, auteur: u });
     rafraichirProduit(espace);
     if (espace === "pm") revalidatePath("/vendeur", "layout");
     return { ok: true, message: `Mouvement enregistré (${delta > 0 ? "+" : ""}${delta}).` };
@@ -294,12 +250,7 @@ export async function fixerCoutProduction(espace: string, formatId: string, sais
   return executer(async () => {
     const u = await verifierEspaceAdmin(espace);
     if (!estMarqueMaison(espace)) throw new ErreurMetier("Réservé aux marques maison.");
-    const f = await prisma.format.findFirst({ where: { id: formatId, activiteId: espace }, include: { reference: true } });
-    if (!f) throw new ErreurMetier("Format introuvable.");
-    const cout = saisieVersCents(String(saisie));
-    if (cout === null || cout < 0) throw new ErreurMetier("Coût invalide : un montant en euros, ex. 4,50.");
-    await prisma.prixTouche.create({ data: { referenceId: f.referenceId, formatId, coutCents: cout, dateEffet: new Date(), auteurNom: u.nom } });
-    await journaliser({ activiteId: espace, auteur: u, action: "cout_production.saisie", entite: "Format", entiteId: formatId, resume: `Coût de production ${f.reference.libelle} ${f.libelle} : ${(cout / 100).toFixed(2)} €` });
+    await saisirCout(espace, formatId, saisieVersCents(String(saisie)), u);
     rafraichirProduit(espace);
     return { ok: true, message: "Coût enregistré : il s'applique aux prochaines ventes." };
   });

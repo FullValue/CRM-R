@@ -21,7 +21,8 @@ export default async function MesVentes() {
   const u = await exigerUtilisateur();
   const depuis = ajouterJours(aujourdhui(), -6);
   const ventes = await prisma.vente.findMany({
-    where: { ...SAISIES_MOBILE, auteurId: u.id, dateVente: { gte: depuis } },
+    // Les siennes, et celles que sa Muse a saisies pour lui.
+    where: { AND: [SAISIES_MOBILE, { OR: [{ auteurId: u.id }, { vendeurId: u.id }] }], dateVente: { gte: depuis } },
     include: { lignes: true },
     orderBy: { saisieLe: "desc" },
   });

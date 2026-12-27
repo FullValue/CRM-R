@@ -9,7 +9,7 @@ import {
   ArrowUpRightIcon, BarChart3Icon, BookOpenIcon, BoxesIcon, CalculatorIcon, CalendarClockIcon, ChevronDownIcon,
   CoinsIcon, FileClockIcon, FileUpIcon, LayoutDashboardIcon, LogOutIcon, MapIcon, MenuIcon,
   PaletteIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, ReceiptIcon, RefreshCwIcon,
-  Settings2Icon, ShoppingBagIcon, TruckIcon, UsersIcon, WalletIcon, PackageIcon, FlaskConicalIcon, WrenchIcon, type LucideIcon, CarFrontIcon, ContactIcon, BellIcon, GiftIcon, IdCardIcon, ScanLineIcon } from "lucide-react";
+  Settings2Icon, ShoppingBagIcon, TruckIcon, UsersIcon, WalletIcon, PackageIcon, FlaskConicalIcon, WrenchIcon, type LucideIcon, CarFrontIcon, ContactIcon, BellIcon, GiftIcon, IdCardIcon, ScanLineIcon, SparklesIcon } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -104,6 +104,7 @@ const ADMIN: Groupe = { titre: "Administration", liens: [
   { titre: "Utilisateurs et accès", href: "/admin/utilisateurs", icone: UsersIcon },
   { titre: "Réglages métier", href: "/admin/reglages", icone: Settings2Icon },
   { titre: "Liaisons Shopify", href: "/admin/shopify", icone: RefreshCwIcon },
+  { titre: "Muse", href: "/admin/muse", icone: SparklesIcon },
   { titre: "Journal d’audit", href: "/admin/journal", icone: FileClockIcon },
 ] };
 

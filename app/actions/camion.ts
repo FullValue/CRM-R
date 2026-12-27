@@ -3,9 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { journaliser } from "@/lib/audit";
 import { verifierEspaceAdmin } from "@/lib/auth/acces";
-import { deplacerVersCamion, planifierAjustementShopify, saisirStockLieu } from "@/lib/services/stock";
+import { chargerVersCamion, saisirStockLieu } from "@/lib/services/stock";
 import { ErreurMetier, executer, type Resultat } from "@/lib/services/resultat";
 
 const schemaChargement = z.object({
@@ -31,31 +30,7 @@ export async function chargerCamion(donnees: unknown): Promise<Resultat> {
     const u = await verifierEspaceAdmin("pm");
     const p = schemaChargement.safeParse(donnees);
     if (!p.success) throw new ErreurMetier("Chargement mal formé.");
-    const lignes = p.data.lignes.filter((l) => l.quantite !== 0);
-    if (lignes.length === 0) throw new ErreurMetier("Indiquez au moins une quantité à charger ou à rendre.");
-    const charges = lignes.filter((l) => l.quantite > 0).reduce((a, l) => a + l.quantite, 0);
-    const rendus = lignes.filter((l) => l.quantite < 0).reduce((a, l) => a - l.quantite, 0);
-    await prisma.$transaction(async (tx) => {
-      const formats = await tx.format.count({ where: { id: { in: lignes.map((l) => l.formatId) }, activiteId: "pm" } });
-      if (formats !== new Set(lignes.map((l) => l.formatId)).size) throw new ErreurMetier("Article introuvable dans la Parfumerie Mobile.");
-      for (const l of lignes) {
-        const m = await deplacerVersCamion(tx, { formatId: l.formatId, quantite: l.quantite, auteur: u, motif: p.data.motif });
-        // Shopify suit le dépôt : ce qui part dans le camion n'est plus en vente sur le site.
-        await planifierAjustementShopify(tx, { formatId: l.formatId, delta: -l.quantite, cle: `camion:${m.id}` });
-      }
-      await journaliser(
-        {
-          activiteId: "pm",
-          auteur: u,
-          action: "stock.camion",
-          entite: "Format",
-          resume: [charges && `${charges} unité(s) chargée(s) dans le camion`, rendus && `${rendus} rendue(s) au dépôt`].filter(Boolean).join(", "),
-          details: { lignes },
-          motif: p.data.motif || null,
-        },
-        tx,
-      );
-    }, { timeout: 30000 });
+    const { charges, rendus } = await chargerVersCamion(p.data.lignes, p.data.motif || null, u);
     rafraichir();
     return { ok: true, message: [charges && `${charges} unité(s) chargée(s)`, rendus && `${rendus} rendue(s) au dépôt`].filter(Boolean).join(" · ") + "." };
   });

@@ -12,7 +12,7 @@ import { champ, ErreurMetier, executer, type Resultat } from "@/lib/services/res
 import { envoyerEnsuite, redessinerEnsuite } from "@/lib/fidelite/apres";
 import { ajusterPoints, crediterMontant, inscrire, lireCarteScannee, programmeFidelite, rattacherVente, remettreRecompense, type CarteScannee } from "@/lib/fidelite/cartes";
 import { DECLENCHEURS, ESPACE_FIDELITE, estDeclencheur, estIconePalier, estSegment } from "@/lib/fidelite/domaine";
-import { cartesDuSegment, detecterInactifs, traiterFile } from "@/lib/fidelite/messages";
+import { cartesDuSegment, detecterInactifs, lancerCampagne, traiterFile } from "@/lib/fidelite/messages";
 import { dansPhrase, normaliserTelephone } from "@/lib/fidelite/parcours";
 
 const direction = () => verifierEspaceAdmin(ESPACE_FIDELITE);
@@ -272,16 +272,10 @@ export async function lancerCampagneAction(donnees: { segment: string; titre: st
     const lu = z.object(texteMessage).safeParse(donnees);
     if (!lu.success) throw new ErreurMetier("Écris un titre (60 caractères) et un message (240 caractères).");
     if (!estSegment(donnees.segment)) throw new ErreurMetier("Choisis à qui l'envoyer.");
-    const cibles = await cartesDuSegment(ESPACE_FIDELITE, donnees.segment);
-    if (!cibles.length) throw new ErreurMetier("Personne à prévenir dans ce groupe pour le moment.");
-    await prisma.$transaction(async (tx) => {
-      const c = await tx.campagneFidelite.create({ data: { activiteId: ESPACE_FIDELITE, ...lu.data, segment: donnees.segment, total: cibles.length, auteurNom: u.nom } });
-      await tx.envoiFidelite.createMany({ data: cibles.map((x) => ({ carteId: x.id, campagneId: c.id, ...lu.data, prevuLe: new Date(), cleUnique: `campagne:${c.id}:${x.id}` })) });
-      await journaliser({ activiteId: ESPACE_FIDELITE, auteur: u, action: "fidelite.campagne", entite: "CampagneFidelite", entiteId: c.id, resume: `Notification « ${lu.data.titre} » envoyée à ${cibles.length} client(s)` }, tx);
-    });
+    const { total } = await lancerCampagne(donnees.segment, lu.data, u);
     after(() => traiterFile().then(() => undefined));
     rafraichir();
-    return { ok: true, message: `Notification lancée vers ${cibles.length} client${cibles.length > 1 ? "s" : ""}.` };
+    return { ok: true, message: `Notification lancée vers ${total} client${total > 1 ? "s" : ""}.` };
   });
 }
 

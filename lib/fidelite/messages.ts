@@ -1,5 +1,7 @@
 import { prisma, type Tx } from "@/lib/db";
-import { DECLENCHEURS, estDeclencheur, type Declencheur, type Segment } from "./domaine";
+import { journaliser } from "@/lib/audit";
+import { ErreurMetier } from "@/lib/services/resultat";
+import { DECLENCHEURS, ESPACE_FIDELITE, estDeclencheur, type Declencheur, type Segment } from "./domaine";
 import { dansPhrase, composer, heureConvenable, pointsEnCours, prochainPalier } from "./parcours";
 import { diffuser } from "./canaux";
 import { estOffre } from "./offres";
@@ -55,6 +57,18 @@ export async function cartesDuSegment(activiteId: string, segment: Segment) {
       return !!p && p.manquants < 50;
     }
     return true;
+  });
+}
+
+/** Met en file un message pour tout un groupe de clients. L'envoi se fait ensuite (traiterFile). */
+export async function lancerCampagne(segment: Segment, texte: { titre: string; message: string }, auteur: { id: string; nom: string }) {
+  const cibles = await cartesDuSegment(ESPACE_FIDELITE, segment);
+  if (!cibles.length) throw new ErreurMetier("Personne à prévenir dans ce groupe pour le moment.");
+  return prisma.$transaction(async (tx) => {
+    const c = await tx.campagneFidelite.create({ data: { activiteId: ESPACE_FIDELITE, ...texte, segment, total: cibles.length, auteurNom: auteur.nom } });
+    await tx.envoiFidelite.createMany({ data: cibles.map((x) => ({ carteId: x.id, campagneId: c.id, ...texte, prevuLe: new Date(), cleUnique: `campagne:${c.id}:${x.id}` })) });
+    await journaliser({ activiteId: ESPACE_FIDELITE, auteur, action: "fidelite.campagne", entite: "CampagneFidelite", entiteId: c.id, resume: `Notification « ${texte.titre} » envoyée à ${cibles.length} client(s)` }, tx);
+    return { id: c.id, total: cibles.length };
   });
 }
 
