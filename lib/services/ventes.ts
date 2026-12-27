@@ -73,7 +73,7 @@ function lieuArticle(activiteFormat: string, sourceStock: string): Emplacement {
   return !estMarqueMaison(activiteFormat) && estEmplacement(sourceStock) ? sourceStock : "DEPOT";
 }
 
-/** Coût des articles de marques maison vendus par la Parfumerie Mobile (lot, sinon coût de revient de la marque). */
+/** Coût des articles de marques maison, où qu'ils soient vendus : lot, sinon coût de revient ou de production de la marque. */
 async function coutsMarquesMaison(formatIds: string[]) {
   const formats = await prisma.format.findMany({ where: { id: { in: formatIds }, activiteId: { in: [...MARQUES_MAISON] } }, select: { id: true, activiteId: true } });
   const parMarque = await Promise.all(MARQUES_MAISON.map((m) => coutsTesteurs(m, formats.filter((f) => f.activiteId === m).map((f) => f.id))));
@@ -191,7 +191,7 @@ export async function enregistrerVente(
   const vendeurId = auteur.role === "ADMIN" && s.vendeurId ? s.vendeurId : auteur.id;
   // La Parfumerie Mobile vend aussi les parfums des marques maison, pris dans leur stock.
   const toutesMarques = espace === "pm" && !options.depuisShopify;
-  const coutsMarques = toutesMarques ? await coutsMarquesMaison(s.lignes.filter((l) => l.type !== "DECANTE").map((l) => l.formatId)) : null;
+  const coutsMarques = toutesMarques || estMarqueMaison(espace) ? await coutsMarquesMaison(s.lignes.filter((l) => l.type !== "DECANTE").map((l) => l.formatId)) : null;
 
   try {
     return await prisma.$transaction(async (tx) => {

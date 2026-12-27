@@ -2,7 +2,8 @@ import { cache } from "react";
 import { prisma } from "@/lib/db";
 import type { MarqueId } from "@/lib/domaine";
 import { decompositionMaya, margeMaya, versCents, type ContexteMaya } from "@/lib/calcul/coutMaya";
-import { d } from "@/lib/calcul/decimal";
+import { d, type Decimal } from "@/lib/calcul/decimal";
+import { valeurAuJour } from "@/lib/calcul/valeurAuJour";
 
 /**
  * Registre des coûts d'une marque maison (taux de perte, composants,
@@ -33,6 +34,10 @@ export type LigneCoutMaya = {
   tauxMarque: number | null;
   coefficient: number | null;
   manquants: string[];
+  /** Coût de production saisi directement (format, sinon parfum), utilisé tant que le détail est incomplet. */
+  coutSaisiCents: number | null;
+  /** Vrai si `completCents` vient de cette saisie et non du calcul détaillé. */
+  saisi: boolean;
 };
 
 /** Coûts de revient des formats d'une marque maison à une date, avec marge sur prix de vente HT. */
@@ -41,14 +46,23 @@ export async function coutsFormatsMaya(marque: MarqueId, referenceIds: string[] 
     // Liste complète : références et formats archivés écartés. Une référence
     // demandée nommément (fiche, testeurs) garde tous ses formats.
     where: { activiteId: marque, ...(referenceIds ? { id: { in: referenceIds } } : { etat: "ACTIF" }) },
-    include: { formats: { where: referenceIds ? {} : { etat: "ACTIF" }, orderBy: { contenanceMl: "desc" } }, prixLiquides: true },
+    include: { formats: { where: referenceIds ? {} : { etat: "ACTIF" }, orderBy: { contenanceMl: "desc" } }, prixLiquides: true, prixTouche: true },
     orderBy: { code: "asc" },
   })]);
   const res: LigneCoutMaya[] = [];
   for (const r of refs) {
     for (const f of r.formats) {
+      const coutSaisiCents = (valeurAuJour(r.prixTouche.filter((p) => p.formatId === f.id), date) ?? valeurAuJour(r.prixTouche.filter((p) => p.formatId === null), date))?.coutCents ?? null;
+      const prixHT = d(f.prixVenteCents).div(100).div(1.2);
+      const marges = (complet: Decimal) => {
+        const m = margeMaya(prixHT, complet);
+        return { completCents: versCents(complet), prixHTCents: versCents(prixHT), margeCents: versCents(m.marge), tauxMarque: m.tauxMarque?.toNumber() ?? null, coefficient: m.coefficient?.toNumber() ?? null };
+      };
+      const commun = { formatId: f.id, sku: f.sku, libelle: `${r.libelle} ${f.libelle}`, contenanceMl: f.contenanceMl, prixVenteCents: f.prixVenteCents, coutSaisiCents };
+      const direct = () => ({ ...commun, liquideCents: 0, conditionnementCents: 0, faconnageCents: 0, ...marges(d(coutSaisiCents!).div(100)), manquants: [], saisi: true });
       if (!f.contenanceMl) {
-        res.push({ formatId: f.id, sku: f.sku, libelle: `${r.libelle} ${f.libelle}`, contenanceMl: null, prixVenteCents: f.prixVenteCents, liquideCents: 0, conditionnementCents: 0, faconnageCents: 0, completCents: 0, prixHTCents: 0, margeCents: 0, tauxMarque: null, coefficient: null, manquants: ["contenance du format"] });
+        if (coutSaisiCents !== null) res.push(direct());
+        else res.push({ formatId: f.id, sku: f.sku, libelle: `${r.libelle} ${f.libelle}`, contenanceMl: null, prixVenteCents: f.prixVenteCents, liquideCents: 0, conditionnementCents: 0, faconnageCents: 0, completCents: 0, prixHTCents: 0, margeCents: 0, tauxMarque: null, coefficient: null, manquants: ["contenance du format"], coutSaisiCents, saisi: false });
         continue;
       }
       const ctx: ContexteMaya = {
@@ -59,23 +73,18 @@ export async function coutsFormatsMaya(marque: MarqueId, referenceIds: string[] 
         faconnages: reg.faconnages.filter((c) => c.contenanceMl === f.contenanceMl),
       };
       const dec = decompositionMaya(ctx, date);
-      const prixHT = d(f.prixVenteCents).div(100).div(1.2);
-      const m = margeMaya(prixHT, dec.complet);
+      if (dec.manquants.length > 0 && coutSaisiCents !== null) {
+        res.push(direct());
+        continue;
+      }
       res.push({
-        formatId: f.id,
-        sku: f.sku,
-        libelle: `${r.libelle} ${f.libelle}`,
-        contenanceMl: f.contenanceMl,
-        prixVenteCents: f.prixVenteCents,
+        ...commun,
         liquideCents: versCents(dec.liquide),
         conditionnementCents: versCents(dec.conditionnement),
         faconnageCents: versCents(dec.faconnage),
-        completCents: versCents(dec.complet),
-        prixHTCents: versCents(prixHT),
-        margeCents: versCents(m.marge),
-        tauxMarque: m.tauxMarque?.toNumber() ?? null,
-        coefficient: m.coefficient?.toNumber() ?? null,
+        ...marges(dec.complet),
         manquants: dec.manquants,
+        saisi: false,
       });
     }
   }

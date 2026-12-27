@@ -1,5 +1,6 @@
 "use server";
 
+import { estMarqueMaison } from "@/lib/domaine";
 import { revalidatePath } from "next/cache";
 import { prisma, estDoublon } from "@/lib/db";
 import { verifierEspaceAdmin } from "@/lib/auth/acces";
@@ -284,7 +285,23 @@ export async function ajouterPrixTouche(espace: string, referenceId: string, fd:
     await prisma.prixTouche.create({ data: { referenceId, formatId: f?.id ?? null, coutCents: cout, dateEffet: new Date(), auteurNom: u.nom } });
     await journaliser({ activiteId: espace, auteur: u, action: "prix_touche.ajout", entite: "Reference", entiteId: referenceId, resume: `Prix de touche ${f ? f.libelle : "de la référence"} ${ref.code} : ${(cout / 100).toFixed(2)} €` });
     rafraichirProduit(espace);
-    return { ok: true, message: "Prix de touche enregistré : il s'applique aux prochaines ventes." };
+    return { ok: true, message: "Coût enregistré : il s'applique aux prochaines ventes." };
+  });
+}
+
+/** Coût de production d'un format d'une marque maison, saisi directement. Les ventes passées gardent leur coût. */
+export async function fixerCoutProduction(espace: string, formatId: string, saisie: string): Promise<Resultat> {
+  return executer(async () => {
+    const u = await verifierEspaceAdmin(espace);
+    if (!estMarqueMaison(espace)) throw new ErreurMetier("Réservé aux marques maison.");
+    const f = await prisma.format.findFirst({ where: { id: formatId, activiteId: espace }, include: { reference: true } });
+    if (!f) throw new ErreurMetier("Format introuvable.");
+    const cout = saisieVersCents(String(saisie));
+    if (cout === null || cout < 0) throw new ErreurMetier("Coût invalide : un montant en euros, ex. 4,50.");
+    await prisma.prixTouche.create({ data: { referenceId: f.referenceId, formatId, coutCents: cout, dateEffet: new Date(), auteurNom: u.nom } });
+    await journaliser({ activiteId: espace, auteur: u, action: "cout_production.saisie", entite: "Format", entiteId: formatId, resume: `Coût de production ${f.reference.libelle} ${f.libelle} : ${(cout / 100).toFixed(2)} €` });
+    rafraichirProduit(espace);
+    return { ok: true, message: "Coût enregistré : il s'applique aux prochaines ventes." };
   });
 }
 
@@ -304,7 +321,7 @@ export async function modifierPrixTouche(espace: string, id: string, fd: FormDat
     await prisma.prixTouche.update({ where: { id }, data: { coutCents: cout } });
     await journaliser({ activiteId: espace, auteur: u, action: "prix_touche.modification", entite: "Reference", entiteId: p.referenceId, resume: `Prix de touche ${p.reference.code} corrigé : ${(p.coutCents / 100).toFixed(2)} € → ${(cout / 100).toFixed(2)} €` });
     rafraichirProduit(espace);
-    return { ok: true, message: "Prix de touche corrigé." };
+    return { ok: true, message: "Coût corrigé." };
   });
 }
 
@@ -315,6 +332,6 @@ export async function supprimerPrixTouche(espace: string, id: string): Promise<R
     await prisma.prixTouche.delete({ where: { id } });
     await journaliser({ activiteId: espace, auteur: u, action: "prix_touche.suppression", entite: "Reference", entiteId: p.referenceId, resume: `Prix de touche ${p.reference.code} supprimé : ${(p.coutCents / 100).toFixed(2)} €` });
     rafraichirProduit(espace);
-    return { ok: true, message: "Prix de touche supprimé." };
+    return { ok: true, message: "Coût supprimé." };
   });
 }

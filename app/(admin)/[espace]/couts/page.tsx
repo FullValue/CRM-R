@@ -10,6 +10,7 @@ import { valeurAuJour, valeurAuJourParGroupe } from "@/lib/calcul/valeurAuJour";
 import { coutsFormatsMaya, registreMaya } from "@/lib/requetes/maya";
 import { EntetePage, Section } from "@/components/entete-page";
 import { Indicateur } from "@/components/indicateur";
+import { CoutProduction } from "@/components/maya/couts-directs";
 import { NouvelleValeur, SupprimerValeur, type Genre, type ValeurEditable } from "@/components/maya/registre";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -39,6 +40,8 @@ export default async function CoutsRevient({ params }: { params: Promise<{ espac
     const l = valides.filter((x) => x.contenanceMl === ml);
     return l.length ? Math.round(l.reduce((a, x) => a + x.completCents, 0) / l.length) : null;
   };
+  // Formats sans calcul détaillé complet : leur coût se saisit directement.
+  const directs = lignes.filter((l) => l.saisi || l.manquants.length > 0);
   const sousSeuil = valides.filter((l) => l.tauxMarque !== null && l.tauxMarque < SEUIL).length;
   const de = (d: Date) => dateCourte(d.toISOString().slice(0, 10));
 
@@ -75,6 +78,33 @@ export default async function CoutsRevient({ params }: { params: Promise<{ espac
         <Indicateur titre={`Formats sous ${pourcent(SEUIL, 0)} de marque`} valeur={sousSeuil} ton={sousSeuil > 0 ? "alerte" : undefined} detail="Sur prix public ramené en HT" />
       </div>
 
+      {directs.length > 0 && (
+        <Section titre="Coût de production par format" description="Le plus simple : tapez ce que vous coûte un flacon fini, HT. Il sert à la marge des prochaines ventes, partout où le parfum est vendu. Si vous remplissez tout le détail plus bas (liquide, composants, façonnage), c'est le coût calculé qui s'applique.">
+          <Card className="p-0 overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Format</TableHead>
+                  <TableHead className="text-right">Coût de production HT</TableHead>
+                  <TableHead className="text-right max-sm:hidden">Marge HT</TableHead>
+                  <TableHead className="text-right max-sm:hidden">Taux de marque</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {directs.map((l) => (
+                  <TableRow key={l.formatId}>
+                    <TableCell className="font-medium max-sm:whitespace-normal">{l.libelle}</TableCell>
+                    <TableCell className="text-right"><CoutProduction espace={espace} formatId={l.formatId} libelle={l.libelle} valeurCents={l.coutSaisiCents} /></TableCell>
+                    <TableCell className="text-right tabular-nums max-sm:hidden">{l.saisi && l.prixVenteCents > 0 ? euros(l.margeCents) : "—"}</TableCell>
+                    <TableCell className="text-right tabular-nums max-sm:hidden">{l.saisi && l.prixVenteCents > 0 ? pourcent(l.tauxMarque) : "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+        </Section>
+      )}
+
       <Section titre="Coût de revient et marge par format" description="Prix publics TTC ramenés en HT (TVA 20 %). Coût complet = liquide + conditionnement + façonnage.">
         <Card className="p-0 overflow-hidden">
           <Table>
@@ -102,10 +132,11 @@ export default async function CoutsRevient({ params }: { params: Promise<{ espac
                   <TableCell>
                     <span className="font-medium">{l.libelle}</span> <span className="text-xs text-muted-foreground font-mono">{l.sku}</span>
                     {l.manquants.length > 0 && <div className="text-xs text-destructive">Données indisponibles : {l.manquants.join(", ")}</div>}
+                    {l.saisi && <div className="text-xs text-muted-foreground">Coût saisi directement</div>}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{euros(l.liquideCents)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{euros(l.conditionnementCents)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{euros(l.faconnageCents)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{l.saisi ? "—" : euros(l.liquideCents)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{l.saisi ? "—" : euros(l.conditionnementCents)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{l.saisi ? "—" : euros(l.faconnageCents)}</TableCell>
                   <TableCell className="text-right tabular-nums font-medium">{euros(l.completCents)}</TableCell>
                   <TableCell className="text-right tabular-nums">{euros(l.prixHTCents)}</TableCell>
                   <TableCell className="text-right tabular-nums">{euros(l.margeCents)}</TableCell>

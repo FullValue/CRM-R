@@ -83,6 +83,10 @@ npm run lint && npm run typecheck
   chaque espace. La suppression est définitive (encaissement et points retirés,
   stock rendu au choix) et laisse une trace au journal d'audit ; l'annulation,
   elle, garde la vente et enregistre le remboursement.
+- **Coût de production direct** : dans `/[marque]/couts`, un coût par flacon
+  fini se tape sans passer par le détail (liquide, composants, façonnage). Ordre
+  retenu pour la marge d'une vente : série de production, détail complet, coût
+  saisi du format, puis du parfum.
 - **Lots (FIFO)** : `/[espace]/lots`. La Parfumerie Mobile enregistre des
   commandes de produits finis (prix d'achat unitaire) ; Maison Maya et
   Amari des séries de production (jus, flaconnage, autres par unité). Les frais

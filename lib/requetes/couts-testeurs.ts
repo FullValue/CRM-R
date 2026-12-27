@@ -11,7 +11,8 @@ export type CoutTesteur = { cents: number | null; source: string };
  *     disponible) : prix d'achat pour la Parfumerie Mobile, coût de série
  *     (jus, flaconnage, façonnage…) pour Maison Maya et Amari ;
  *  2. sinon, Maison Maya et Amari : coût de revient complet de la marque
- *     (liquide, conditionnement, façonnage) quand son registre est renseigné ;
+ *     (liquide, conditionnement, façonnage) quand son registre est renseigné,
+ *     sinon coût de production saisi directement ;
  *  3. sinon, prix de touche du format, puis de la référence ;
  *  4. sinon, coût du dernier lot.
  */
@@ -36,7 +37,7 @@ export async function coutsTesteurs(espace: EspaceId, formatIds: string[]): Prom
     if (revient) {
       const c = revient.get(f.id);
       if (c && c.manquants.length === 0) {
-        res.set(f.id, { cents: c.completCents, source: "coût de revient (liquide, conditionnement, façonnage)" });
+        res.set(f.id, { cents: c.completCents, source: c.saisi ? "coût de production saisi" : "coût de revient (liquide, conditionnement, façonnage)" });
         continue;
       }
     }

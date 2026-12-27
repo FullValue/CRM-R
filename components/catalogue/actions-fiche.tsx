@@ -253,16 +253,19 @@ export function MouvementStock({
   );
 }
 
-export function NouveauPrixTouche({ espace, referenceId, formats }: { espace: string; referenceId: string; formats: { id: string; libelle: string }[] }) {
+/** Coût unitaire : « prix de touche » (achat) à la Parfumerie Mobile, « coût de production » chez une marque maison. */
+const nomCout = (production?: boolean) => (production ? "coût de production" : "prix de touche");
+
+export function NouveauPrixTouche({ espace, referenceId, formats, production }: { production?: boolean; espace: string; referenceId: string; formats: { id: string; libelle: string }[] }) {
   return (
     <DialogueFormulaire
       declencheur={
         <Button size="sm" variant="outline">
-          <TagIcon /> Nouveau prix de touche
+          <TagIcon /> Nouveau {nomCout(production)}
         </Button>
       }
-      titre="Nouveau prix de touche"
-      description="Coût d'achat unitaire. Il s'applique aux ventes validées à partir de maintenant ; les ventes passées gardent le coût figé à leur validation. 0 € est une valeur connue."
+      titre={`Nouveau ${nomCout(production)}`}
+      description={`${production ? "Coût d'un flacon fini, HT" : "Coût d'achat unitaire"}. Il s'applique aux ventes validées à partir de maintenant ; les ventes passées gardent le coût figé à leur validation. 0 € est une valeur connue.`}
       action={(fd) => ajouterPrixTouche(espace, referenceId, fd)}
     >
       <ChampSelect
@@ -276,12 +279,12 @@ export function NouveauPrixTouche({ espace, referenceId, formats }: { espace: st
   );
 }
 
-export function ModifierPrixTouche({ espace, prix }: { espace: string; prix: { id: string; coutCents: number } }) {
+export function ModifierPrixTouche({ espace, prix, production }: { production?: boolean; espace: string; prix: { id: string; coutCents: number } }) {
   return (
     <DialogueFormulaire
-      declencheur={<Button size="icon-sm" variant="ghost" aria-label={`Corriger le prix de touche ${euros(prix.coutCents)}`}><PencilIcon /></Button>}
-      titre="Corriger le prix de touche"
-      description="Pour une erreur de saisie : la date ne change pas et les ventes déjà faites gardent leur coût. Si le prix d'achat a changé, ajoutez plutôt un nouveau prix de touche."
+      declencheur={<Button size="icon-sm" variant="ghost" aria-label={`Corriger le ${nomCout(production)} ${euros(prix.coutCents)}`}><PencilIcon /></Button>}
+      titre={`Corriger le ${nomCout(production)}`}
+      description={`Pour une erreur de saisie : la date ne change pas et les ventes déjà faites gardent leur coût. Si le coût a changé, ajoutez plutôt un nouveau ${nomCout(production)}.`}
       action={(fd) => modifierPrixTouche(espace, prix.id, fd)}
     >
       <ChampTexte nom="cout" libelle="Coût unitaire (€)" inputMode="decimal" defaultValue={centsVersSaisie(prix.coutCents)} required />
@@ -289,15 +292,15 @@ export function ModifierPrixTouche({ espace, prix }: { espace: string; prix: { i
   );
 }
 
-export function SupprimerPrixTouche({ espace, prix }: { espace: string; prix: { id: string; coutCents: number } }) {
+export function SupprimerPrixTouche({ espace, prix, production }: { production?: boolean; espace: string; prix: { id: string; coutCents: number } }) {
   return (
     <BoutonAction
       variant="ghost"
       size="icon-sm"
       className="text-destructive"
-      aria-label={`Supprimer le prix de touche ${euros(prix.coutCents)}`}
+      aria-label={`Supprimer le ${nomCout(production)} ${euros(prix.coutCents)}`}
       action={() => supprimerPrixTouche(espace, prix.id)}
-      confirmer={{ titre: "Supprimer ce prix de touche ?", texte: "Le prix précédent, s'il existe, s'appliquera aux prochaines ventes. Les ventes déjà faites gardent leur coût.", bouton: "Supprimer" }}
+      confirmer={{ titre: `Supprimer ce ${nomCout(production)} ?`, texte: "Le précédent, s'il existe, s'appliquera aux prochaines ventes. Les ventes déjà faites gardent leur coût.", bouton: "Supprimer" }}
     >
       <Trash2Icon />
     </BoutonAction>

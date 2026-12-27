@@ -101,6 +101,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
   const supprimable = formatsUtilises.size === 0;
   const accords = notes(ref.accords);
   const aDesNotes = pyramide.some((e) => e.liste.length) || accords.length > 0;
+  const maison = estMarqueMaison(espace);
   const coutsMaya = estMarqueMaison(espace) ? await coutsFormatsMaya(espace, [ref.id]) : [];
   const maintenant = new Date();
   const coutCourant = (formatId: string) => {
@@ -321,10 +322,11 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
                     <TableCell>
                       {c.libelle}
                       {c.manquants.length > 0 && <div className="text-xs text-destructive">Manque : {c.manquants.join(", ")}</div>}
+                      {c.saisi && <div className="text-xs text-muted-foreground">Coût saisi directement</div>}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{euros(c.liquideCents)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{euros(c.conditionnementCents)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{euros(c.faconnageCents)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{c.saisi ? "—" : euros(c.liquideCents)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{c.saisi ? "—" : euros(c.conditionnementCents)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{c.saisi ? "—" : euros(c.faconnageCents)}</TableCell>
                     <TableCell className="text-right tabular-nums font-medium">{euros(c.completCents)}</TableCell>
                     <TableCell className="text-right tabular-nums">{euros(c.prixHTCents)}</TableCell>
                     <TableCell className="text-right tabular-nums">{euros(c.margeCents)}</TableCell>
@@ -337,11 +339,11 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
         </Section>
       )}
 
-      {espace === "pm" && (
+      {(espace === "pm" || estMarqueMaison(espace)) && (
         <Section
-          titre="Historique des prix de touche"
-          description="Le coût du format est prioritaire sur celui de la référence. Une nouvelle valeur s'applique aux prochaines ventes."
-          actions={<NouveauPrixTouche espace={espace} referenceId={ref.id} formats={ref.formats.map((f) => ({ id: f.id, libelle: f.libelle }))} />}
+          titre={maison ? "Coûts de production saisis" : "Historique des prix de touche"}
+          description={maison ? "Coût d'un flacon fini, HT. Il s'applique aux prochaines ventes tant que le détail (liquide, composants, façonnage) est incomplet ; celui du format passe avant celui du parfum." : "Le coût du format est prioritaire sur celui de la référence. Une nouvelle valeur s'applique aux prochaines ventes."}
+          actions={<NouveauPrixTouche production={maison} espace={espace} referenceId={ref.id} formats={ref.formats.map((f) => ({ id: f.id, libelle: f.libelle }))} />}
         >
           <Card className="p-0 overflow-hidden">
             <Table>
@@ -358,7 +360,7 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
                 {ref.prixTouche.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={5} className="text-muted-foreground">
-                      Aucun prix de touche : les ventes de cette référence sont en « coût à compléter » et exclues des agrégats de marge.
+                      {maison ? "Aucun coût saisi directement." : "Aucun prix de touche : les ventes de cette référence sont en « coût à compléter » et exclues des agrégats de marge."}
                     </TableCell>
                   </TableRow>
                 )}
@@ -370,8 +372,8 @@ export default async function FicheReference({ params }: { params: Promise<{ esp
                     <TableCell className="text-muted-foreground">{p.auteurNom}</TableCell>
                     <TableCell>
                       <div className="flex justify-end">
-                        <ModifierPrixTouche espace={espace} prix={p} />
-                        <SupprimerPrixTouche espace={espace} prix={p} />
+                        <ModifierPrixTouche production={maison} espace={espace} prix={p} />
+                        <SupprimerPrixTouche production={maison} espace={espace} prix={p} />
                       </div>
                     </TableCell>
                   </TableRow>
