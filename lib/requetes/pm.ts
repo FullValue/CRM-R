@@ -4,6 +4,7 @@ import type { Periode } from "@/lib/dates";
 import { lireReglages } from "@/lib/reglages";
 import { resteDecantableMl, volumeTesteurMl } from "@/lib/calcul/decantes";
 import { mlPreleves } from "@/lib/requetes/decantes";
+import { ESPACES_VENDUS_PM, type EspaceId } from "@/lib/domaine";
 
 export type FiltresVentes = {
   reference?: string;
@@ -65,7 +66,8 @@ export type VenteDetaillee = Awaited<ReturnType<typeof ventesDetaillees>>[number
 export async function donneesFormulaireVente() {
   const [refs, zones, vendeurs, reglages, testeurs] = await Promise.all([
     prisma.reference.findMany({
-      where: { activiteId: "pm", etat: "ACTIF" },
+      // Tout le stock : la Parfumerie Mobile et les marques maison.
+      where: { activiteId: { in: [...ESPACES_VENDUS_PM] }, etat: "ACTIF" },
       include: { formats: { where: { etat: "ACTIF" }, orderBy: { contenanceMl: "asc" } } },
       orderBy: { code: "asc" },
     }),
@@ -99,6 +101,7 @@ export async function donneesFormulaireVente() {
       .filter((r) => r.formats.length > 0)
       .map((r) => ({
         id: r.id,
+        espace: r.activiteId as EspaceId,
         code: r.code,
         libelle: r.libelle,
         formats: r.formats.map((f) => ({ id: f.id, libelle: f.libelle, sku: f.sku, prixVenteCents: f.prixVenteCents, quantite: f.quantite, quantiteCamion: f.quantiteCamion })),

@@ -9,6 +9,7 @@ import { agregerVentes } from "@/lib/calcul/vente";
 import { valeurAuJour } from "@/lib/calcul/valeurAuJour";
 import { filtreVentes, ventesDetaillees } from "@/lib/requetes/pm";
 import { lireReglages } from "@/lib/reglages";
+import { ESPACES, ESPACES_VENDUS_PM, type EspaceId } from "@/lib/domaine";
 import { EntetePage, Section } from "@/components/entete-page";
 import { BarreFiltres } from "@/components/filtres";
 import { Indicateur } from "@/components/indicateur";
@@ -27,7 +28,7 @@ export default async function Rentabilite({ params, searchParams }: { params: Pr
   const periode = resoudrePeriode(sp);
   const [ventes, refs, reglages] = await Promise.all([
     ventesDetaillees(filtreVentes(periode)),
-    prisma.reference.findMany({ where: { activiteId: "pm" }, include: { formats: { orderBy: { contenanceMl: "asc" } }, prixTouche: true }, orderBy: { code: "asc" } }),
+    prisma.reference.findMany({ where: { activiteId: { in: [...ESPACES_VENDUS_PM] } }, include: { formats: { orderBy: { contenanceMl: "asc" } }, prixTouche: true }, orderBy: { code: "asc" } }),
     lireReglages(),
   ]);
   const ag = agregerVentes(ventes);
@@ -122,10 +123,10 @@ export default async function Rentabilite({ params, searchParams }: { params: Pr
                   return (
                     <TableRow key={r.id}>
                       <TableCell>
-                        <Link href={`/pm/catalogue/${r.id}`} className="hover:underline font-medium">
+                        <Link href={`/${r.activiteId}/catalogue/${r.id}`} className="hover:underline font-medium">
                           {r.libelle}
                         </Link>
-                        <span className="ml-2 text-xs text-muted-foreground">{r.code}</span>
+                        <span className="ml-2 text-xs text-muted-foreground">{r.code}{r.activiteId !== "pm" && ` · ${ESPACES[r.activiteId as EspaceId].nom}`}</span>
                         {r.etat === "ARCHIVE" && <Badge variant="outline" className="ml-2">Archivée</Badge>}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{euros(a.ca)}</TableCell>
@@ -160,7 +161,7 @@ export default async function Rentabilite({ params, searchParams }: { params: Pr
             </TableHeader>
             <TableBody>
               {refs
-                .filter((r) => r.etat === "ACTIF")
+                .filter((r) => r.activiteId === "pm" && r.etat === "ACTIF")
                 .flatMap((r) =>
                   r.formats
                     .filter((f) => f.etat === "ACTIF")

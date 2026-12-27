@@ -19,7 +19,7 @@ import type { DonneesFormulaireVente } from "@/lib/requetes/pm";
 import { centsVersSaisie, euros, saisieVersCents } from "@/lib/argent";
 import { suggererZone } from "@/lib/calcul/geo";
 import { adresseDepuisPosition, positionPrecise, zoneDuCodePostal, type AdresseTrouvee } from "@/lib/geo-adresse";
-import { CANAUX, EMPLACEMENTS, MOYENS_PAIEMENT, MOYENS_PAIEMENT_PROPOSES, emplacementParDefaut, type Emplacement, type MoyenPaiement } from "@/lib/domaine";
+import { CANAUX, EMPLACEMENTS, ESPACES, MOYENS_PAIEMENT, MOYENS_PAIEMENT_PROPOSES, emplacementParDefaut, estMarqueMaison, type Emplacement, type MoyenPaiement } from "@/lib/domaine";
 import { ControleSegmente } from "@/components/mobile/controle-segmente";
 import type { IssueVente } from "@/lib/services/ventes";
 import { SelecteurReference } from "@/components/vente/selecteur-reference";
@@ -122,10 +122,13 @@ export function FormulaireVente({
   // vente en direct → camion), modifiable. Les quantités affichées suivent ce choix.
   const [sourceSaisie, setSource] = useState<Emplacement | null>(null);
   const source = sourceSaisie ?? emplacementParDefaut(canal);
-  const totalCamion = useMemo(() => donnees.catalogue.reduce((a, r) => a + r.formats.reduce((b, f) => b + f.quantiteCamion, 0), 0), [donnees.catalogue]);
-  const totalDepot = useMemo(() => donnees.catalogue.reduce((a, r) => a + r.formats.reduce((b, f) => b + Math.max(0, f.quantite - f.quantiteCamion), 0), 0), [donnees.catalogue]);
+  // Le camion et le dépôt ne concernent que les articles de la Parfumerie Mobile :
+  // un parfum d'une marque maison sort toujours du stock de sa marque.
+  const catalogueMobile = useMemo(() => donnees.catalogue.filter((r) => !estMarqueMaison(r.espace)), [donnees.catalogue]);
+  const totalCamion = useMemo(() => catalogueMobile.reduce((a, r) => a + r.formats.reduce((b, f) => b + f.quantiteCamion, 0), 0), [catalogueMobile]);
+  const totalDepot = useMemo(() => catalogueMobile.reduce((a, r) => a + r.formats.reduce((b, f) => b + Math.max(0, f.quantite - f.quantiteCamion), 0), 0), [catalogueMobile]);
   const catalogue = useMemo(
-    () => donnees.catalogue.map((r) => ({ ...r, formats: r.formats.map((f) => ({ ...f, quantite: source === "CAMION" ? f.quantiteCamion : f.quantite - f.quantiteCamion })) })),
+    () => donnees.catalogue.map((r) => ({ ...r, formats: r.formats.map((f) => ({ ...f, quantite: estMarqueMaison(r.espace) ? f.quantite : source === "CAMION" ? f.quantiteCamion : f.quantite - f.quantiteCamion })) })),
     [donnees.catalogue, source],
   );
   const formats = useMemo(() => new Map(catalogue.flatMap((r) => r.formats.map((f) => [f.id, { ...f, reference: r }] as const))), [catalogue]);
@@ -247,7 +250,7 @@ export function FormulaireVente({
       if (!f) e[`ligne-${i}-format`] = "Choisissez une référence et un format.";
       const q = Number(l.quantite);
       if (!Number.isInteger(q) || q < 1) e[`ligne-${i}-quantite`] = "Quantité entière positive.";
-      else if (f && bloquer && q > f.quantite) e[`ligne-${i}-quantite`] = `Stock insuffisant ${source === "CAMION" ? "dans le camion" : "au dépôt"} : ${Math.max(f.quantite, 0)} disponible(s).`;
+      else if (f && bloquer && q > f.quantite) e[`ligne-${i}-quantite`] = `Stock insuffisant ${estMarqueMaison(f.reference.espace) ? `chez ${ESPACES[f.reference.espace].nom}` : source === "CAMION" ? "dans le camion" : "au dépôt"} : ${Math.max(f.quantite, 0)} disponible(s).`;
       if (peutModifierPrix && l.prix !== "" && (saisieVersCents(l.prix) === null || (saisieVersCents(l.prix) ?? 0) < 0)) e[`ligne-${i}-prix`] = "Prix invalide.";
     });
     if (donnees.zoneObligatoire && !zoneId) e.zone = "La zone de vente est obligatoire.";
@@ -410,6 +413,7 @@ export function FormulaireVente({
           />
           <FieldDescription>
             {source === "CAMION" ? "Vente en direct : les articles sortent du camion." : "Les articles sortent du point de stockage, comme une commande du site."}
+            {" "}Les parfums Maison Maya, Amari et Sans marque sortent du stock de leur marque.
           </FieldDescription>
         </Field>
 
@@ -418,6 +422,7 @@ export function FormulaireVente({
             const ref = catalogue.find((r) => r.id === l.referenceId);
             const f = formats.get(l.formatId);
             const q = Number(l.quantite) || 0;
+            const maison = !!ref && estMarqueMaison(ref.espace);
             return (
               <Card key={l.cle} className="gap-4 py-4">
                 <CardContent className="space-y-4 px-4">
@@ -511,14 +516,14 @@ export function FormulaireVente({
                               type="button"
                               role="radio"
                               aria-checked={choisi}
-                              aria-label={`${x.libelle}, ${euros(x.prixVenteCents)}, ${x.quantite > 0 ? `${x.quantite} ${source === "CAMION" ? "dans le camion" : "au dépôt"}` : "rupture"}`}
+                              aria-label={`${x.libelle}, ${euros(x.prixVenteCents)}, ${x.quantite > 0 ? `${x.quantite} ${maison ? "en stock" : source === "CAMION" ? "dans le camion" : "au dépôt"}` : "rupture"}`}
                               disabled={indispo}
                               onClick={() => majLigne(l.cle, { formatId: x.id, prix: "" })}
                               className={`crm-choix min-h-16 rounded-2xl p-2.5 text-left text-sm disabled:opacity-40 ${choisi ? "bg-primary text-primary-foreground" : "bg-[var(--crm-fill)] hover:bg-[var(--crm-fill-fort)]"}`}
                             >
                               <div className="font-medium">{x.libelle}</div>
                               <div className="tabular-nums">{euros(x.prixVenteCents)}</div>
-                              <div className={`text-xs ${choisi ? "opacity-80" : "text-muted-foreground"}`}>{x.quantite > 0 ? `${x.quantite} ${source === "CAMION" ? "à bord" : "au dépôt"}` : source === "CAMION" ? "Pas à bord" : "Rupture"}</div>
+                              <div className={`text-xs ${choisi ? "opacity-80" : "text-muted-foreground"}`}>{x.quantite > 0 ? `${x.quantite} ${maison ? "en stock" : source === "CAMION" ? "à bord" : "au dépôt"}` : source === "CAMION" && !maison ? "Pas à bord" : "Rupture"}</div>
                             </button>
                           );
                         })}

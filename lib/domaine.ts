@@ -24,6 +24,8 @@ export type MarqueId = (typeof MARQUES_MAISON)[number];
 export function estMarqueMaison(x: string): x is MarqueId {
   return (MARQUES_MAISON as readonly string[]).includes(x);
 }
+/** Catalogues proposés à la vente dans la Parfumerie Mobile : le sien, puis ceux des marques maison. */
+export const ESPACES_VENDUS_PM = ["pm", ...MARQUES_MAISON] as const satisfies readonly EspaceId[];
 /**
  * Les investissements de la Parfumerie Mobile (camion, aménagement, CRM…) sont
  * amortis par la marge des ventes de cette marque.

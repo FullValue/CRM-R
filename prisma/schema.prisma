@@ -356,7 +356,7 @@ model LigneVente {
   prixUnitaireCents Int
   // null = coût absent (« coût à compléter »). 0 = coût connu à 0 €.
   coutUnitaireCents Int?
-  coutSource        String // LOT | FORMAT | REFERENCE | MANUEL | ABSENT | TESTEUR
+  coutSource        String // LOT | FORMAT | REFERENCE | REVIENT | MANUEL | ABSENT | TESTEUR
   // Nature de l'article vendu : flacon complet, flacon sous blister, ou
   // décante prélevée sur un testeur (aucune sortie de stock, la recette
   // amortit d'abord ce testeur).

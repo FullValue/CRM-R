@@ -6,7 +6,8 @@ import { rentabiliteVente } from "@/lib/calcul/vente";
 import { valeurAuJour } from "@/lib/calcul/valeurAuJour";
 import { coutDecanteCents, resteDecantableMl, volumeTesteurMl } from "@/lib/calcul/decantes";
 import { aujourdhui, estDateIso } from "@/lib/dates";
-import { CANAUX, emplacementParDefaut, estEmplacement, estMoyenPaiementPropose, type Emplacement, type EspaceId } from "@/lib/domaine";
+import { CANAUX, ESPACES_VENDUS_PM, MARQUES_MAISON, emplacementParDefaut, estEmplacement, estMarqueMaison, estMoyenPaiementPropose, type Emplacement, type EspaceId } from "@/lib/domaine";
+import { coutsTesteurs } from "@/lib/requetes/couts-testeurs";
 import type { UtilisateurCourant } from "@/lib/auth/acces";
 import { appliquerMouvement, planifierAjustementShopify } from "./stock";
 import { consommerFifo, coutImpute, libererConsommations } from "./lots";
@@ -60,6 +61,22 @@ export async function coutApplicable(tx: Tx, referenceId: string, formatId: stri
   const deRef = valeurAuJour(lignes.filter((l) => l.formatId === null), instant);
   if (deRef) return { coutUnitaireCents: deRef.coutCents, coutSource: "REFERENCE" as const };
   return { coutUnitaireCents: null, coutSource: "ABSENT" as const };
+}
+
+/**
+ * D'où sort (et où revient) un article vendu : le camion n'existe que pour les
+ * articles de la Parfumerie Mobile. Un parfum d'une marque maison sort du stock
+ * de sa marque, quelle que soit l'origine choisie pour la vente.
+ */
+function lieuArticle(activiteFormat: string, sourceStock: string): Emplacement {
+  return !estMarqueMaison(activiteFormat) && estEmplacement(sourceStock) ? sourceStock : "DEPOT";
+}
+
+/** Coût des articles de marques maison vendus par la Parfumerie Mobile (lot, sinon coût de revient de la marque). */
+async function coutsMarquesMaison(formatIds: string[]) {
+  const formats = await prisma.format.findMany({ where: { id: { in: formatIds }, activiteId: { in: [...MARQUES_MAISON] } }, select: { id: true, activiteId: true } });
+  const parMarque = await Promise.all(MARQUES_MAISON.map((m) => coutsTesteurs(m, formats.filter((f) => f.activiteId === m).map((f) => f.id))));
+  return new Map(parMarque.flatMap((c) => [...c]));
 }
 
 const PREFIXES: Record<EspaceId, string> = { pm: "V", maya: "M", amari: "A", sansmarque: "S" };
@@ -154,6 +171,9 @@ export async function enregistrerVente(
   // Une commande Shopify est déjà conclue : elle ne peut pas être refusée faute de stock.
   const politique = options.depuisShopify || reglages["stock.politique"] === "AUTORISER" ? "AUTORISER" : "BLOQUER";
   const vendeurId = auteur.role === "ADMIN" && s.vendeurId ? s.vendeurId : auteur.id;
+  // La Parfumerie Mobile vend aussi les parfums des marques maison, pris dans leur stock.
+  const toutesMarques = espace === "pm" && !options.depuisShopify;
+  const coutsMarques = toutesMarques ? await coutsMarquesMaison(s.lignes.filter((l) => l.type !== "DECANTE").map((l) => l.formatId)) : null;
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -162,7 +182,7 @@ export async function enregistrerVente(
         (testeurIds.length ? await tx.testeur.findMany({ where: { id: { in: testeurIds }, activiteId: espace }, include: { reference: true, format: true } }) : []).map((t) => [t.id, t]),
       );
       const formats = await tx.format.findMany({
-        where: { id: { in: s.lignes.filter((l) => l.type !== "DECANTE").map((l) => l.formatId) }, activiteId: espace },
+        where: { id: { in: s.lignes.filter((l) => l.type !== "DECANTE").map((l) => l.formatId) }, activiteId: toutesMarques ? { in: [...ESPACES_VENDUS_PM] } : espace },
         include: { reference: true },
       });
       const parId = new Map(formats.map((f) => [f.id, f]));
@@ -217,7 +237,10 @@ export async function enregistrerVente(
         if (f.etat !== "ACTIF" || f.reference.etat !== "ACTIF")
           throw new ErreurMetier(`${f.reference.libelle} ${f.libelle} est archivé : il ne peut plus être vendu.`, { [`ligne-${i}-format`]: "Article archivé." });
         const prix = options.depuisShopify || auteur.role === "ADMIN" || auteur.prixModifiable ? (l.prixUnitaireCents ?? f.prixVenteCents) : f.prixVenteCents;
-        const cout = await coutApplicable(tx, f.referenceId, f.id);
+        const revient = coutsMarques?.get(f.id);
+        const cout = revient
+          ? { coutUnitaireCents: revient.cents, coutSource: revient.cents === null ? "ABSENT" : "REVIENT" }
+          : await coutApplicable(tx, f.referenceId, f.id);
         lignes.push({
           formatId: f.id,
           referenceId: f.referenceId,
@@ -292,6 +315,7 @@ export async function enregistrerVente(
         // Commande Shopify sur un article lié : le stock local suit déjà
         // l'inventaire Shopify (notification inventory_levels), pas de second débit.
         if (options.depuisShopify && parId.get(l.formatId)?.lienStatut === "LIE") continue;
+        const lieu = lieuArticle(parId.get(l.formatId)?.activiteId ?? espace, sourceStock);
         await appliquerMouvement(tx, {
           formatId: l.formatId,
           quantite: -l.quantite,
@@ -302,11 +326,11 @@ export async function enregistrerVente(
           motif: `Vente ${numero}`,
           cleUnique: `vente:${l.id}:sortie`,
           politique,
-          emplacement: sourceStock,
+          emplacement: lieu,
         });
         // Shopify a déjà décompté sa propre commande : aucun ajustement à lui
         // renvoyer. Shopify suit le dépôt : une vente du camion ne le touche pas.
-        if (!options.depuisShopify && sourceStock === "DEPOT" && (await planifierAjustementShopify(tx, { formatId: l.formatId, delta: -l.quantite, cle: `vente:${l.id}`, venteId: vente.id })))
+        if (!options.depuisShopify && lieu === "DEPOT" && (await planifierAjustementShopify(tx, { formatId: l.formatId, delta: -l.quantite, cle: `vente:${l.id}`, venteId: vente.id })))
           aSynchroniser = true;
       }
       if (aSynchroniser) await tx.vente.update({ where: { id: vente.id }, data: { stockSync: "A_SYNCHRONISER" } });
@@ -390,7 +414,7 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
   const { politique } = { politique: (await lireReglages())["stock.politique"] === "AUTORISER" ? ("AUTORISER" as const) : ("BLOQUER" as const) };
 
   await prisma.$transaction(async (tx) => {
-    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: espace }, include: { lignes: true } });
+    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: espace }, include: { lignes: { include: { format: { select: { activiteId: true } } } } } });
     if (!v) throw new ErreurMetier("Vente introuvable.");
     if (v.statut === "ANNULEE") throw new ErreurMetier("Une vente annulée ne peut plus être corrigée.");
     const avant = photo(v, v.lignes);
@@ -411,6 +435,7 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
       // Une décante est une prestation unique : son prix se corrige, ou elle se retire.
       if (l.typeVente === "DECANTE" && n.quantite !== l.quantite && n.quantite !== 0)
         throw new ErreurMetier(`${l.formatLibelle} : la quantité d'une décante ne se corrige pas, corrigez son prix.`);
+      const lieu = lieuArticle(l.format.activiteId, v.sourceStock);
       const ecart = l.quantite - n.quantite; // > 0 : moins vendu → retour en stock
       if (ecart !== 0 && c.repercuterStock && l.typeVente !== "DECANTE") {
         await appliquerMouvement(tx, {
@@ -423,9 +448,9 @@ export async function corrigerVente(venteId: string, c: SaisieCorrection, auteur
           motif: `Correction ${v.numero} : ${c.motif}`,
           cleUnique: `correction:${correction.id}:${l.id}`,
           politique,
-          emplacement: estEmplacement(v.sourceStock) ? v.sourceStock : "DEPOT",
+          emplacement: lieu,
         });
-        if (v.sourceStock !== "CAMION" && await planifierAjustementShopify(tx, { formatId: l.formatId, delta: ecart, cle: `correction:${correction.id}:${l.id}`, venteId }))
+        if (lieu !== "CAMION" && await planifierAjustementShopify(tx, { formatId: l.formatId, delta: ecart, cle: `correction:${correction.id}:${l.id}`, venteId }))
           stockModifie = true;
         // Les unités rendues retournent aux lots ; les unités en plus y sont puisées.
         if (ecart > 0) await libererConsommations(tx, { ligneVenteId: l.id }, ecart);
@@ -502,13 +527,14 @@ export async function annulerVente(
 ) {
   if (p.motif.length < 3) throw new ErreurMetier("Le motif d'annulation est obligatoire.", { motif: "Motif obligatoire." });
   await prisma.$transaction(async (tx) => {
-    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: espace }, include: { lignes: true } });
+    const v = await tx.vente.findFirst({ where: { id: venteId, activiteId: espace }, include: { lignes: { include: { format: { select: { activiteId: true } } } } } });
     if (!v) throw new ErreurMetier("Vente introuvable.");
     if (v.statut === "ANNULEE") throw new ErreurMetier("Cette vente est déjà annulée.");
     let sync = false;
     if (p.retourStock) {
       for (const l of v.lignes) {
         if (l.typeVente === "DECANTE") continue;
+        const lieu = lieuArticle(l.format.activiteId, v.sourceStock);
         await appliquerMouvement(tx, {
           formatId: l.formatId,
           quantite: l.quantite,
@@ -519,9 +545,9 @@ export async function annulerVente(
           motif: `Annulation ${v.numero} : ${p.motif}`,
           cleUnique: `annulation:${l.id}`,
           // L'article revient là d'où il est sorti.
-          emplacement: estEmplacement(v.sourceStock) ? v.sourceStock : "DEPOT",
+          emplacement: lieu,
         });
-        if (v.sourceStock !== "CAMION" && await planifierAjustementShopify(tx, { formatId: l.formatId, delta: l.quantite, cle: `annulation:${l.id}`, venteId })) sync = true;
+        if (lieu !== "CAMION" && await planifierAjustementShopify(tx, { formatId: l.formatId, delta: l.quantite, cle: `annulation:${l.id}`, venteId })) sync = true;
         await libererConsommations(tx, { ligneVenteId: l.id });
       }
     }

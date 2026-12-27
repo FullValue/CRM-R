@@ -72,6 +72,11 @@ npm run lint && npm run typecheck
 
 ## Lots, testeurs, amortissements et chiffre d'affaires
 
+- **Vente toutes marques** : la Parfumerie Mobile propose à la vente ses
+  références et celles de Maison Maya, d'Amari et de Sans marque
+  (`ESPACES_VENDUS_PM`). La vente, l'encaissement et la marge restent à la
+  Parfumerie Mobile ; l'article sort du stock de sa marque, sans passer par le
+  camion. `/pm/stock` liste tout ce stock, en lecture seule pour les marques.
 - **Lots (FIFO)** : `/[espace]/lots`. La Parfumerie Mobile enregistre des
   commandes de produits finis (prix d'achat unitaire) ; Maison Maya et
   Amari des séries de production (jus, flaconnage, autres par unité). Les frais

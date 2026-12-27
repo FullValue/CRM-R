@@ -9,6 +9,12 @@ import { saisieVersCents } from "@/lib/argent";
 import { aujourdhui } from "@/lib/dates";
 import { retirerTesteur } from "@/lib/services/lots";
 import { envoyerEnsuite } from "@/lib/fidelite/apres";
+import { MARQUES_MAISON } from "@/lib/domaine";
+
+/** Une vente de la Parfumerie Mobile peut toucher le stock des marques maison. */
+function actualiserMarques() {
+  for (const m of MARQUES_MAISON) revalidatePath(`/${m}`, "layout");
+}
 
 const schemaVente = z.object({
   cleIdempotence: z.string().min(8).max(80),
@@ -67,6 +73,7 @@ export async function declarerVente(donnees: unknown): Promise<Resultat<IssueVen
     );
     revalidatePath("/pm", "layout");
     revalidatePath("/vendeur", "layout");
+    actualiserMarques();
     if (issue.fidelite) {
       revalidatePath("/fidelite", "layout");
       envoyerEnsuite({ venteId: issue.venteId });
@@ -119,6 +126,7 @@ export async function corrigerVenteAction(venteId: string, fd: FormData, espace:
     revalidatePath(`/${u.espace}`, "layout");
     revalidatePath("/tableau-de-bord");
     if (u.espace === "pm") {
+      actualiserMarques();
       revalidatePath("/fidelite", "layout");
       envoyerEnsuite({ venteId });
     }
@@ -133,6 +141,7 @@ export async function annulerVenteAction(venteId: string, fd: FormData, espace: 
     revalidatePath(`/${u.espace}`, "layout");
     revalidatePath("/tableau-de-bord");
     if (u.espace === "pm") {
+      actualiserMarques();
       revalidatePath("/fidelite", "layout");
       envoyerEnsuite({ venteId });
     }
